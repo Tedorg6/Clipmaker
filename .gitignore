@@ -13,3 +13,4 @@ frontend/playwright-report/
 .DS_Store
 Thumbs.db
 frontend/tsconfig.tsbuildinfo
+start.log
