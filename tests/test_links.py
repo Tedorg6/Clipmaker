@@ -139,16 +139,19 @@ def test_cancel_stops_the_download_then_it_resumes(site, tmp_path):
     dest = tmp_path / "p" / "source"
     token = proc.CancelToken()
     progress: list[float] = []
+    pressed: list[float] = []
 
     def on_progress(f, m):
         progress.append(f)
-        if f > 0.25:
+        if f > 0.25 and not pressed:
+            pressed.append(time.monotonic())  # like pressing Cancel a quarter of the way in
             token.set()
 
-    t0 = time.monotonic()
     with pytest.raises(Cancelled):
         fetch.download(url(site), dest, cancel=token, on_progress=on_progress)
-    assert time.monotonic() - t0 < 6, "cancel should stop the download promptly"
+    took = time.monotonic() - pressed[0]
+    print(f"stopped {took:.2f} s after cancel")
+    assert took < 2, f"cancel should stop the download promptly, took {took:.1f} s"
     assert storage.source_file(dest.parent) is None, "a half-finished file must not look finished"
     partial = sum(f.stat().st_size for f in dest.iterdir())
     assert 0 < partial < size
