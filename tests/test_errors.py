@@ -161,17 +161,25 @@ def test_a_clip_that_fails_can_be_tried_again(client, tmp_path, fake_listening, 
 def test_work_cut_off_by_a_crash_carries_on(client, tmp_path):
     """The computer sleeps or ClipMaker is closed mid-way: say so, then carry on from where it stopped."""
     p = _upload(client, make_video(tmp_path / "long.mp4", duration=150, audio=False), {"count": 3})
-    worker = subprocess.Popen([sys.executable, "-m", "backend.worker"], cwd=str(config.ROOT), stdin=subprocess.PIPE,
-                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=os.environ.copy())
+    out = tmp_path / "worker-output.txt"
+    with open(out, "w") as sink:
+        worker = subprocess.Popen([sys.executable, "-m", "backend.worker"], cwd=str(config.ROOT), stdin=subprocess.PIPE,
+                                  stdout=sink, stderr=subprocess.STDOUT, env=os.environ.copy())
     try:
-        deadline = time.monotonic() + 120
+        deadline = time.monotonic() + 300  # slow computers (and CI machines) take a while to make the first clip
         while time.monotonic() < deadline:  # wait until it is part-way through making the clips
             with db.db() as conn:
                 made = conn.execute("SELECT COUNT(*) FROM clips WHERE project_id=? AND status='done'", (p["id"],)).fetchone()[0]
-            if made >= 1:
+            if made >= 1 or worker.poll() is not None:
                 break
             time.sleep(0.2)
-        assert made >= 1, "the worker didn't get going"
+        if made < 1:
+            with db.db() as conn:
+                jobs = [dict(r) for r in conn.execute("SELECT kind, status, stage, progress FROM jobs WHERE project_id=?", (p["id"],))]
+            log = config.LOGS_DIR / "worker.log"
+            tail = log.read_text(errors="replace")[-3000:] if log.exists() else ""
+            pytest.fail(f"no clip made after 300 s; worker exit code {worker.poll()}; jobs {jobs}\n"
+                        f"output: {out.read_text(errors='replace')[-2000:]}\nlog: {tail}")
     finally:
         worker.kill()  # like pulling the plug: no chance to tidy up
         worker.wait()
