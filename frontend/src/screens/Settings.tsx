@@ -325,7 +325,7 @@ export default function Settings() {
           listening model the first time, to update the downloader when you ask, and, only in AI mode, to send the video's transcript text (not the
           video) to Anthropic. There is no tracking or analytics.
         </p>
-        <p className="text-sm text-muted">Your data folder: <span className="font-mono">{s.data_dir}</span></p>
+        <p className="text-sm text-muted">Your data folder: <span className="break-all font-mono">{s.data_dir}</span></p>
       </Section>
     </div>
   );

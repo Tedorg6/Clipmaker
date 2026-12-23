@@ -113,7 +113,7 @@ def test_video_without_sound(client, tmp_path, fake_listening):
     p = client.get(f"/api/projects/{project['id']}").json()
     assert p["status"] == "done", p.get("error")
     assert not fake_listening, "no listening for a video without sound"
-    assert any("no sound" in n.lower() or "sound" in n.lower() for n in p["notices"])
+    assert any(n["text"] == "This video has no sound, so I picked moments by looking at the picture." for n in p["notices"])
     assert p["clips"]
     with db.db() as conn:
         out = Path(conn.execute("SELECT output_path FROM clips WHERE project_id=?", (project["id"],)).fetchone()[0])
@@ -134,7 +134,7 @@ def test_video_without_talking(client, tmp_path, monkeypatch):
     p = client.get(f"/api/projects/{project['id']}").json()
     assert p["status"] == "done", p.get("error")
     assert p["no_speech"]
-    assert any("talking" in n for n in p["notices"])
+    assert any("talking" in n["text"] for n in p["notices"])
     assert p["clips"] and p["clips"][0]["status"] == "done"
     assert p["clips"][0]["caption_style"]["preset"] == "none"
 

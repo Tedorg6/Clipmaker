@@ -1138,6 +1138,24 @@ export interface components {
              */
             count?: number;
         };
+        /**
+         * Notice
+         * @description Something worth knowing about a finished video, with an optional button.
+         */
+        Notice: {
+            /**
+             * Action
+             * @default none
+             */
+            action: string;
+            /**
+             * Action Label
+             * @default
+             */
+            action_label: string;
+            /** Text */
+            text: string;
+        };
         /** ProjectDetail */
         ProjectDetail: {
             /** Channel */
@@ -1171,7 +1189,7 @@ export interface components {
              */
             no_speech: boolean;
             /** Notices */
-            notices: string[];
+            notices: components["schemas"]["Notice"][];
             options: components["schemas"]["ClipOptions"];
             /** Preview Url */
             preview_url: string | null;

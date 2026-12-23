@@ -151,10 +151,13 @@ def friendly(code: str, details: str = "", message: str | None = None) -> Friend
     )
 
 
+def _size(n: int) -> str:
+    gb = n / 1024**3
+    return f"{gb:.1f} GB" if gb >= 1 else f"{max(1, round(n / 1024**2))} MB"
+
+
 def disk_full(need_bytes: int, have_bytes: int) -> FriendlyError:
-    need = need_bytes / 1024**3
-    have = have_bytes / 1024**3
-    return friendly("disk_full", message=f"You need about {need:.1f} GB free, and you have {have:.1f} GB.")
+    return friendly("disk_full", message=f"You need about {_size(need_bytes)} free, and you have {_size(have_bytes)}.")
 
 
 class ClipMakerError(Exception):

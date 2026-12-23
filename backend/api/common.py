@@ -14,6 +14,7 @@ from fastapi import HTTPException
 from backend import db
 from backend.errors import friendly
 from backend.models import (
+    Notice,
     CaptionStyle, ClipOptions, ClipOut, CropPlan, FriendlyError, JobOut, MediaInfo,
     ProjectDetail, ProjectSummary,
 )
@@ -139,7 +140,7 @@ def project_detail(conn: sqlite3.Connection, row: dict, with_size: bool = False)
         **summary.model_dump(),
         options=ClipOptions(**db.loads(row["options"], {})),
         error=FriendlyError(**err) if err else None,
-        notices=db.loads(row.get("notice"), []) or [],
+        notices=[Notice(text=n) if isinstance(n, str) else Notice(**n) for n in db.loads(row.get("notice"), []) or []],
         clips=clips,
         job=job_out(latest_job(conn, row["id"])),
         preview_url=media_url(row["id"], "preview/preview.mp4") if preview.exists() else None,

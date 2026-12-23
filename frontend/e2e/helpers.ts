@@ -81,6 +81,14 @@ export async function expectAccessible(page: Page, where: string): Promise<void>
 
 /** Nothing on the page is wider than the screen (no sideways scrolling on a phone). */
 export async function expectFitsWidth(page: Page, where: string): Promise<void> {
-  const width = await page.evaluate(() => document.documentElement.scrollWidth);
-  expect(width, `${where} is wider than the screen`).toBeLessThanOrEqual(page.viewportSize()!.width);
+  const screen = page.viewportSize()!.width;
+  const { width, culprits } = await page.evaluate((w) => {
+    // The innermost elements that stick out, so a failure says what to fix.
+    const out = [...document.querySelectorAll("body *")]
+      .filter((el) => el.getBoundingClientRect().right > w + 0.5 && ![...el.children].some((c) => c.getBoundingClientRect().right > w + 0.5))
+      .slice(0, 3)
+      .map((el) => `<${el.tagName.toLowerCase()}> "${(el.textContent || "").trim().slice(0, 40)}" ends at ${Math.round(el.getBoundingClientRect().right)}px`);
+    return { width: document.documentElement.scrollWidth, culprits: out };
+  }, screen);
+  expect(width, `${where} is wider than the screen: ${culprits.join("; ")}`).toBeLessThanOrEqual(screen);
 }

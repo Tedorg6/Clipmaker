@@ -33,10 +33,11 @@ NO_FALLBACK_MODELS = {"claude-haiku-5-5"}
 class AIError(Exception):
     """AI picking didn't work. `user_message` is a short, plain reason for the notice in the app."""
 
-    def __init__(self, user_message: str, detail: str = ""):
+    def __init__(self, user_message: str, detail: str = "", key_problem: bool = False):
         super().__init__(f"{user_message} {detail}".strip())
         self.user_message = user_message
         self.detail = detail
+        self.key_problem = key_problem  # the key itself is wrong: the fix is in Settings
 
 
 class Pick(BaseModel):
@@ -130,9 +131,9 @@ def _translate(exc: Exception) -> AIError:
     if isinstance(exc, AIError):
         return exc
     if isinstance(exc, anthropic.AuthenticationError):
-        return AIError("the API key was refused", str(exc))
+        return AIError("the API key was refused", str(exc), key_problem=True)
     if isinstance(exc, anthropic.PermissionDeniedError):
-        return AIError("the API key isn't allowed to use this model", str(exc))
+        return AIError("the API key isn't allowed to use this model", str(exc), key_problem=True)
     if isinstance(exc, anthropic.NotFoundError):
         return AIError("this model isn't available to your account", str(exc))
     if isinstance(exc, anthropic.RateLimitError):
@@ -278,5 +279,7 @@ def test_key(api_key: str) -> tuple[bool, str]:
         _make_client(api_key).models.retrieve(model)
     except Exception as exc:
         err = _translate(exc)
-        return False, f"That didn't work: {err.user_message}."
+        if err.key_problem:
+            return False, f"That key didn't work ({err.user_message}). Check that you copied the whole key."
+        return False, f"I couldn't check the key: {err.user_message}."
     return True, "The key works."

@@ -32,13 +32,19 @@ jobs:
           CLIPMAKER_PORT: "8765"
           CLIPMAKER_DATA: ${{ runner.temp }}/clipmaker-start
         run: |
+          stop() {  # stop it again whatever happened, so nothing keeps the runner's files busy
+            if [ "$RUNNER_OS" = Windows ]; then taskkill //F //T //IM uv.exe > /dev/null 2>&1; taskkill //F //IM python.exe > /dev/null 2>&1
+            else pkill -INT -f "backend.main"; sleep 3; pkill -KILL -f "backend.main"; fi
+            cat start.log
+            return 0
+          }
+          trap stop EXIT
           case "$RUNNER_OS" in
             Windows) cmd //c start.bat > start.log 2>&1 & ;;
             macOS) ./start.command > start.log 2>&1 & ;;
             *) ./start.sh > start.log 2>&1 & ;;
           esac
           for i in $(seq 1 150); do curl -fsS http://127.0.0.1:8765/api/ping && break; sleep 2; done
-          cat start.log
           curl -fsS http://127.0.0.1:8765/ | grep -q '<div id="root"></div>'
           curl -fsS http://127.0.0.1:8765/api/setup
 

@@ -276,22 +276,33 @@ def select_visual(sig: Signals, duration: float, lo: float, hi: float, start: fl
         m = float(motion[a:b].mean()) if b > a and a < motion.size else 0.0
         lv = float(loud_norm[a:b].mean()) if b > a and a < loud_norm.size else 0.0
         cuts = sum(1 for c in sig.scene_cuts if t <= c <= t + length)
-        raw.append((t, 0.45 * m + 0.35 * lv + 0.2 * min(1.0, cuts / 4)))
+        parts = {"movement": 0.45 * m, "sound": 0.35 * lv, "scene changes": 0.2 * min(1.0, cuts / 4)}
+        raw.append((t, sum(parts.values()), parts))
         t += 2.0
-    if not raw:
-        raw = [(start, 0.5)]
-    vals = np.array([r[1] for r in raw])
+    vals = np.array([r[1] for r in raw]) if raw else np.zeros(1)
     lo_v, hi_v = float(vals.min()), float(vals.max())
+    if hi_v < 0.02:
+        return []  # nothing moves, nothing sounds, no scene changes: there's no moment to pick
     out = []
-    for t0, v in raw:
+    for t0, v, parts in raw:
         rel = (v - lo_v) / (hi_v - lo_v) if hi_v > lo_v else 0.5
         s0 = _snap_to_cut(t0, sig.scene_cuts, start)
         e0 = min(end, s0 + length)
         m, s = divmod(int(s0), 60)
         out.append(Candidate(start=round(s0, 2), end=round(e0, 2), score=round(40 + 50 * rel, 1), source="visual",
-                             title=f"Moment at {m}:{s:02d}", reason="Lots of movement and sound here.",
+                             title=f"Moment at {m}:{s:02d}", reason=_visual_reason(parts),
                              category="highlight", scores={"visual": round(rel, 3)}))
     return out
+
+
+def _visual_reason(parts: dict[str, float]) -> str:
+    """Name only what is really there: movement, sound and/or scene changes."""
+    total = sum(parts.values())
+    names = [name for name, value in parts.items() if value > 0.01 and value >= 0.25 * total]
+    if not names:
+        return "A bit more happens here than in the rest of the video."
+    listed = names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+    return f"Lots of {listed} here."
 
 
 def _snap_to_cut(t: float, cuts: list[float], start: float) -> float:

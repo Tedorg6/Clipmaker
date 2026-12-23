@@ -1379,6 +1379,32 @@
     "title": "MoreRequest",
     "type": "object"
    },
+   "Notice": {
+    "description": "Something worth knowing about a finished video, with an optional button.",
+    "properties": {
+     "action": {
+      "default": "none",
+      "title": "Action",
+      "type": "string"
+     },
+     "action_label": {
+      "default": "",
+      "title": "Action Label",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text",
+     "action",
+     "action_label"
+    ],
+    "title": "Notice",
+    "type": "object"
+   },
    "ProjectDetail": {
     "properties": {
      "channel": {
@@ -1455,7 +1481,7 @@
      },
      "notices": {
       "items": {
-       "type": "string"
+       "$ref": "#/components/schemas/Notice"
       },
       "title": "Notices",
       "type": "array"

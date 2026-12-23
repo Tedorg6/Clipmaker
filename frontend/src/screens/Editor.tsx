@@ -629,7 +629,7 @@ function EditorBody({ initialClip, project }: { initialClip: ClipOut; project: P
                 aria-controls={`panel-${t}`}
                 tabIndex={tab === t ? 0 : -1}
                 onClick={() => setTab(t)}
-                className={`-mb-px rounded-t-xl border-b-2 px-4 py-2.5 font-medium ${tab === t ? "border-accent-strong text-ink" : "border-transparent text-muted hover:text-ink"}`}
+                className={`-mb-px min-w-0 flex-1 rounded-t-xl border-b-2 px-2 py-2.5 font-medium sm:flex-none sm:px-4 ${tab === t ? "border-accent-strong text-ink" : "border-transparent text-muted hover:text-ink"}`}
               >
                 {t}
               </button>

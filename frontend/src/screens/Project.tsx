@@ -281,7 +281,17 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
 
       <div className="mt-6 space-y-3">
         {project.notices.map((n) => (
-          <Notice key={n}>{n}</Notice>
+          <Notice key={n.text}>
+            {n.text}
+            {n.action !== "none" && n.action_label && (
+              <>
+                {" "}
+                <button type="button" className="font-semibold underline" onClick={() => onAction(n.action)}>
+                  {n.action_label}
+                </button>
+              </>
+            )}
+          </Notice>
         ))}
         {!working && project.error && project.error.code !== "cancelled" && <ErrorPanel error={project.error} onAction={onAction} />}
         {!working && project.status === "cancelled" && (

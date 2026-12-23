@@ -200,7 +200,7 @@ def test_ai_picks_are_used_and_cost_is_shown(client, tmp_path, fake, fake_listen
     assert p["status"] == "done", p.get("error")
     titles = {c["title"] for c in p["clips"]}
     assert titles == {"Why habits beat goals", "The day it all changed"}
-    assert any("Picked with AI" in n and "cost about" in n for n in p["notices"])
+    assert any("Picked with AI" in n["text"] and "cost about" in n["text"] for n in p["notices"])
     first = min(p["clips"], key=lambda c: c["start"])
     assert first["start"] <= tr.sentences[2].start and first["end"] >= tr.sentences[5].end - 0.05
 
@@ -217,7 +217,8 @@ def test_ai_failure_falls_back_to_free_mode(client, tmp_path, fake, fake_listeni
         _ai_off(client)
     assert p["status"] == "done", p.get("error")
     assert p["clips"], "free mode still makes clips"
-    assert any("AI picking didn't work (the API key was refused)" in n for n in p["notices"])
+    bad_key = [n for n in p["notices"] if n["text"].startswith("That key didn't work (the API key was refused)")]
+    assert bad_key and bad_key[0]["action"] == "settings" and bad_key[0]["action_label"] == "Open Settings"
 
 
 def test_test_key_endpoint(client, fake):
@@ -228,7 +229,10 @@ def test_test_key_endpoint(client, fake):
         assert client.post("/api/settings/test-key").json() == {"ok": True, "message": "The key works."}
         fake["client"] = FakeClient(error=_api_error(anthropic.AuthenticationError, 401, "invalid x-api-key"))
         r = client.post("/api/settings/test-key").json()
-        assert not r["ok"] and "refused" in r["message"]
+        assert not r["ok"] and r["message"].startswith("That key didn't work")
+        fake["client"] = FakeClient(error=_api_error(anthropic.InternalServerError, 500, "oops"))
+        r = client.post("/api/settings/test-key").json()
+        assert not r["ok"] and r["message"].startswith("I couldn't check the key")
         assert "sk-ant" not in json.dumps(client.get("/api/settings").json())
     finally:
         secrets.delete_api_key()

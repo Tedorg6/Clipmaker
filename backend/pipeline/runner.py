@@ -276,12 +276,13 @@ def _project(project_id: int) -> dict:
     return dict(row)
 
 
-def _add_notice(project_id: int, text: str) -> None:
+def _add_notice(project_id: int, text: str, action: str = "none", action_label: str = "") -> None:
+    entry = {"text": text, "action": action, "action_label": action_label} if action != "none" else text
     with db.db() as conn:
         row = conn.execute("SELECT notice FROM projects WHERE id=?", (project_id,)).fetchone()
         notices = db.loads(row["notice"], []) if row else []
-        if text not in notices:
-            notices.append(text)
+        if entry not in notices:
+            notices.append(entry)
         conn.execute("UPDATE projects SET notice=? WHERE id=?", (db.dumps(notices), project_id))
 
 
@@ -290,7 +291,7 @@ def _add_notice(project_id: int, text: str) -> None:
 def _save(path: Path, model) -> None:
     tmp = path.with_suffix(path.suffix + ".tmp")
     data = model.model_dump_json() if hasattr(model, "model_dump_json") else json.dumps(model)
-    tmp.write_text(data, encoding="utf-8")
+    tmp.write_text(data, encoding="utf-8", newline="\n")
     tmp.replace(path)
 
 
@@ -585,7 +586,11 @@ def _select_ai(pid, transcript, sig, options, settings, target, exclude, cancel)
         raise
     except select_ai.AIError as exc:
         log.warning("AI picking failed, using free mode: %s", exc)
-        _add_notice(pid, f"AI picking didn't work ({exc.user_message}), so I used free mode for this video.")
+        if exc.key_problem:
+            bad = friendly("bad_api_key")
+            _add_notice(pid, f"{bad.title.rstrip('.')} ({exc.user_message}), so I used free mode for this video.", bad.action, bad.action_label)
+        else:
+            _add_notice(pid, f"AI picking didn't work ({exc.user_message}), so I used free mode for this video.")
         return []
     log.info("AI picking with %s cost about $%.4f", result.model, result.cost_usd)
     cost = f"${result.cost_usd:.2f}" if result.cost_usd >= 0.01 else "less than 1 cent"
@@ -659,7 +664,7 @@ def make_clip(clip_id: int, pdir: Path, media: MediaInfo, transcript: Transcript
         temp.mkdir(parents=True, exist_ok=True)
         layout = captions.layout(transcript, clip["start"], clip["end"], out_w, out_h, style, edits)
         ass_text = captions.build_ass(layout, style)
-        (temp / "captions.ass").write_text(ass_text, encoding="utf-8")
+        (temp / "captions.ass").write_text(ass_text, encoding="utf-8", newline="\n")
         srt_text = captions.build_srt(transcript, clip["start"], clip["end"], edits)
         out_name = storage.clip_filename(clip["rank"], clip["title"] or f"Clip {clip['rank']}")
         result = render.render_clip(
@@ -675,7 +680,7 @@ def make_clip(clip_id: int, pdir: Path, media: MediaInfo, transcript: Transcript
                 p.unlink(missing_ok=True)
         result.replace(final)
         srt_path = final.with_suffix(".srt")
-        srt_path.write_text(srt_text, encoding="utf-8")
+        srt_path.write_text(srt_text, encoding="utf-8", newline="\n")  # the same file on every system
         render.poster(final, final.with_suffix(".jpg"))
         with db.db() as conn:
             conn.execute(

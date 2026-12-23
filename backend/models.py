@@ -271,10 +271,18 @@ class ProjectSummary(Out):
     updated_at: float
 
 
+class Notice(Out):
+    """Something worth knowing about a finished video, with an optional button."""
+
+    text: str
+    action: str = "none"
+    action_label: str = ""
+
+
 class ProjectDetail(ProjectSummary):
     options: ClipOptions
     error: Optional[FriendlyError] = None
-    notices: list[str] = Field(default_factory=list)
+    notices: list[Notice] = Field(default_factory=list)
     clips: list[ClipOut] = Field(default_factory=list)
     job: Optional[JobOut] = None
     preview_url: Optional[str] = None

@@ -54,14 +54,14 @@ function TopBar({ path }: { path: string }) {
       <nav aria-label="Main" className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4">
         <Link href="/" className="mr-auto flex shrink-0 items-center gap-2 rounded-xl px-1 py-1 font-bold tracking-tight">
           <img src="/favicon.svg" alt="" width={28} height={28} />
-          <span className="text-lg">ClipMaker</span>
+          <span className="text-lg max-[400px]:sr-only">ClipMaker</span>
         </Link>
         {links.map((l) => (
           <Link
             key={l.href}
             href={l.href}
             aria-current={l.active ? "page" : undefined}
-            className={`rounded-xl px-2 py-2 text-[0.95rem] sm:px-3 ${l.active ? "bg-surface-2 font-semibold" : "text-muted hover:text-ink"}`}
+            className={`shrink-0 whitespace-nowrap rounded-xl px-2 py-2 text-[0.95rem] sm:px-3 ${l.active ? "bg-surface-2 font-semibold" : "text-muted hover:text-ink"}`}
           >
             {l.label}
           </Link>

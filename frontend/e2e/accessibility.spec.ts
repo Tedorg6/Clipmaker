@@ -25,12 +25,16 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("every screen fits a phone", async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 740 });
-  for (const [name, path] of SCREENS) {
-    await page.goto(path);
-    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expectFitsWidth(page, name);
+test("every screen fits a phone, also with a wide font", async ({ page }) => {
+  // Each computer shows ClipMaker in its own system font; a wide one must not push anything off screen.
+  for (const [width, font] of [[375, ""], [320, "monospace"]] as const) {
+    await page.setViewportSize({ width, height: 740 });
+    for (const [name, path] of SCREENS) {
+      await page.goto(path);
+      if (font) await page.addStyleTag({ content: `* { font-family: ${font} !important; }` });
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expectFitsWidth(page, `${name} at ${width}px${font ? ` in ${font}` : ""}`);
+    }
   }
 });
 

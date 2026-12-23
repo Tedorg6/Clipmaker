@@ -110,7 +110,7 @@ def _segment_chain(seg: CropSegment, plan: CropPlan, out_w: int, out_h: int, tem
     if moving:
         name = f"crop@move{idx}"
         cmd_file = temp / f"crop{idx}.cmd"  # ffmpeg runs inside `temp`, so the plain name is enough
-        cmd_file.write_text(_crop_cmds(keys, cw, ch, plan, seg.end - seg.start, media_fps, name), encoding="utf-8")
+        cmd_file.write_text(_crop_cmds(keys, cw, ch, plan, seg.end - seg.start, media_fps, name), encoding="utf-8", newline="\n")
         x0, y0 = _key_at(keys, 0)
         x0 = int(round(min(max(x0 - cw / 2, 0), plan.src_w - cw)))
         y0 = int(round(min(max(y0 - ch / 2, 0), plan.src_h - ch)))
