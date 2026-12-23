@@ -43,7 +43,6 @@ export default function FirstRun({
       }
     }, 800);
     return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const failed = status.items.some((i) => i.status === "failed");

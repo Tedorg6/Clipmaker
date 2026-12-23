@@ -1,6 +1,6 @@
 // Captions drawn in the browser over the preview, from the same layout the render uses
 // (backend/pipeline/captions.py). Sizes are in the clip's own pixels, scaled to the preview's size.
-import { useEffect, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import type { CaptionLayout, CaptionStyle } from "../api/client";
 import type { VideoClock } from "./clock";
 
@@ -73,8 +73,14 @@ export default function CaptionOverlay({
   clipStart: number;
   clipEnd: number;
 }) {
-  const [active, setActive] = useState<[number, number]>([-1, -1]);
+  // Which caption group and word show now. The indexes belong to one layout, so keep that layout with
+  // them: a new layout (another shape, a fixed word) can group the words differently.
+  const [shown, setShown] = useState<{ layout: CaptionLayout; at: [number, number] } | null>(null);
   const [font, setFont] = useState<string | null>(null);
+  const activeFor = useCallback(
+    (time: number): [number, number] => (time < clipStart - 0.01 || time > clipEnd + 0.01 ? [-1, -1] : activeAt(layout, time - layoutStart)),
+    [layout, layoutStart, clipStart, clipEnd],
+  );
 
   useEffect(() => {
     let alive = true;
@@ -89,14 +95,15 @@ export default function CaptionOverlay({
   useEffect(
     () =>
       clock.subscribe((time) => {
-        const next: [number, number] = time < clipStart - 0.01 || time > clipEnd + 0.01 ? [-1, -1] : activeAt(layout, time - layoutStart);
-        setActive((prev) => (prev[0] === next[0] && prev[1] === next[1] ? prev : next));
+        const next = activeFor(time);
+        setShown((prev) => (prev && prev.layout === layout && prev.at[0] === next[0] && prev.at[1] === next[1] ? prev : { layout, at: next }));
       }),
-    [clock, layout, layoutStart, clipStart, clipEnd],
+    [clock, layout, activeFor],
   );
 
-  if (!font || active[0] < 0 || style.preset === "none") return null;
-  const group = layout.groups[active[0]];
+  const active = shown && shown.layout === layout ? shown.at : activeFor(clock.time);
+  const group = active[0] >= 0 ? layout.groups[active[0]] : undefined;
+  if (!font || !group || style.preset === "none") return null;
   const k = width / layout.width;
   const look = PRESET_LOOK[style.preset ?? "bold"] ?? PRESET_LOOK.bold;
   const unit = Math.min(layout.width, layout.height) / 1080;

@@ -1,7 +1,7 @@
 // The main path: paste a link (or upload a file), get clips, download one, edit it and save.
 import { expect, test } from "@playwright/test";
 import { join } from "node:path";
-import { MEDIA, serveMedia, waitForAllClips, waitForClips, watchForErrors } from "./helpers";
+import { expectAccessible, expectFitsWidth, MEDIA, serveMedia, waitForAllClips, waitForClips, watchForErrors } from "./helpers";
 
 test("paste a link, get clips and download one", async ({ page, request }) => {
   const errors = watchForErrors(page);
@@ -13,6 +13,12 @@ test("paste a link, get clips and download one", async ({ page, request }) => {
     await page.getByRole("button", { name: "Make clips" }).click();
     await expect(page).toHaveURL(/\/project\/\d+$/);
     await waitForClips(page);
+    await waitForAllClips(page);
+    for (const scheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme: scheme });
+      await page.waitForTimeout(500); // let the colors finish fading to the new theme
+      await expectAccessible(page, `Results (${scheme})`);
+    }
 
     const download = page.getByRole("link", { name: "Download", exact: true }).first();
     const href = await download.getAttribute("href");
@@ -39,6 +45,10 @@ test("upload a file, edit a clip and save it", async ({ page, request }) => {
   const clipId = Number(page.url().split("/").pop());
   await expect(page.getByText("Loading the preview")).toBeHidden({ timeout: 30_000 });
   const before = await (await request.get(`/api/clips/${clipId}`)).json();
+  for (const tab of ["Captions", "Framing", "Trim"]) {
+    await page.getByRole("tab", { name: tab }).click();
+    await expectAccessible(page, `Editor, ${tab}`);
+  }
 
   // Trim: click the third word of the clip, which moves the start there.
   const start = page.getByRole("slider", { name: "Start of the clip" });
@@ -94,4 +104,46 @@ test("upload a file, edit a clip and save it", async ({ page, request }) => {
   const video = await request.get(after.download_url);
   expect(video.status()).toBe(200);
   expect(errors).toEqual([]);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+
+  test("the editor fits and keeps the title whole", async ({ page, request }) => {
+  const projects = await (await request.get("/api/projects")).json();
+  const done = projects.find((p: { status: string }) => p.status === "done");
+  test.skip(!done, "Uses the clips made by the tests above: run the whole file.");
+  const detail = await (await request.get(`/api/projects/${done.id}`)).json();
+  await page.goto(`/clip/${detail.clips[0].id}`);
+  await expect(page.getByText("Loading the preview")).toBeHidden({ timeout: 30_000 });
+  await expectFitsWidth(page, "Editor on a phone");
+  const title = page.getByRole("textbox", { name: "Clip title" });
+  await title.fill("A long clip title that would never fit on one line of a phone screen");
+  const box = await title.boundingBox();
+  expect(box!.height, "a long title wraps instead of being cut off").toBeGreaterThan(50);
+  await expect(page.getByText("Space plays and pauses.", { exact: false })).toBeHidden();
+  await page.goto(`/project/${done.id}`);
+  await expectFitsWidth(page, "Results on a phone");
+  });
+});
+
+test("freeing up space keeps the clips, and the editor says why it can't change them", async ({ page, request }) => {
+  await page.goto("/library");
+  await page.getByRole("button", { name: "Free up space" }).click();
+  const dialog = page.getByRole("dialog", { name: "Free up space?" });
+  await expect(dialog).toContainText("Your clips stay");
+  await dialog.getByRole("button", { name: /^Free up/ }).click();
+  await expect(page.getByText(/Freed .+\./)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Free up space" })).toBeDisabled();
+
+  const projects = await (await request.get("/api/projects")).json();
+  const done = projects.find((p: { status: string }) => p.status === "done");
+  test.skip(!done, "Uses the clips made by the tests above: run the whole file.");
+  const detail = await (await request.get(`/api/projects/${done.id}`)).json();
+  expect(detail.has_source).toBe(false);
+  const clip = detail.clips[0];
+  expect((await request.get(clip.download_url)).status()).toBe(200);
+  await page.goto(`/clip/${clip.id}`);
+  await expect(page.getByText("The original video was deleted to save space")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save clip" })).toBeDisabled();
 });

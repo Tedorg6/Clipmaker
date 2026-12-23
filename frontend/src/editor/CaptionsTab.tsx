@@ -151,7 +151,7 @@ export default function CaptionsTab({ draft, setDraft, clipWords, hasSpeech }: {
       )}
 
       <div>
-        <h3 className="font-semibold">Fix a word</h3>
+        <h2 className="font-semibold">Fix a word</h2>
         <p className="mt-1 text-sm text-muted">Click a word to change its spelling. It stays at the same moment. Leave it empty to hide it.</p>
         {clipWords.length === 0 ? (
           <p className="mt-3 text-muted">No words were heard in this clip.</p>

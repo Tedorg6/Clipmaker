@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
+import { Component, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from "react";
 import type { FriendlyError } from "../api/client";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
@@ -110,10 +110,12 @@ export function Notice({ children, tone = "info" }: { children: ReactNode; tone?
   return <div className={`rounded-2xl border px-4 py-3 ${styles}`}>{children}</div>;
 }
 
-export function EmptyState({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
+/** A designed empty or "gone" state. Use page={true} when it is the whole page, so it carries the page heading. */
+export function EmptyState({ title, children, action, page = false }: { title: string; children?: ReactNode; action?: ReactNode; page?: boolean }) {
+  const Heading = page ? "h1" : "h2";
   return (
     <div className="flex flex-col items-center rounded-3xl border border-dashed border-line px-6 py-14 text-center">
-      <p className="text-lg font-semibold">{title}</p>
+      <Heading className="text-lg font-semibold">{title}</Heading>
       {children && <div className="mt-2 max-w-md text-muted">{children}</div>}
       {action && <div className="mt-5">{action}</div>}
     </div>
@@ -174,6 +176,7 @@ export function Dialog({
   actions: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -185,11 +188,11 @@ export function Dialog({
       ref={ref}
       onClose={onClose}
       onCancel={onClose}
-      aria-labelledby="dialog-title"
+      aria-labelledby={titleId}
       className="m-auto w-[min(92vw,28rem)] rounded-3xl border border-line bg-surface p-0 text-ink backdrop:bg-black/50"
     >
       <div className="p-6">
-        <h2 id="dialog-title" className="text-xl font-semibold">
+        <h2 id={titleId} className="text-xl font-semibold">
           {title}
         </h2>
         <div className="mt-3 text-muted">{children}</div>
@@ -232,7 +235,7 @@ export function Thumb({ src, alt, className = "" }: { src?: string | null; alt: 
   const [failed, setFailed] = useState(false);
   if (!src || failed) {
     return (
-      <div className={`flex items-center justify-center bg-surface-2 text-muted ${className}`} aria-label={alt} role="img">
+      <div className={`flex items-center justify-center bg-surface-2 text-muted ${className}`} {...(alt ? { role: "img", "aria-label": alt } : { "aria-hidden": true })}>
         <svg aria-hidden width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
           <rect x="3" y="5" width="18" height="14" rx="3" />
           <path d="M10 9.5v5l4.5-2.5z" fill="currentColor" />
@@ -241,4 +244,40 @@ export function Thumb({ src, alt, className = "" }: { src?: string | null; alt: 
     );
   }
   return <img src={src} alt={alt} onError={() => setFailed(true)} className={`object-cover ${className}`} loading="lazy" />;
+}
+
+/** Catches a mistake in a screen, so the app never goes blank: a friendly message, a Reload button, and the details behind "Show details". */
+export class ScreenErrorBoundary extends Component<{ children: ReactNode; resetKey: string }, { error: Error | null; key: string }> {
+  state = { error: null as Error | null, key: this.props.resetKey };
+
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+
+  static getDerivedStateFromProps(props: { resetKey: string }, state: { error: Error | null; key: string }) {
+    // Moving to another page clears the error.
+    return props.resetKey !== state.key ? { error: null, key: props.resetKey } : null;
+  }
+
+  componentDidCatch(error: Error) {
+    console.warn("A screen stopped working:", error);
+  }
+
+  render() {
+    if (!this.state.error) return this.props.children;
+    const error: FriendlyError = {
+      code: "screen",
+      title: "Something went wrong on this page.",
+      message: "Your work is saved. Reloading the page usually fixes this.",
+      action: "reload",
+      action_label: "Reload the page",
+      details: `${this.state.error.name}: ${this.state.error.message}\n${this.state.error.stack ?? ""}`,
+    };
+    return (
+      <div className="mx-auto max-w-xl px-4 py-16">
+        <h1 className="sr-only">Something went wrong</h1>
+        <ErrorPanel error={error} onAction={() => window.location.reload()} />
+      </div>
+    );
+  }
 }

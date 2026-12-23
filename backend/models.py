@@ -439,7 +439,9 @@ class StorageOut(Out):
     total_bytes: int
     originals_bytes: int
     clips_bytes: int
-    other_bytes: int
+    working_bytes: int  # preview copies, sound, transcripts and other files the editor uses
+    models_bytes: int  # the listening models
+    freeable_bytes: int  # what "Free up space" would delete: originals of finished videos and leftovers
     free_bytes: int
     projects_dir: str
 

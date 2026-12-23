@@ -12,6 +12,8 @@ uv run python -m backend.main   # same, without the uv check; CLIPMAKER_NO_BROWS
 uv run pytest                   # fast tests (default skips network and model tests)
 uv run pytest -m slow           # full pipeline on generated test videos (needs ffmpeg)
 uv run pytest -m "network or model"   # real downloads / real speech model; needs internet
+cd frontend && npm run test:e2e # browser tests (Playwright) on the real app in a fresh data folder;
+                                # includes accessibility checks (axe) in light and dark, and phone sizes
 cd frontend && npm run build    # rebuild the interface; frontend/dist is committed so users never need Node
 cd frontend && npm run dev      # live-reload UI on :5173 (start the backend with CLIPMAKER_DEV=1)
 uv run python scripts/gen_openapi.py && (cd frontend && npm run types)   # after changing backend/models.py
@@ -19,7 +21,8 @@ uv run python scripts/gen_openapi.py && (cd frontend && npm run types)   # after
 
 Environment variables: `CLIPMAKER_DATA` (data folder, default `./data`), `CLIPMAKER_PORT`,
 `CLIPMAKER_NO_BROWSER=1`, `CLIPMAKER_NO_KEYRING=1` (key goes in `data/.api_key`), `CLIPMAKER_FFMPEG` /
-`CLIPMAKER_FFPROBE` (use these binaries), `CLIPMAKER_FORCE_STATIC_FFMPEG=1`, `CLIPMAKER_DEV=1`.
+`CLIPMAKER_FFPROBE` (use these binaries), `CLIPMAKER_FORCE_STATIC_FFMPEG=1`, `CLIPMAKER_DEV=1`,
+`CLIPMAKER_TEST_LOCAL_LINKS=1` (browser tests only: allows links to 127.0.0.1 so tests can serve videos).
 
 ## Key decisions
 

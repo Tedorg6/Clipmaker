@@ -170,7 +170,7 @@ export default function FramingTab({
       </fieldset>
       <div>
         <div className="mb-2 flex items-center justify-between gap-3">
-          <h3 className="font-semibold">The whole picture</h3>
+          <h2 className="font-semibold">The whole picture</h2>
           {busy && <Spinner small label="Working out the framing" />}
         </div>
         {failed && <p className="mb-2 text-sm text-muted">The framing couldn't be worked out, so the preview shows the middle. The saved clip will still be framed properly.</p>}

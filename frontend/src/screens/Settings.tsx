@@ -264,12 +264,12 @@ export default function Settings() {
           <span className="mb-2 block text-sm font-medium text-muted">Keep original videos</span>
           <select
             value={s.keep_originals_days}
-            onChange={(e) => void save({ keep_originals_days: Number(e.target.value) })}
+            onChange={(e) => void save({ keep_originals_days: Number(e.target.value) }, Number(e.target.value) ? "Saved. Older originals are deleted now and then once an hour." : "Saved. Originals are kept.")}
             className="w-full rounded-xl border border-line bg-bg px-3 py-2.5 sm:w-80"
           >
             <option value={0}>Forever</option>
-            <option value={7}>For 7 days after the clips are made</option>
-            <option value={30}>For 30 days after the clips are made</option>
+            <option value={7}>For 7 days after the clips are made or edited</option>
+            <option value={30}>For 30 days after the clips are made or edited</option>
           </select>
         </label>
         <p className="text-sm text-muted">

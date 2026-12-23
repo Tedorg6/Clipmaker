@@ -134,9 +134,9 @@ export default function ClipCard({
         <span className="absolute right-3 top-3 rounded-xl bg-black/55 px-2.5 py-1 text-sm font-semibold text-white">#{clip.rank}</span>
       </div>
       <div className="flex flex-1 flex-col p-4">
-        <h3 id={titleId} className="line-clamp-2 text-lg font-semibold leading-snug">
+        <h2 id={titleId} className="line-clamp-2 text-lg font-semibold leading-snug">
           {clip.title || `Clip ${clip.rank}`}
-        </h3>
+        </h2>
         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
           <span>{formatDuration(length)}</span>
           <span title="How strong this moment is, out of 100">Score {Math.round(clip.score)}</span>

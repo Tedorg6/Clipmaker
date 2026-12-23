@@ -2061,12 +2061,16 @@
       "title": "Free Bytes",
       "type": "integer"
      },
-     "originals_bytes": {
-      "title": "Originals Bytes",
+     "freeable_bytes": {
+      "title": "Freeable Bytes",
       "type": "integer"
      },
-     "other_bytes": {
-      "title": "Other Bytes",
+     "models_bytes": {
+      "title": "Models Bytes",
+      "type": "integer"
+     },
+     "originals_bytes": {
+      "title": "Originals Bytes",
       "type": "integer"
      },
      "projects_dir": {
@@ -2076,13 +2080,19 @@
      "total_bytes": {
       "title": "Total Bytes",
       "type": "integer"
+     },
+     "working_bytes": {
+      "title": "Working Bytes",
+      "type": "integer"
      }
     },
     "required": [
      "total_bytes",
      "originals_bytes",
      "clips_bytes",
-     "other_bytes",
+     "working_bytes",
+     "models_bytes",
+     "freeable_bytes",
      "free_bytes",
      "projects_dir"
     ],

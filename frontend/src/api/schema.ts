@@ -1358,14 +1358,18 @@ export interface components {
             clips_bytes: number;
             /** Free Bytes */
             free_bytes: number;
+            /** Freeable Bytes */
+            freeable_bytes: number;
+            /** Models Bytes */
+            models_bytes: number;
             /** Originals Bytes */
             originals_bytes: number;
-            /** Other Bytes */
-            other_bytes: number;
             /** Projects Dir */
             projects_dir: string;
             /** Total Bytes */
             total_bytes: number;
+            /** Working Bytes */
+            working_bytes: number;
         };
         /** Transcript */
         Transcript: {

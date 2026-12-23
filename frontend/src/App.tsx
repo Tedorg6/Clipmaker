@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type SetupStatus } from "./api/client";
 import { Link, usePath } from "./router";
-import { Spinner, Toasts } from "./components/ui";
+import { ScreenErrorBoundary, Spinner, Toasts } from "./components/ui";
 import Home from "./screens/Home";
 import Library from "./screens/Library";
 import Settings from "./screens/Settings";
@@ -10,6 +10,38 @@ import FirstRun from "./screens/FirstRun";
 import ProjectScreen from "./screens/Project";
 import Editor from "./screens/Editor";
 
+
+/** Tells people when ClipMaker has stopped (its window was closed), instead of leaving a frozen page. */
+function ConnectionBanner() {
+  const [down, setDown] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    let failures = 0;
+    const check = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const res = await fetch("/api/ping", { cache: "no-store" });
+        failures = res.ok ? 0 : failures + 1;
+      } catch {
+        failures += 1;
+      }
+      if (alive) setDown(failures >= 2);
+    };
+    const timer = setInterval(check, 4000);
+    document.addEventListener("visibilitychange", check);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", check);
+    };
+  }, []);
+  if (!down) return null;
+  return (
+    <div role="alert" className="sticky top-14 z-20 border-b border-danger/40 bg-surface px-4 py-3 text-center">
+      <span className="font-semibold">ClipMaker isn't running.</span> Your work is saved. Start ClipMaker again with its start file to carry on.
+    </div>
+  );
+}
 
 function TopBar({ path }: { path: string }) {
   const links = [
@@ -20,7 +52,7 @@ function TopBar({ path }: { path: string }) {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bg/90 backdrop-blur">
       <nav aria-label="Main" className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4">
-        <Link href="/" className="mr-auto flex items-center gap-2 rounded-xl px-1 py-1 font-bold tracking-tight">
+        <Link href="/" className="mr-auto flex shrink-0 items-center gap-2 rounded-xl px-1 py-1 font-bold tracking-tight">
           <img src="/favicon.svg" alt="" width={28} height={28} />
           <span className="text-lg">ClipMaker</span>
         </Link>
@@ -29,7 +61,7 @@ function TopBar({ path }: { path: string }) {
             key={l.href}
             href={l.href}
             aria-current={l.active ? "page" : undefined}
-            className={`rounded-xl px-3 py-2 text-[0.95rem] ${l.active ? "bg-surface-2 font-semibold" : "text-muted hover:text-ink"}`}
+            className={`rounded-xl px-2 py-2 text-[0.95rem] sm:px-3 ${l.active ? "bg-surface-2 font-semibold" : "text-muted hover:text-ink"}`}
           >
             {l.label}
           </Link>
@@ -86,8 +118,11 @@ export default function App() {
         Skip to content
       </a>
       <TopBar path={path} />
+      <ConnectionBanner />
       <main id="main" className="pb-24">
-        {needsSetup ? <FirstRun initial={setup} onDone={(s) => { setSetup(s); }} onSkip={() => setSkipped(true)} /> : <Routes path={path} />}
+        <ScreenErrorBoundary resetKey={path}>
+          {needsSetup ? <FirstRun initial={setup} onDone={(s) => { setSetup(s); }} onSkip={() => setSkipped(true)} /> : <Routes path={path} />}
+        </ScreenErrorBoundary>
       </main>
       <Toasts />
     </>

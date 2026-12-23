@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import threading
 from pathlib import Path
 from typing import Optional
 from urllib.parse import quote
@@ -17,6 +18,9 @@ from backend.models import (
     ProjectDetail, ProjectSummary,
 )
 from backend.services import storage
+
+# Set when ClipMaker is stopping, so open live-update streams end at once instead of being cut off.
+STOPPING = threading.Event()
 
 
 def fail(code: str, status: int = 400, details: str = "", message: Optional[str] = None) -> HTTPException:

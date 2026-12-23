@@ -92,11 +92,11 @@ export default function TrimTab({
       <div className="flex items-center gap-2">
         <span className="w-12 text-sm font-medium text-muted">{name}</span>
         <span className="w-16 font-semibold tabular-nums">{formatClock(value)}</span>
-        <Button size="sm" aria-label={`${name} 0.1 seconds earlier`} onClick={() => nudge(edge, -0.1)}>
-          −0.1 s
+        <Button size="sm" onClick={() => nudge(edge, -0.1)}>
+          −0.1 s<span className="sr-only">: {name.toLowerCase()} 0.1 seconds earlier</span>
         </Button>
-        <Button size="sm" aria-label={`${name} 0.1 seconds later`} onClick={() => nudge(edge, 0.1)}>
-          +0.1 s
+        <Button size="sm" onClick={() => nudge(edge, 0.1)}>
+          +0.1 s<span className="sr-only">: {name.toLowerCase()} 0.1 seconds later</span>
         </Button>
       </div>
     );
@@ -136,7 +136,7 @@ export default function TrimTab({
         </div>
       )}
       <div>
-        <h3 className="font-semibold">What's said</h3>
+        <h2 className="font-semibold">What's said</h2>
         {words === null ? (
           <p className="mt-2 text-muted">Loading the words…</p>
         ) : shown.length === 0 ? (

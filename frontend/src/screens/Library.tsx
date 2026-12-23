@@ -25,7 +25,6 @@ export default function Library() {
   useEffect(() => {
     const t = setTimeout(load, query ? 250 : 0);
     return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
   const saveRename = async (p: ProjectSummary) => {
@@ -90,10 +89,12 @@ export default function Library() {
           <div>
             <p className="font-medium">ClipMaker uses {formatBytes(storage.total_bytes)} of disk space</p>
             <p className="text-sm text-muted">
-              Original videos {formatBytes(storage.originals_bytes)} · Clips {formatBytes(storage.clips_bytes)} · Other {formatBytes(storage.other_bytes)} · {formatBytes(storage.free_bytes)} free on this disk
+              Original videos {formatBytes(storage.originals_bytes)} · Clips {formatBytes(storage.clips_bytes)} · Files for editing{" "}
+              {formatBytes(storage.working_bytes)} · Listening model {formatBytes(storage.models_bytes)}
             </p>
+            <p className="text-sm text-muted">{formatBytes(storage.free_bytes)} free on this disk</p>
           </div>
-          <Button onClick={() => setConfirmCleanup(true)} disabled={storage.originals_bytes === 0}>
+          <Button onClick={() => setConfirmCleanup(true)} disabled={storage.freeable_bytes === 0}>
             Free up space
           </Button>
         </div>
@@ -124,7 +125,7 @@ export default function Library() {
           <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {projects?.map((p) => (
               <li key={p.id} className="overflow-hidden rounded-3xl border border-line bg-surface">
-                <Link href={`/project/${p.id}`} className="block">
+                <Link href={`/project/${p.id}`} className="block" tabIndex={-1} aria-hidden="true">
                   <Thumb src={p.thumbnail_url} alt="" className="aspect-video w-full" />
                 </Link>
                 <div className="p-4">
@@ -159,6 +160,7 @@ export default function Library() {
                     <Button
                       size="sm"
                       variant="ghost"
+                      aria-label={`Rename “${p.title || "Untitled video"}”`}
                       onClick={() => {
                         setRenaming(p.id);
                         setNewTitle(p.title);
@@ -166,7 +168,7 @@ export default function Library() {
                     >
                       Rename
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setDeleting(p)}>
+                    <Button size="sm" variant="ghost" aria-label={`Delete “${p.title || "Untitled video"}”`} onClick={() => setDeleting(p)}>
                       Delete
                     </Button>
                   </div>
@@ -204,7 +206,7 @@ export default function Library() {
           <>
             <Button onClick={() => setConfirmCleanup(false)}>Cancel</Button>
             <Button variant="primary" busy={busy} onClick={cleanup}>
-              Free up {formatBytes(storage?.originals_bytes ?? 0)}
+              Free up {formatBytes(storage?.freeable_bytes ?? 0)}
             </Button>
           </>
         }

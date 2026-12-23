@@ -93,11 +93,107 @@ def clear_temp(project_path: Path) -> None:
     temp.mkdir(parents=True, exist_ok=True)
 
 
-def clear_all_temp() -> None:
+def project_dirs() -> list[Path]:
+    """Every project folder: those the database knows (some may be in an earlier storage folder) and
+    any other numbered folder in the current one."""
+    found: dict[str, Path] = {}
+    with db.db() as conn:
+        for row in conn.execute("SELECT id, media_dir FROM projects"):
+            path = project_dir(dict(row))
+            found[str(path)] = path
     root = projects_root()
     for child in root.iterdir() if root.exists() else []:
-        if child.is_dir() and (child / "temp").exists():
-            clear_temp(child)
+        if child.is_dir() and child.name.isdigit():
+            found.setdefault(str(child.resolve()), child.resolve())
+    return [p for p in found.values() if p.exists()]
+
+
+def clear_all_temp() -> None:
+    for path in project_dirs():
+        if (path / "temp").exists():
+            clear_temp(path)
+
+
+def usage() -> dict[str, int]:
+    originals = clips = working = freeable = 0
+    with db.db() as conn:
+        rows = {str(project_dir(dict(r))): dict(r) for r in conn.execute("SELECT id, status, media_dir FROM projects")}
+        busy = _busy_projects(conn)
+    for path in project_dirs():
+        o = dir_size(path / "source")
+        c = dir_size(path / "clips")
+        originals += o
+        clips += c
+        working += dir_size(path) - o - c
+        row = rows.get(str(path))
+        if row and row["id"] not in busy:
+            freeable += dir_size(path / "temp") + (o if row["status"] == "done" else 0)
+    models = dir_size(config.MODELS_DIR)
+    return {
+        "total_bytes": originals + clips + working + models,
+        "originals_bytes": originals,
+        "clips_bytes": clips,
+        "working_bytes": working,
+        "models_bytes": models,
+        "freeable_bytes": freeable,
+        "free_bytes": free_bytes(),
+    }
+
+
+def _busy_projects(conn) -> set[int]:
+    return {r[0] for r in conn.execute("SELECT project_id FROM jobs WHERE status IN ('queued','running')")}
+
+
+def delete_original(path: Path) -> int:
+    src = path / "source"
+    size = dir_size(src)
+    for f in src.iterdir() if src.exists() else []:
+        if f.is_file():
+            f.unlink(missing_ok=True)
+        else:
+            shutil.rmtree(f, ignore_errors=True)
+    return size
+
+
+def free_up_space(originals: bool = True, temp: bool = True) -> int:
+    """Delete original videos of finished projects and leftover temporary files. Clips stay."""
+    freed = 0
+    with db.db() as conn:
+        rows = [dict(r) for r in conn.execute("SELECT id, status, media_dir FROM projects")]
+        busy = _busy_projects(conn)
+    for row in rows:
+        if row["id"] in busy:
+            continue
+        path = project_dir(row)
+        if temp:
+            freed += dir_size(path / "temp")
+            clear_temp(path)
+        if originals and row["status"] == "done":
+            freed += delete_original(path)
+    return freed
+
+
+def expire_originals(now: float | None = None) -> int:
+    """Delete the original video of each finished project left alone for longer than the
+    "Keep original videos" setting. Returns the bytes freed."""
+    days = int(db.get_setting("keep_originals_days") or 0)
+    if days <= 0:
+        return 0
+    cutoff = (now if now is not None else db.now()) - days * 86400
+    freed = 0
+    with db.db() as conn:
+        rows = [dict(r) for r in conn.execute(
+            "SELECT p.id, p.media_dir, MAX(p.updated_at, COALESCE((SELECT MAX(c.updated_at) FROM clips c WHERE c.project_id = p.id), 0)) AS last_used "
+            "FROM projects p WHERE p.status = 'done'"
+        )]
+        busy = _busy_projects(conn)
+    for row in rows:
+        if row["id"] in busy or row["last_used"] > cutoff:
+            continue
+        path = project_dir(row)
+        if source_file(path) is not None:
+            freed += delete_original(path)
+    return freed
 
 
 _UNFINISHED = re.compile(r"\.(part|ytdl|tmp|temp)$|\.part-Frag\d+|\.f\d+[-\w]*\.|\.temp\.", re.I)

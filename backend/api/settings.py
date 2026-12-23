@@ -74,6 +74,8 @@ def put_settings(body: SettingsUpdate) -> SettingsOut:
         if key == "default_options":
             value = ClipOptions(**value).model_dump()
         db.set_setting(key, value)
+    if changes.get("keep_originals_days"):
+        storage.expire_originals()  # apply the new limit now, not at the next hourly check
     return _settings_out()
 
 
@@ -165,48 +167,13 @@ def open_folder(which: str) -> ActionResult:
 
 @router.get("/storage", response_model=StorageOut)
 def storage_usage() -> StorageOut:
-    root = storage.projects_root()
-    originals = clips = other = 0
-    for child in root.iterdir() if root.exists() else []:
-        if not child.is_dir():
-            continue
-        o = storage.dir_size(child / "source")
-        c = storage.dir_size(child / "clips")
-        originals += o
-        clips += c
-        other += storage.dir_size(child) - o - c
-    models = storage.dir_size(config.MODELS_DIR)
-    return StorageOut(
-        total_bytes=originals + clips + other + models,
-        originals_bytes=originals,
-        clips_bytes=clips,
-        other_bytes=other + models,
-        free_bytes=storage.free_bytes(),
-        projects_dir=str(root),
-    )
+    return StorageOut(**storage.usage(), projects_dir=str(storage.projects_root()))
 
 
 @router.post("/storage/cleanup", response_model=CleanupResult)
 def storage_cleanup(body: CleanupRequest) -> CleanupResult:
     """Delete original videos of finished projects and leftover temporary files. Clips stay."""
-    freed = 0
-    with db.db() as conn:
-        rows = [dict(r) for r in conn.execute("SELECT * FROM projects")]
-        busy = {r["project_id"] for r in conn.execute("SELECT project_id FROM jobs WHERE status IN ('queued','running')")}
-    for row in rows:
-        if row["id"] in busy:
-            continue
-        pdir = storage.project_dir(row)
-        if body.temp:
-            freed += storage.dir_size(pdir / "temp")
-            storage.clear_temp(pdir)
-        if body.originals and row["status"] == "done":
-            src = pdir / "source"
-            size = storage.dir_size(src)
-            for f in src.iterdir() if src.exists() else []:
-                f.unlink(missing_ok=True)
-            freed += size
-    return CleanupResult(freed_bytes=freed)
+    return CleanupResult(freed_bytes=storage.free_up_space(originals=body.originals, temp=body.temp))
 
 
 @router.get("/tools/ffmpeg-info")

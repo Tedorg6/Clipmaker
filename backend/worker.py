@@ -10,10 +10,11 @@ import logging
 import os
 import sys
 import threading
+import time
 
 from backend import config, db, logsetup
 from backend.pipeline import runner
-from backend.services import proc
+from backend.services import proc, storage
 
 log = logging.getLogger("clipmaker.worker")
 stop = threading.Event()
@@ -41,6 +42,16 @@ def _lane(kinds: tuple[str, ...]) -> None:
         log.info("finished job %s", job["id"])
 
 
+def _expire_originals() -> None:
+    """Apply the "Keep original videos" setting (checked at start and then every hour)."""
+    try:
+        freed = storage.expire_originals()
+        if freed:
+            log.info("deleted old original videos: %.0f MB", freed / 1024**2)
+    except Exception:
+        log.exception("couldn't delete old original videos")
+
+
 def main() -> None:
     config.ensure_dirs()
     logsetup.setup("worker")
@@ -55,9 +66,12 @@ def main() -> None:
     for t in lanes:
         t.start()
     log.info("worker ready")
+    next_sweep = 0.0
     try:
         while not stop.wait(1.0):
-            pass
+            if time.monotonic() >= next_sweep:
+                next_sweep = time.monotonic() + 3600
+                _expire_originals()
     except KeyboardInterrupt:
         pass
     proc.kill_all()

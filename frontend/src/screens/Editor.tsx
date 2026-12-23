@@ -1,6 +1,6 @@
 // The clip editor: a phone-shaped preview on the left; Trim, Captions and Framing on the right.
 // Everything is previewed in the browser; the clip is rendered again only when "Save clip" is pressed.
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { api, toFriendly, type CaptionLayout, type ClipOut, type CropPlan, type FriendlyError, type ProjectDetail, type WindowWord } from "../api/client";
 import { Button, EmptyState, ErrorPanel, Notice, ProgressBar, Spinner, toast } from "../components/ui";
 import CaptionsTab from "../editor/CaptionsTab";
@@ -50,7 +50,7 @@ export default function Editor({ id }: { id: number }) {
   if (gone) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16">
-        <EmptyState title="This clip doesn't exist anymore." action={<Link href="/library" className="rounded-xl bg-accent px-4 py-2.5 font-semibold text-accent-ink">Go to the library</Link>}>
+        <EmptyState page title="This clip doesn't exist anymore." action={<Link href="/library" className="rounded-xl bg-accent px-4 py-2.5 font-semibold text-accent-ink">Go to the library</Link>}>
           It may have been deleted.
         </EmptyState>
       </div>
@@ -67,7 +67,7 @@ function EditorLoaded({ initialClip }: { initialClip: ClipOut }) {
   if (gone) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16">
-        <EmptyState title="This video was deleted." action={<Link href="/" className="rounded-xl bg-accent px-4 py-2.5 font-semibold text-accent-ink">Start a new one</Link>} />
+        <EmptyState page title="This video isn't in your library anymore." action={<Link href="/" className="rounded-xl bg-accent px-4 py-2.5 font-semibold text-accent-ink">Start a new one</Link>} />
       </div>
     );
   }
@@ -76,6 +76,7 @@ function EditorLoaded({ initialClip }: { initialClip: ClipOut }) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16">
         <EmptyState
+          page
           title="The preview of this video is missing."
           action={<Link href={`/project/${project.id}`} className="rounded-xl bg-accent px-4 py-2.5 font-semibold text-accent-ink">Back to the clips</Link>}
         >
@@ -85,6 +86,34 @@ function EditorLoaded({ initialClip }: { initialClip: ClipOut }) {
     );
   }
   return <EditorBody initialClip={initialClip} project={project} />;
+}
+
+/** The clip title, editable in place. It wraps onto more lines instead of cutting long titles off. */
+function TitleField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  return (
+    <textarea
+      ref={ref}
+      id="clip-title"
+      rows={1}
+      value={value}
+      maxLength={120}
+      onChange={(e) => onChange(e.target.value.replace(/\s*\n\s*/g, " "))}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          e.currentTarget.blur();
+        }
+      }}
+      className="w-full min-w-0 resize-none overflow-hidden rounded-xl border border-transparent bg-transparent px-2 py-1 text-2xl leading-tight font-semibold hover:border-line focus:border-line sm:w-auto sm:flex-1"
+    />
+  );
 }
 
 function EditorBody({ initialClip, project }: { initialClip: ClipOut; project: ProjectDetail }) {
@@ -451,20 +480,15 @@ function EditorBody({ initialClip, project }: { initialClip: ClipOut; project: P
         onError={() => setVideoFailed(true)}
       />
 
-      <div className="flex flex-wrap items-center gap-3">
-        <Link href={`/project/${project.id}`} className="rounded-lg px-2 py-1 text-muted hover:bg-surface-2 hover:text-ink">
+      <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
+        <Link href={`/project/${project.id}`} className="self-start rounded-lg px-2 py-1 text-muted hover:bg-surface-2 hover:text-ink sm:mt-1.5">
           ← All clips
         </Link>
+        <h1 className="sr-only">Edit clip</h1>
         <label htmlFor="clip-title" className="sr-only">
           Clip title
         </label>
-        <input
-          id="clip-title"
-          value={draft.title}
-          maxLength={120}
-          onChange={(e) => setDraft((d) => ({ ...d, title: e.target.value }), "title")}
-          className="min-w-0 flex-1 rounded-xl border border-transparent bg-transparent px-2 py-1 text-2xl font-semibold hover:border-line focus:border-line"
-        />
+        <TitleField value={draft.title} onChange={(title) => setDraft((d) => ({ ...d, title }), "title")} />
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -486,12 +510,20 @@ function EditorBody({ initialClip, project }: { initialClip: ClipOut; project: P
               Download
             </a>
           )}
-          <Button variant="primary" onClick={save} busy={saving} disabled={(!dirty && liveClip?.status === "done") || rendering}>
+          <Button variant="primary" onClick={save} busy={saving} disabled={(!dirty && liveClip?.status === "done") || rendering || !project.has_source}>
             {rendering ? "Saving…" : "Save clip"}
           </Button>
         </div>
       </div>
 
+      {!project.has_source && (
+        <div className="mt-4">
+          <Notice>
+            The original video was deleted to save space, so this clip can't be changed. You can still play and download it. To edit it again,
+            make clips from the video again.
+          </Notice>
+        </div>
+      )}
       {showRestored && (
         <div className="mt-4">
           <Notice>
@@ -579,7 +611,7 @@ function EditorBody({ initialClip, project }: { initialClip: ClipOut; project: P
               {formatClock(nowInClip)} / {formatClock(draft.end - draft.start)}
             </span>
           </div>
-          <p className="mt-3 text-center text-sm text-muted">
+          <p className="mt-3 hidden text-center text-sm text-muted pointer-fine:block">
             Space plays and pauses. ← → step one frame. I and O set the start and end.
           </p>
           {hint && <p className="mt-2 text-center text-sm" role="alert">{hint}</p>}

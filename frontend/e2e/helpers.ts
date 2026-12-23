@@ -4,6 +4,7 @@ import { createReadStream, statSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
 
 export const MEDIA = join(process.env.CLIPMAKER_E2E_DATA ?? "", "e2e-media");
@@ -66,4 +67,20 @@ export async function waitForAllClips(page: Page): Promise<void> {
   await expect
     .poll(async () => (await (await page.request.get(`/api/projects/${id}`)).json()).status, { timeout: 280_000, intervals: [1000] })
     .toBe("done");
+}
+
+/** Check the page with axe (labels, contrast, headings, ARIA) in the colors it is showing now. */
+export async function expectAccessible(page: Page, where: string): Promise<void> {
+  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "best-practice"]).analyze();
+  const problems = result.violations.map(
+    (v) => `${where}: ${v.id} (${v.help}) at ${v.nodes.map((n) => `${n.target.join(" ")} ${n.html.slice(0, 100)}`).slice(0, 3).join(" ; ")}`,
+  );
+  if (problems.length) console.log(problems.join("\n"));
+  expect(problems).toEqual([]);
+}
+
+/** Nothing on the page is wider than the screen (no sideways scrolling on a phone). */
+export async function expectFitsWidth(page: Page, where: string): Promise<void> {
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width, `${where} is wider than the screen`).toBeLessThanOrEqual(page.viewportSize()!.width);
 }

@@ -157,6 +157,8 @@ def _open_browser_when_ready(url: str) -> None:
 def run() -> None:
     import uvicorn
 
+    from backend.api.common import STOPPING
+
     config.ensure_dirs()
     logsetup.setup("app")
     existing = _already_running()
@@ -181,9 +183,18 @@ def run() -> None:
     config.RUN_FILE.write_text(json.dumps({"port": port, "pid": os.getpid()}))
 
     app = create_app(port=port)
-    server = uvicorn.Server(uvicorn.Config(app, host=config.HOST, port=port, log_level="warning", access_log=False))
+    class Server(uvicorn.Server):
+        def handle_exit(self, sig, frame) -> None:  # Ctrl+C or a stop signal
+            STOPPING.set()
+            super().handle_exit(sig, frame)
+
+    # Stopping waits at most 2 seconds for open pages (a download, say) before closing them.
+    server = Server(
+        uvicorn.Config(app, host=config.HOST, port=port, log_level="warning", access_log=False, timeout_graceful_shutdown=2)
+    )
 
     def stop(*_args) -> None:
+        STOPPING.set()
         server.should_exit = True
 
     if hasattr(signal, "SIGHUP"):
@@ -196,6 +207,8 @@ def run() -> None:
     _open_browser_when_ready(url)
     try:
         server.run()
+    except KeyboardInterrupt:
+        pass  # Ctrl+C: the server already stopped cleanly and passed the key press on; no error to show
     finally:
         try:
             if worker.stdin:

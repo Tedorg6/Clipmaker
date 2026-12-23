@@ -2,18 +2,21 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import threading
 import time
 import zipfile
 from pathlib import Path
-from typing import Iterator, Optional
+from typing import AsyncIterator, Iterator, Optional
 
 from fastapi import APIRouter, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
 from backend import config, db
 from backend.api.common import (
+    STOPPING,
     fail, fail_with, get_project_row, latest_job, project_detail, project_summary,
 )
 from backend.errors import ClipMakerError
@@ -267,26 +270,33 @@ def project_events(project_id: int, request: Request) -> StreamingResponse:
     with db.db() as conn:
         get_project_row(conn, project_id)
 
-    def stream() -> Iterator[str]:
+    def snapshot() -> str | None:
+        with db.db() as conn:
+            row = conn.execute("SELECT * FROM projects WHERE id=?", (project_id,)).fetchone()
+            return None if row is None else project_detail(conn, dict(row)).model_dump_json()
+
+    async def stream() -> AsyncIterator[str]:
+        # Async, so an open page doesn't hold a server thread, and the stream ends as soon as the page
+        # goes away or ClipMaker is stopping (the server cancels it).
         last = ""
         last_sent = time.monotonic()
         deadline = time.monotonic() + 3600
         yield "retry: 2000\n\n"
         while time.monotonic() < deadline:
-            with db.db() as conn:
-                row = conn.execute("SELECT * FROM projects WHERE id=?", (project_id,)).fetchone()
-                if row is None:
-                    yield "event: deleted\ndata: {}\n\n"
-                    return
-                snapshot = project_detail(conn, dict(row)).model_dump_json()
-            if snapshot != last:
-                last = snapshot
+            if STOPPING.is_set() or await request.is_disconnected():
+                return
+            current = await run_in_threadpool(snapshot)
+            if current is None:
+                yield "event: deleted\ndata: {}\n\n"
+                return
+            if current != last:
+                last = current
                 last_sent = time.monotonic()
-                yield f"data: {snapshot}\n\n"
+                yield f"data: {current}\n\n"
             elif time.monotonic() - last_sent > 15:
                 last_sent = time.monotonic()
                 yield ": keep-alive\n\n"
-            time.sleep(0.5)
+            await asyncio.sleep(0.5)
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

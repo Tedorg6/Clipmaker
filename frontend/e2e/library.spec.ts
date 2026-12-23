@@ -1,0 +1,37 @@
+// The Library: search, rename, delete (which says how much space it frees), and the disk use panel.
+// Runs after cancel-and-errors.spec.ts, which leaves one stopped video behind.
+import { expect, test } from "@playwright/test";
+import { expectAccessible } from "./helpers";
+
+test("search, rename and delete a video", async ({ page, request }) => {
+  const projects = await (await request.get("/api/projects")).json();
+  expect(projects.length).toBeGreaterThan(0);
+  const target = projects[0];
+
+  await page.goto("/library");
+  await expect(page.getByText(/ClipMaker uses .+ of disk space/)).toBeVisible();
+  await expectAccessible(page, "Library");
+
+  const search = page.getByRole("searchbox", { name: "Search your videos" });
+  await search.fill("no video is called this");
+  await expect(page.getByRole("heading", { name: "Nothing matches that search." })).toBeVisible();
+  await search.fill(target.title.slice(0, 4));
+  await expect(page.getByRole("link", { name: target.title }).first()).toBeVisible();
+  await search.fill("");
+
+  await page.getByRole("button", { name: `Rename “${target.title}”` }).click();
+  const field = page.getByRole("textbox", { name: "New name" });
+  await field.fill("Renamed in the browser test");
+  await field.press("Enter");
+  await expect(page.getByRole("link", { name: "Renamed in the browser test" })).toBeVisible();
+  expect((await (await request.get(`/api/projects/${target.id}`)).json()).title).toBe("Renamed in the browser test");
+
+  await page.getByRole("button", { name: "Delete “Renamed in the browser test”" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete this video and its clips?" });
+  await expect(dialog).toContainText(/This frees \d+(\.\d+)? (KB|MB|GB)/);
+  await expectAccessible(page, "Delete dialog");
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText(/Deleted\. Freed/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Renamed in the browser test" })).toHaveCount(0);
+  expect((await request.get(`/api/projects/${target.id}`)).status()).toBe(404);
+});
