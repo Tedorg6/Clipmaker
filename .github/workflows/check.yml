@@ -33,10 +33,12 @@ jobs:
           CLIPMAKER_DATA: ${{ runner.temp }}/clipmaker-start
         run: |
           stop() {  # stop it again whatever happened, so nothing keeps the runner's files busy
+            status=$?
+            set +e
             if [ "$RUNNER_OS" = Windows ]; then taskkill //F //T //IM uv.exe > /dev/null 2>&1; taskkill //F //IM python.exe > /dev/null 2>&1
             else pkill -INT -f "backend.main"; sleep 3; pkill -KILL -f "backend.main"; fi
             cat start.log
-            return 0
+            exit $status
           }
           trap stop EXIT
           case "$RUNNER_OS" in
