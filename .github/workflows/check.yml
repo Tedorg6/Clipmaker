@@ -25,6 +25,22 @@ jobs:
         env:
           CLIPMAKER_FORCE_STATIC_FFMPEG: "1"
         run: uv run pytest -m "not network and not model" -v
+      - name: The start file starts ClipMaker (last, because it sets up the app without test tools)
+        shell: bash
+        env:
+          CLIPMAKER_NO_BROWSER: "1"
+          CLIPMAKER_PORT: "8765"
+          CLIPMAKER_DATA: ${{ runner.temp }}/clipmaker-start
+        run: |
+          case "$RUNNER_OS" in
+            Windows) cmd //c start.bat > start.log 2>&1 & ;;
+            macOS) ./start.command > start.log 2>&1 & ;;
+            *) ./start.sh > start.log 2>&1 & ;;
+          esac
+          for i in $(seq 1 150); do curl -fsS http://127.0.0.1:8765/api/ping && break; sleep 2; done
+          cat start.log
+          curl -fsS http://127.0.0.1:8765/ | grep -q '<div id="root"></div>'
+          curl -fsS http://127.0.0.1:8765/api/setup
 
   browser:
     # The real app in a real browser: paste a link, upload, edit and save, cancel, error messages.
