@@ -1,0 +1,172 @@
+"""Every error the user can see: what happened, why, and what to do next (section 9)."""
+
+from __future__ import annotations
+
+from backend.models import FriendlyError
+
+# code: (title, message, action, action label)
+CATALOGUE: dict[str, tuple[str, str, str, str]] = {
+    "not_a_link": (
+        "That doesn't look like a video link.",
+        "It should start with https://",
+        "focus_input", "Fix the link",
+    ),
+    "unsafe_link": (
+        "I can't open that address.",
+        "Links to your own computer or home network aren't allowed, for safety.",
+        "focus_input", "Fix the link",
+    ),
+    "playlist": (
+        "That's a playlist, not a single video.",
+        "Open the video you want and copy its own link.",
+        "focus_input", "Paste another link",
+    ),
+    "unsupported_site": (
+        "I can't find a video at that link.",
+        "The site may not be supported, or the page has no video.",
+        "upload", "Upload a file instead",
+    ),
+    "private": (
+        "This video isn't public, so I can't open it.",
+        "It may be private, deleted, age-restricted or for members only.",
+        "upload", "Upload a file instead",
+    ),
+    "region_blocked": (
+        "This video isn't available in your country.",
+        "The owner has limited where it can be watched.",
+        "upload", "Upload a file instead",
+    ),
+    "bot_check": (
+        "The site is blocking automatic downloads right now.",
+        "It wants proof that a person is watching. Waiting a while usually helps.",
+        "upload", "Upload a file instead",
+    ),
+    "outdated_downloader": (
+        "The site changed something.",
+        "Updating the downloader usually fixes this.",
+        "update_downloader", "Update and try again",
+    ),
+    "live": (
+        "This is still live.",
+        "Try again when it has finished.",
+        "back", "Go back",
+    ),
+    "drm": (
+        "This video is copy-protected, so it can't be used.",
+        "ClipMaker only works with videos that aren't locked.",
+        "back", "Go back",
+    ),
+    "offline": (
+        "You seem to be offline.",
+        "Check your internet connection and try again.",
+        "retry", "Try again",
+    ),
+    "disk_full": (
+        "There isn't enough free space.",
+        "",
+        "free_space", "Free up space",
+    ),
+    "no_audio": (
+        "This video has no sound, so I picked moments by looking at the picture.",
+        "",
+        "none", "",
+    ),
+    "bad_api_key": (
+        "That key didn't work.",
+        "Check that you copied the whole key, or use free mode.",
+        "settings", "Open Settings",
+    ),
+    "nothing_found": (
+        "I couldn't find strong moments.",
+        "Try a longer clip length or a different part of the video.",
+        "change_options", "Change options",
+    ),
+    "interrupted": (
+        "This was interrupted.",
+        "I can carry on from where it stopped.",
+        "resume", "Carry on",
+    ),
+    "not_a_video": (
+        "That file isn't a video I can read.",
+        "Try an mp4, mov, mkv or webm file.",
+        "upload", "Choose another file",
+    ),
+    "too_big": (
+        "That file is too big.",
+        "",
+        "upload", "Choose another file",
+    ),
+    "download_failed": (
+        "The video didn't download.",
+        "The site stopped sending it. This is often temporary.",
+        "retry", "Try again",
+    ),
+    "speech_model_missing": (
+        "The listening model isn't downloaded yet.",
+        "It's needed once, then works offline.",
+        "setup", "Download it",
+    ),
+    "render_failed": (
+        "This clip didn't finish.",
+        "Something went wrong while making the video file.",
+        "retry_clip", "Try again",
+    ),
+    "source_missing": (
+        "The original video was deleted to save space.",
+        "Clips you already made are still here, but this one can't be changed.",
+        "back", "Go back",
+    ),
+    "tools_missing": (
+        "A video tool is missing.",
+        "Open “Check my setup” to fix it.",
+        "health", "Check my setup",
+    ),
+    "unexpected": (
+        "Something went wrong.",
+        "This shouldn't happen. The details below help find the cause.",
+        "retry", "Try again",
+    ),
+    "cancelled": (
+        "Stopped.",
+        "You cancelled this. Nothing was lost; you can start again any time.",
+        "resume", "Start again",
+    ),
+}
+
+
+def friendly(code: str, details: str = "", message: str | None = None) -> FriendlyError:
+    title, default_message, action, label = CATALOGUE.get(code, CATALOGUE["unexpected"])
+    return FriendlyError(
+        code=code if code in CATALOGUE else "unexpected",
+        title=title,
+        message=message if message is not None else default_message,
+        action=action,
+        action_label=label,
+        details=details[-4000:],
+    )
+
+
+def disk_full(need_bytes: int, have_bytes: int) -> FriendlyError:
+    need = need_bytes / 1024**3
+    have = have_bytes / 1024**3
+    return friendly("disk_full", message=f"You need about {need:.1f} GB free, and you have {have:.1f} GB.")
+
+
+class ClipMakerError(Exception):
+    """An error with a friendly explanation attached."""
+
+    def __init__(self, code: str, details: str = "", message: str | None = None):
+        super().__init__(f"{code}: {details}")
+        self.friendly = friendly(code, details, message)
+        self.code = self.friendly.code
+
+    @classmethod
+    def from_friendly(cls, err: FriendlyError) -> "ClipMakerError":
+        inst = cls(err.code, err.details)
+        inst.friendly = err
+        inst.code = err.code
+        return inst
+
+
+class Cancelled(Exception):
+    """Raised inside the pipeline when the user presses Cancel."""

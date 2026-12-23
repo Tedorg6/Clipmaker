@@ -1,0 +1,435 @@
+"""Typed data shared by the API and the pipeline. Pipeline stages take and return these."""
+
+from __future__ import annotations
+
+from typing import Literal, Optional, Union
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Length = Literal["auto", "short", "medium", "long"]
+Shape = Literal["9:16", "1:1", "4:5", "16:9"]
+CaptionPreset = Literal["bold", "clean", "box", "pop", "minimal", "none"]
+FramingMode = Literal["auto", "face", "center", "fit", "split", "manual"]
+Count = Union[Literal["auto"], int]
+
+
+class Out(BaseModel):
+    """Base for data the API only sends. Fields with defaults are always present in responses."""
+
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+
+# --- transcript ----------------------------------------------------------------
+
+class Word(Out):
+    text: str
+    start: float
+    end: float
+    prob: float = 1.0
+
+
+class Sentence(Out):
+    id: int
+    start: float
+    end: float
+    text: str
+    first_word: int
+    last_word: int  # inclusive
+
+
+class Transcript(Out):
+    language: str = ""
+    model: str = ""
+    duration: float = 0.0
+    words: list[Word] = Field(default_factory=list)
+    sentences: list[Sentence] = Field(default_factory=list)
+    no_speech: bool = False
+
+
+# --- source information ------------------------------------------------------
+
+class Chapter(Out):
+    start: float
+    end: float
+    title: str = ""
+
+
+class HeatPoint(Out):
+    start: float
+    end: float
+    value: float
+
+
+class VideoInfo(Out):
+    """What we know about a link before downloading it (the preview card)."""
+
+    url: str
+    webpage_url: str = ""
+    title: str = ""
+    channel: str = ""
+    duration: float = 0.0
+    thumbnail: str = ""
+    extractor: str = ""
+    chapters: list[Chapter] = Field(default_factory=list)
+    heatmap: list[HeatPoint] = Field(default_factory=list)
+    is_live: bool = False
+
+
+class MediaInfo(Out):
+    """What ffprobe tells us about a video file."""
+
+    duration: float
+    width: int  # as displayed, after rotation
+    height: int
+    coded_width: int
+    coded_height: int
+    fps: float
+    vfr: bool = False
+    rotation: int = 0
+    has_video: bool = True
+    has_audio: bool = False
+    audio_channels: int = 0
+    sample_rate: int = 0
+    is_hdr: bool = False
+    color_transfer: str = ""
+    vcodec: str = ""
+    acodec: str = ""
+    pix_fmt: str = ""
+    size_bytes: int = 0
+
+
+# --- options -----------------------------------------------------------------------
+
+class CaptionStyle(BaseModel):
+    preset: CaptionPreset = "bold"
+    text_color: str = "#FFFFFF"
+    highlight_color: str = "#FFD60A"
+    size: float = Field(1.0, ge=0.6, le=1.6)
+    position: Literal["low", "middle", "high"] = "low"
+    uppercase: bool = True
+
+
+class ClipOptions(BaseModel):
+    length: Length = "auto"
+    count: Count = "auto"
+    shape: Shape = "9:16"
+    caption_style: CaptionPreset = "bold"
+    range_start: Optional[float] = None
+    range_end: Optional[float] = None
+    language: str = "auto"
+
+
+# --- analysis ---------------------------------------------------------------------
+
+class Signals(Out):
+    step: float = 0.5
+    loudness: list[float] = Field(default_factory=list)  # dB per step, -90 = silence
+    jumps: list[float] = Field(default_factory=list)  # times of sudden loudness rises
+    scene_cuts: list[float] = Field(default_factory=list)
+    motion: list[float] = Field(default_factory=list)  # 0..1 per step
+    pauses: list[tuple[float, float]] = Field(default_factory=list)
+    speech_rate: list[float] = Field(default_factory=list)  # words/sec per sentence
+    heatmap: list[HeatPoint] = Field(default_factory=list)
+    chapters: list[Chapter] = Field(default_factory=list)
+
+
+class Candidate(Out):
+    start: float
+    end: float
+    first_sentence: int = -1
+    last_sentence: int = -1
+    title: str = ""
+    reason: str = ""
+    category: str = ""
+    scores: dict[str, float] = Field(default_factory=dict)
+    score: float = 0.0
+    source: Literal["free", "ai", "visual"] = "free"
+
+    @property
+    def duration(self) -> float:
+        return self.end - self.start
+
+
+# --- framing ----------------------------------------------------------------------
+
+class CropKey(Out):
+    t: float  # seconds from clip start
+    x: float  # crop window centre, in source pixels
+    y: float
+
+
+class CropSegment(Out):
+    start: float  # seconds from clip start
+    end: float
+    layout: Literal["track", "fit", "split"]
+    keys: list[CropKey] = Field(default_factory=list)
+    keys_b: list[CropKey] = Field(default_factory=list)  # second person for split
+
+
+class CropPlan(Out):
+    src_w: int
+    src_h: int
+    crop_w: int
+    crop_h: int
+    segments: list[CropSegment] = Field(default_factory=list)
+    faces_found: bool = False
+
+
+# --- errors -------------------------------------------------------------------------
+
+class FriendlyError(Out):
+    code: str
+    title: str
+    message: str = ""
+    action: str = "none"
+    action_label: str = ""
+    details: str = ""
+
+
+# --- API shapes ---------------------------------------------------------------------
+
+class InspectRequest(BaseModel):
+    url: str
+
+
+class InspectResult(Out):
+    ok: bool
+    info: Optional[VideoInfo] = None
+    error: Optional[FriendlyError] = None
+    long_video: bool = False
+
+
+class CreateProjectRequest(BaseModel):
+    url: str
+    options: ClipOptions = Field(default_factory=ClipOptions)
+
+
+class RenameRequest(BaseModel):
+    title: str = Field(min_length=1, max_length=200)
+
+
+class MoreRequest(BaseModel):
+    count: int = Field(5, ge=1, le=15)
+
+
+class JobOut(Out):
+    id: int
+    kind: str
+    status: str
+    stage: str
+    progress: float
+    stage_progress: float
+    message: str
+    eta_seconds: Optional[float] = None
+    clip_id: Optional[int] = None
+
+
+class ClipOut(Out):
+    id: int
+    project_id: int
+    rank: int
+    title: str
+    reason: str
+    category: str
+    scores: dict[str, float]
+    score: float
+    start: float
+    end: float
+    orig_start: float
+    orig_end: float
+    shape: Shape
+    framing_mode: FramingMode
+    manual_crop: Optional[dict[str, float]] = None
+    crop_path: Optional[CropPlan] = None
+    caption_style: CaptionStyle
+    caption_words: dict[str, str] = Field(default_factory=dict)
+    status: str
+    error: Optional[FriendlyError] = None
+    version: int
+    video_url: Optional[str] = None
+    download_url: Optional[str] = None
+    srt_url: Optional[str] = None
+    poster_url: Optional[str] = None
+    file_name: Optional[str] = None
+    draft: Optional[dict] = None
+
+
+class ProjectSummary(Out):
+    id: int
+    source_type: str
+    source_url: Optional[str] = None
+    title: str
+    channel: str
+    duration: float
+    thumbnail_url: Optional[str] = None
+    status: str
+    stage: str
+    clip_count: int
+    size_bytes: int
+    created_at: float
+    updated_at: float
+
+
+class ProjectDetail(ProjectSummary):
+    options: ClipOptions
+    error: Optional[FriendlyError] = None
+    notices: list[str] = Field(default_factory=list)
+    clips: list[ClipOut] = Field(default_factory=list)
+    job: Optional[JobOut] = None
+    preview_url: Optional[str] = None
+    has_source: bool = False
+    has_transcript: bool = False
+    no_speech: bool = False
+    media: Optional[MediaInfo] = None
+
+
+class ClipEdit(BaseModel):
+    """Fields the editor can change. Missing fields are left alone."""
+
+    title: Optional[str] = Field(None, max_length=120)
+    start: Optional[float] = None
+    end: Optional[float] = None
+    shape: Optional[Shape] = None
+    framing_mode: Optional[FramingMode] = None
+    manual_crop: Optional[dict[str, float]] = None
+    caption_style: Optional[CaptionStyle] = None
+    caption_words: Optional[dict[str, str]] = None
+    draft: Optional[dict] = None
+    clear_draft: bool = False
+
+
+class CaptionLayoutRequest(BaseModel):
+    start: float
+    end: float
+    shape: Shape = "9:16"
+    caption_style: CaptionStyle = Field(default_factory=CaptionStyle)
+    caption_words: dict[str, str] = Field(default_factory=dict)
+
+
+class CaptionLine(Out):
+    words: list[int]  # word indexes into the transcript
+
+
+class CaptionGroup(Out):
+    start: float  # clip-relative seconds
+    end: float
+    lines: list[CaptionLine]
+    word_times: list[tuple[int, float, float]]  # (word index, start, end) clip-relative
+    font_size: int
+
+
+class CaptionLayout(Out):
+    width: int
+    height: int
+    font_family: str
+    font_size: int
+    margin_v: int
+    alignment: int
+    groups: list[CaptionGroup]
+    texts: dict[str, str]  # word index -> display text
+
+
+class SettingsOut(Out):
+    picking_mode: Literal["free", "ai"]
+    ai_model: str
+    ai_models: list[dict]
+    ai_prices_checked: str
+    ai_cost_confirmed: bool
+    has_api_key: bool
+    key_storage: str
+    speech_quality: str
+    speech_models: list[dict]
+    language: str
+    video_quality: Literal["1080", "2160"]
+    projects_dir: str
+    keep_originals_days: int
+    hardware_encoder: bool
+    default_options: ClipOptions
+    notify_when_done: bool
+    data_dir: str
+    logs_dir: str
+
+
+class SettingsUpdate(BaseModel):
+    picking_mode: Optional[Literal["free", "ai"]] = None
+    ai_model: Optional[str] = None
+    ai_cost_confirmed: Optional[bool] = None
+    speech_quality: Optional[Literal["fast", "balanced", "best"]] = None
+    language: Optional[str] = None
+    video_quality: Optional[Literal["1080", "2160"]] = None
+    projects_dir: Optional[str] = None
+    keep_originals_days: Optional[int] = Field(None, ge=0, le=3650)
+    hardware_encoder: Optional[bool] = None
+    default_options: Optional[ClipOptions] = None
+    notify_when_done: Optional[bool] = None
+
+
+class ApiKeyRequest(BaseModel):
+    key: str = Field(min_length=10, max_length=400)
+
+
+class KeyTestResult(Out):
+    ok: bool
+    message: str
+
+
+class HealthItem(Out):
+    id: str
+    label: str
+    ok: bool
+    message: str
+    fix: Optional[str] = None  # fix id when an automatic fix exists
+    fix_label: Optional[str] = None
+    optional: bool = False
+
+
+class HealthReport(Out):
+    ok: bool
+    items: list[HealthItem]
+
+
+class SetupItem(Out):
+    id: str
+    label: str
+    size_mb: float
+    status: Literal["waiting", "downloading", "done", "failed"]
+    progress: float = 0.0
+    message: str = ""
+
+
+class SetupStatus(Out):
+    ready: bool
+    running: bool
+    items: list[SetupItem]
+
+
+class StorageOut(Out):
+    total_bytes: int
+    originals_bytes: int
+    clips_bytes: int
+    other_bytes: int
+    free_bytes: int
+    projects_dir: str
+
+
+class CleanupRequest(BaseModel):
+    originals: bool = True
+    temp: bool = True
+
+
+class CleanupResult(Out):
+    freed_bytes: int
+
+
+class CostEstimate(Out):
+    model: str
+    input_tokens: int
+    output_tokens: int
+    dollars: float
+    prices_checked: str
+    needs_confirmation: bool
+
+
+class ActionResult(Out):
+    ok: bool
+    message: str = ""

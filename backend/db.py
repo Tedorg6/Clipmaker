@@ -1,0 +1,233 @@
+"""SQLite schema, numbered migrations and small access helpers.
+
+One connection per call keeps this safe to use from the web threads and the worker process.
+"""
+
+from __future__ import annotations
+
+import json
+import sqlite3
+import time
+from contextlib import contextmanager
+from pathlib import Path
+from typing import Any, Iterator
+
+from backend import config
+
+# Never edit a migration that has shipped; add a new one at the end.
+MIGRATIONS: list[str] = [
+    # 1: initial schema
+    """
+    CREATE TABLE projects (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        source_type TEXT NOT NULL,            -- link | file
+        source_url TEXT,
+        title TEXT NOT NULL DEFAULT '',
+        channel TEXT NOT NULL DEFAULT '',
+        duration REAL NOT NULL DEFAULT 0,
+        thumbnail TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'queued', -- queued|working|done|failed|cancelled|interrupted
+        stage TEXT NOT NULL DEFAULT '',
+        options TEXT NOT NULL DEFAULT '{}',
+        error TEXT,                            -- JSON FriendlyError
+        notice TEXT,                           -- JSON list of notices shown on results
+        media_dir TEXT NOT NULL DEFAULT '',
+        created_at REAL NOT NULL,
+        updated_at REAL NOT NULL
+    );
+    CREATE TABLE transcripts (
+        project_id INTEGER PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+        language TEXT NOT NULL DEFAULT '',
+        model TEXT NOT NULL DEFAULT '',
+        path TEXT NOT NULL
+    );
+    CREATE TABLE clips (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        rank INTEGER NOT NULL DEFAULT 0,
+        title TEXT NOT NULL DEFAULT '',
+        reason TEXT NOT NULL DEFAULT '',
+        category TEXT NOT NULL DEFAULT '',
+        scores TEXT NOT NULL DEFAULT '{}',
+        score REAL NOT NULL DEFAULT 0,
+        start REAL NOT NULL,
+        end REAL NOT NULL,
+        orig_start REAL NOT NULL,
+        orig_end REAL NOT NULL,
+        shape TEXT NOT NULL DEFAULT '9:16',
+        framing_mode TEXT NOT NULL DEFAULT 'auto',
+        crop_path TEXT,                        -- JSON CropPlan actually rendered
+        manual_crop TEXT,                      -- JSON {x, y} centre in source fractions
+        caption_style TEXT NOT NULL DEFAULT '{}',
+        caption_words TEXT,                    -- JSON {word_index: new_text}
+        status TEXT NOT NULL DEFAULT 'pending', -- pending|rendering|done|failed
+        error TEXT,
+        output_path TEXT,
+        srt_path TEXT,
+        version INTEGER NOT NULL DEFAULT 0,
+        draft TEXT,                            -- JSON unsaved editor state
+        created_at REAL NOT NULL,
+        updated_at REAL NOT NULL
+    );
+    CREATE INDEX clips_project ON clips(project_id);
+    CREATE TABLE jobs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        clip_id INTEGER,
+        kind TEXT NOT NULL,                    -- process | render | more
+        status TEXT NOT NULL DEFAULT 'queued', -- queued|running|done|failed|cancelled|interrupted
+        stage TEXT NOT NULL DEFAULT '',
+        progress REAL NOT NULL DEFAULT 0,      -- 0..1 overall
+        stage_progress REAL NOT NULL DEFAULT 0,
+        message TEXT NOT NULL DEFAULT '',
+        eta_seconds REAL,
+        cancel_requested INTEGER NOT NULL DEFAULT 0,
+        params TEXT NOT NULL DEFAULT '{}',
+        created_at REAL NOT NULL,
+        started_at REAL,
+        finished_at REAL,
+        error TEXT
+    );
+    CREATE INDEX jobs_status ON jobs(status);
+    CREATE TABLE settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+    );
+    CREATE TABLE stage_timings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        stage TEXT NOT NULL,
+        media_seconds REAL NOT NULL,
+        wall_seconds REAL NOT NULL,
+        detail TEXT NOT NULL DEFAULT '',
+        created_at REAL NOT NULL
+    );
+    """,
+]
+
+
+def connect(db_path: Path | None = None) -> sqlite3.Connection:
+    path = db_path or config.DB_PATH
+    path.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(path, timeout=30, isolation_level=None)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA busy_timeout=30000")
+    return conn
+
+
+@contextmanager
+def db(db_path: Path | None = None) -> Iterator[sqlite3.Connection]:
+    conn = connect(db_path)
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def migrate(db_path: Path | None = None) -> int:
+    """Apply any migrations not yet applied. Returns the schema version."""
+    with db(db_path) as conn:
+        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        for number, sql in enumerate(MIGRATIONS[version:], start=version + 1):
+            conn.execute("BEGIN")
+            try:
+                for statement in _split_sql(sql):
+                    conn.execute(statement)
+                conn.execute(f"PRAGMA user_version = {number}")
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+            version = number
+        return version
+
+
+def _split_sql(sql: str) -> list[str]:
+    parts = []
+    for chunk in sql.split(";"):
+        lines = [ln for ln in chunk.splitlines() if ln.strip() and not ln.strip().startswith("--")]
+        cleaned = "\n".join(ln.split("--")[0] if "--" in ln else ln for ln in lines).strip()
+        if cleaned:
+            parts.append(cleaned)
+    return parts
+
+
+def now() -> float:
+    return time.time()
+
+
+def row_to_dict(row: sqlite3.Row | None) -> dict[str, Any] | None:
+    return dict(row) if row is not None else None
+
+
+def loads(value: str | None, default: Any = None) -> Any:
+    if value is None or value == "":
+        return default
+    try:
+        return json.loads(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def dumps(value: Any) -> str:
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":"))
+
+
+# --- settings ---------------------------------------------------------------
+
+def get_setting(key: str, conn: sqlite3.Connection | None = None) -> Any:
+    def read(c: sqlite3.Connection) -> Any:
+        row = c.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        if row is None:
+            return config.DEFAULT_SETTINGS.get(key)
+        return loads(row["value"], config.DEFAULT_SETTINGS.get(key))
+
+    if conn is not None:
+        return read(conn)
+    with db() as c:
+        return read(c)
+
+
+def all_settings() -> dict[str, Any]:
+    values = dict(config.DEFAULT_SETTINGS)
+    with db() as conn:
+        for row in conn.execute("SELECT key, value FROM settings"):
+            values[row["key"]] = loads(row["value"], values.get(row["key"]))
+    return values
+
+
+def set_setting(key: str, value: Any) -> None:
+    with db() as conn:
+        conn.execute(
+            "INSERT INTO settings(key, value) VALUES(?, ?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, dumps(value)),
+        )
+
+
+# --- timings for time estimates ------------------------------------------------
+
+def record_timing(stage: str, media_seconds: float, wall_seconds: float, detail: str = "") -> None:
+    if media_seconds <= 0 or wall_seconds <= 0:
+        return
+    with db() as conn:
+        conn.execute(
+            "INSERT INTO stage_timings(stage, media_seconds, wall_seconds, detail, created_at) "
+            "VALUES(?,?,?,?,?)",
+            (stage, media_seconds, wall_seconds, detail, now()),
+        )
+
+
+def speed_factor(stage: str, detail: str = "") -> float | None:
+    """Median wall-seconds per media-second for a stage, from the last runs on this computer."""
+    with db() as conn:
+        rows = conn.execute(
+            "SELECT wall_seconds / media_seconds AS f FROM stage_timings "
+            "WHERE stage=? AND detail=? ORDER BY id DESC LIMIT 7",
+            (stage, detail),
+        ).fetchall()
+    factors = sorted(r["f"] for r in rows)
+    if not factors:
+        return None
+    return factors[len(factors) // 2]

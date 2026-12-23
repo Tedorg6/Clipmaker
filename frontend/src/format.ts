@@ -1,0 +1,90 @@
+export function formatDuration(seconds: number | null | undefined): string {
+  if (!seconds || seconds < 0 || !isFinite(seconds)) return "0:00";
+  const s = Math.round(seconds);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
+  return `${m}:${String(sec).padStart(2, "0")}`;
+}
+
+export function formatLongDuration(seconds: number): string {
+  const s = Math.round(seconds);
+  const h = Math.floor(s / 3600);
+  const m = Math.round((s % 3600) / 60);
+  if (h > 0) return `${h} h ${m} min`;
+  if (m > 0) return `${m} min`;
+  return `${s} s`;
+}
+
+export function formatBytes(bytes: number): string {
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GB`;
+  if (bytes >= 1024 ** 2) return `${Math.round(bytes / 1024 ** 2)} MB`;
+  if (bytes >= 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${bytes} bytes`;
+}
+
+export function formatEta(seconds: number | null | undefined): string {
+  if (seconds === null || seconds === undefined) return "Working out how long this will take";
+  if (seconds < 20) return "Almost done";
+  if (seconds < 90) return "About a minute left";
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `About ${minutes} minutes left`;
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return `About ${h} h ${m} min left`;
+}
+
+export function formatDate(epochSeconds: number): string {
+  const d = new Date(epochSeconds * 1000);
+  return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+
+/** Parse "1:23", "01:02:03" or "83" into seconds. Returns null if it doesn't parse. */
+export function parseTime(text: string): number | null {
+  const t = text.trim();
+  if (!t) return null;
+  if (!/^\d+(:\d{1,2}){0,2}(\.\d+)?$/.test(t)) return null;
+  const parts = t.split(":").map(Number);
+  let total = 0;
+  for (const p of parts) total = total * 60 + p;
+  return total;
+}
+
+export function looksLikeLink(text: string): boolean {
+  return /^(https?:\/\/|www\.)\S+\.\S+/i.test(text.trim()) || /^[a-z0-9-]+(\.[a-z0-9-]+)+\/\S*/i.test(text.trim());
+}
+
+export const SHAPE_LABELS: Record<string, string> = {
+  "9:16": "Tall (9:16)",
+  "1:1": "Square (1:1)",
+  "4:5": "Portrait (4:5)",
+  "16:9": "Wide (16:9)",
+};
+
+export const LENGTH_LABELS: Record<string, string> = {
+  auto: "Auto (20–60 s)",
+  short: "Short (15–30 s)",
+  medium: "Medium (30–60 s)",
+  long: "Long (60–90 s)",
+};
+
+export const CAPTION_LABELS: Record<string, string> = {
+  bold: "Bold",
+  clean: "Clean",
+  box: "Box",
+  pop: "Pop",
+  minimal: "Minimal",
+  none: "No captions",
+};
+
+export const CATEGORY_LABELS: Record<string, string> = {
+  funny: "Funny",
+  insightful: "Insightful",
+  emotional: "Emotional",
+  surprising: "Surprising",
+  "how-to": "How-to",
+  story: "Story",
+  debate: "Debate",
+  highlight: "Highlight",
+};

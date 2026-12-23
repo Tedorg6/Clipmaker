@@ -1,0 +1,143 @@
+// Typed calls to the backend. Types come from openapi.json (see scripts/gen_openapi.py).
+import type { components } from "./schema";
+
+type S = components["schemas"];
+export type FriendlyError = S["FriendlyError"];
+export type VideoInfo = S["VideoInfo"];
+export type InspectResult = S["InspectResult"];
+export type ClipOptions = S["ClipOptions"];
+export type ProjectSummary = S["ProjectSummary"];
+export type ProjectDetail = S["ProjectDetail"];
+export type ClipOut = S["ClipOut"];
+export type JobOut = S["JobOut"];
+export type SettingsOut = S["SettingsOut"];
+export type SettingsUpdate = S["SettingsUpdate"];
+export type HealthReport = S["HealthReport"];
+export type HealthItem = S["HealthItem"];
+export type SetupStatus = S["SetupStatus"];
+export type StorageOut = S["StorageOut"];
+export type ActionResult = S["ActionResult"];
+export type Transcript = S["Transcript"];
+export type Word = S["Word"];
+export type CaptionStyle = S["CaptionStyle"];
+export type CaptionLayout = S["CaptionLayout"];
+export type ClipEdit = S["ClipEdit"];
+export type CropPlan = S["CropPlan"];
+export type KeyTestResult = S["KeyTestResult"];
+export type CleanupResult = S["CleanupResult"];
+
+export class ApiError extends Error {
+  friendly: FriendlyError;
+  status: number;
+  constructor(friendly: FriendlyError, status: number) {
+    super(friendly.title);
+    this.friendly = friendly;
+    this.status = status;
+  }
+}
+
+export function toFriendly(err: unknown): FriendlyError {
+  if (err instanceof ApiError) return err.friendly;
+  const text = err instanceof Error ? err.message : String(err);
+  if (/failed to fetch|networkerror|load failed/i.test(text)) {
+    return {
+      code: "app_offline",
+      title: "ClipMaker isn't responding.",
+      message: "Make sure its window is still open, then try again.",
+      action: "retry",
+      action_label: "Try again",
+      details: text,
+    };
+  }
+  return { code: "unexpected", title: "Something went wrong.", message: "", action: "retry", action_label: "Try again", details: text };
+}
+
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  const res = await fetch(url, {
+    method,
+    headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  if (!res.ok) {
+    let friendly: FriendlyError = {
+      code: "unexpected",
+      title: "Something went wrong.",
+      message: "",
+      action: "retry",
+      action_label: "Try again",
+      details: `${res.status} ${res.statusText}`,
+    };
+    try {
+      const data = await res.json();
+      if (data && typeof data.detail === "object" && data.detail.title) friendly = data.detail;
+      else if (data && data.detail) friendly = { ...friendly, details: JSON.stringify(data.detail) };
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(friendly, res.status);
+  }
+  return (await res.json()) as T;
+}
+
+export const api = {
+  inspect: (url: string) => request<InspectResult>("POST", "/api/inspect", { url }),
+  createProject: (url: string, options: ClipOptions) => request<ProjectDetail>("POST", "/api/projects", { url, options }),
+  projects: (q = "") => request<ProjectSummary[]>("GET", `/api/projects${q ? `?q=${encodeURIComponent(q)}` : ""}`),
+  project: (id: number) => request<ProjectDetail>("GET", `/api/projects/${id}`),
+  rename: (id: number, title: string) => request<ProjectDetail>("PATCH", `/api/projects/${id}`, { title }),
+  deleteProject: (id: number) => request<ActionResult>("DELETE", `/api/projects/${id}`),
+  cancel: (id: number) => request<ActionResult>("POST", `/api/projects/${id}/cancel`),
+  resume: (id: number) => request<ProjectDetail>("POST", `/api/projects/${id}/resume`),
+  more: (id: number, count = 5) => request<ProjectDetail>("POST", `/api/projects/${id}/more`, { count }),
+  transcript: (id: number) => request<Transcript>("GET", `/api/projects/${id}/transcript`),
+  zipUrl: (id: number, ids?: number[]) => `/api/projects/${id}/zip${ids && ids.length ? `?ids=${ids.join(",")}` : ""}`,
+  clip: (id: number) => request<ClipOut>("GET", `/api/clips/${id}`),
+  editClip: (id: number, edit: ClipEdit) => request<ClipOut>("PATCH", `/api/clips/${id}`, edit),
+  renderClip: (id: number) => request<ClipOut>("POST", `/api/clips/${id}/render`),
+  resetClip: (id: number) => request<ClipOut>("POST", `/api/clips/${id}/reset`),
+  deleteClip: (id: number) => request<ActionResult>("DELETE", `/api/clips/${id}`),
+  captionLayout: (id: number, body: S["CaptionLayoutRequest"]) => request<CaptionLayout>("POST", `/api/clips/${id}/caption-layout`, body),
+  settings: () => request<SettingsOut>("GET", "/api/settings"),
+  saveSettings: (s: SettingsUpdate) => request<SettingsOut>("PUT", "/api/settings", s),
+  saveKey: (key: string) => request<SettingsOut>("PUT", "/api/settings/api-key", { key }),
+  deleteKey: () => request<SettingsOut>("DELETE", "/api/settings/api-key"),
+  testKey: () => request<KeyTestResult>("POST", "/api/settings/test-key"),
+  health: () => request<HealthReport>("GET", "/api/health"),
+  fix: (id: string) => request<ActionResult>("POST", `/api/health/fix/${id}`),
+  setup: () => request<SetupStatus>("GET", "/api/setup"),
+  startSetup: () => request<SetupStatus>("POST", "/api/setup/start"),
+  updateDownloader: () => request<ActionResult>("POST", "/api/tools/update-downloader"),
+  openFolder: (which: "logs" | "data" | "projects") => request<ActionResult>("POST", `/api/tools/open-folder/${which}`),
+  storage: () => request<StorageOut>("GET", "/api/storage"),
+  cleanup: () => request<CleanupResult>("POST", "/api/storage/cleanup", { originals: true, temp: true }),
+};
+
+/** Upload a file with progress. Resolves with the new project. */
+export function uploadFile(
+  file: File,
+  options: ClipOptions,
+  onProgress: (fraction: number) => void,
+): { promise: Promise<ProjectDetail>; abort: () => void } {
+  const xhr = new XMLHttpRequest();
+  const promise = new Promise<ProjectDetail>((resolve, reject) => {
+    const url = `/api/projects/upload?filename=${encodeURIComponent(file.name)}&options=${encodeURIComponent(JSON.stringify(options))}`;
+    xhr.open("POST", url);
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress(e.loaded / e.total);
+    };
+    xhr.onload = () => {
+      try {
+        const data = JSON.parse(xhr.responseText);
+        if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+        else reject(new ApiError(data.detail && data.detail.title ? data.detail : toFriendly(new Error(xhr.statusText)), xhr.status));
+      } catch {
+        reject(new ApiError(toFriendly(new Error(xhr.statusText || "Upload failed")), xhr.status));
+      }
+    };
+    xhr.onerror = () => reject(new ApiError(toFriendly(new Error("Failed to fetch")), 0));
+    xhr.onabort = () => reject(new ApiError({ code: "cancelled", title: "Upload stopped.", message: "", action: "none", action_label: "", details: "" }, 0));
+    xhr.send(file);
+  });
+  return { promise, abort: () => xhr.abort() };
+}

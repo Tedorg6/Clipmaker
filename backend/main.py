@@ -1,0 +1,210 @@
+"""App startup: the web server, security checks, static files, and the launcher used by the start files."""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import signal
+import socket
+import subprocess
+import sys
+import threading
+import time
+import urllib.request
+import webbrowser
+from pathlib import Path
+from typing import Optional
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.staticfiles import StaticFiles
+
+from backend import config, db, logsetup
+from backend.api import clips, media, projects, settings
+from backend.services import storage
+
+log = logging.getLogger("clipmaker")
+
+
+def create_app(port: Optional[int] = None, extra_hosts: tuple[str, ...] = ()) -> FastAPI:
+    config.ensure_dirs()
+    db.migrate()
+    app = FastAPI(title=config.APP_NAME, version=config.APP_VERSION, docs_url=None, redoc_url=None)
+    app.state.port = port
+    app.state.extra_hosts = set(extra_hosts)
+
+    @app.middleware("http")
+    async def only_this_computer(request: Request, call_next):
+        """Refuse requests from other websites (DNS rebinding and cross-site requests)."""
+        if not _host_allowed(request, app):
+            return JSONResponse({"detail": "Forbidden host"}, status_code=403)
+        origin = request.headers.get("origin")
+        if origin and not _origin_allowed(origin, app):
+            return JSONResponse({"detail": "Forbidden origin"}, status_code=403)
+        if request.method not in ("GET", "HEAD", "OPTIONS") and request.url.path.startswith("/api/"):
+            # Browsers always send Origin on cross-site POSTs; also block simple form posts.
+            fetch_site = request.headers.get("sec-fetch-site")
+            if fetch_site and fetch_site not in ("same-origin", "none"):
+                return JSONResponse({"detail": "Forbidden"}, status_code=403)
+        response: Response = await call_next(request)
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Frame-Options"] = "DENY"
+        return response
+
+    app.include_router(projects.router)
+    app.include_router(clips.router)
+    app.include_router(settings.router)
+    app.include_router(media.router)
+
+    if config.FONTS_DIR.exists():
+        app.mount("/fonts", StaticFiles(directory=config.FONTS_DIR), name="fonts")
+    assets = config.FRONTEND_DIST / "assets"
+    if assets.exists():
+        app.mount("/assets", StaticFiles(directory=assets), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/"):
+            return JSONResponse({"detail": "Not found"}, status_code=404)
+        candidate = (config.FRONTEND_DIST / path).resolve()
+        if path and candidate.is_file() and storage.is_inside(candidate, config.FRONTEND_DIST):
+            return FileResponse(candidate)
+        index = config.FRONTEND_DIST / "index.html"
+        if index.exists():
+            return FileResponse(index, headers={"Cache-Control": "no-cache"})
+        return JSONResponse({"detail": "The interface hasn't been built. Run: cd frontend && npm run build"}, status_code=500)
+
+    return app
+
+
+def _allowed_hosts(app: FastAPI) -> set[str]:
+    port = app.state.port
+    hosts = {"127.0.0.1", "localhost", "[::1]"}
+    allowed = set(app.state.extra_hosts)
+    for h in hosts:
+        allowed.add(h if port is None else f"{h}:{port}")
+    if os.environ.get("CLIPMAKER_DEV") == "1":
+        allowed |= {"127.0.0.1:5173", "localhost:5173"}
+    return allowed
+
+
+def _host_allowed(request: Request, app: FastAPI) -> bool:
+    host = (request.headers.get("host") or "").lower()
+    return host in _allowed_hosts(app)
+
+
+def _origin_allowed(origin: str, app: FastAPI) -> bool:
+    origin = origin.lower().rstrip("/")
+    allowed = {f"http://{h}" for h in _allowed_hosts(app)}
+    return origin in allowed
+
+
+# --- launcher ------------------------------------------------------------------------------
+
+def _port_free(port: int) -> bool:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        try:
+            s.bind((config.HOST, port))
+            return True
+        except OSError:
+            return False
+
+
+def _pick_port() -> int:
+    for port in range(config.DEFAULT_PORT, config.DEFAULT_PORT + 50):
+        if _port_free(port):
+            return port
+    with socket.socket() as s:
+        s.bind((config.HOST, 0))
+        return s.getsockname()[1]
+
+
+def _already_running() -> Optional[int]:
+    try:
+        info = json.loads(config.RUN_FILE.read_text())
+        port = int(info["port"])
+    except (OSError, ValueError, KeyError):
+        return None
+    try:
+        with urllib.request.urlopen(f"http://{config.HOST}:{port}/api/ping", timeout=2) as resp:
+            if json.loads(resp.read()).get("app") == config.APP_NAME:
+                return port
+    except Exception:
+        return None
+    return None
+
+
+def _open_browser_when_ready(url: str) -> None:
+    def wait_and_open() -> None:
+        for _ in range(100):
+            try:
+                with urllib.request.urlopen(url + "api/ping", timeout=1):
+                    break
+            except Exception:
+                time.sleep(0.2)
+        if os.environ.get("CLIPMAKER_NO_BROWSER") != "1":
+            webbrowser.open(url)
+
+    threading.Thread(target=wait_and_open, daemon=True).start()
+
+
+def run() -> None:
+    import uvicorn
+
+    config.ensure_dirs()
+    logsetup.setup("app")
+    existing = _already_running()
+    if existing:
+        url = f"http://{config.HOST}:{existing}/"
+        print(f"ClipMaker is already running. Opening {url}")
+        if os.environ.get("CLIPMAKER_NO_BROWSER") != "1":
+            webbrowser.open(url)
+        return
+    db.migrate()
+    port = int(os.environ.get("CLIPMAKER_PORT") or 0) or _pick_port()
+    url = f"http://{config.HOST}:{port}/"
+
+    worker = subprocess.Popen(
+        [sys.executable, "-m", "backend.worker"],
+        cwd=str(config.ROOT),
+        stdin=subprocess.PIPE,
+        env={**os.environ, "PYTHONUNBUFFERED": "1"},
+    )
+    config.RUN_FILE.write_text(json.dumps({"port": port, "pid": os.getpid()}))
+
+    app = create_app(port=port)
+    server = uvicorn.Server(uvicorn.Config(app, host=config.HOST, port=port, log_level="warning", access_log=False))
+
+    def stop(*_args) -> None:
+        server.should_exit = True
+
+    if hasattr(signal, "SIGHUP"):
+        signal.signal(signal.SIGHUP, stop)  # terminal window closed
+
+    print()
+    print(f"  ClipMaker is running at {url}")
+    print("  Keep this window open while you use it. Close it to stop ClipMaker.")
+    print()
+    _open_browser_when_ready(url)
+    try:
+        server.run()
+    finally:
+        try:
+            if worker.stdin:
+                worker.stdin.close()  # tells the worker to stop and clean up
+            worker.wait(timeout=10)
+        except (OSError, subprocess.TimeoutExpired):
+            worker.kill()
+        try:
+            info = json.loads(config.RUN_FILE.read_text())
+            if info.get("pid") == os.getpid():
+                config.RUN_FILE.unlink()
+        except (OSError, ValueError):
+            pass
+        print("ClipMaker stopped.")
+
+
+if __name__ == "__main__":
+    run()

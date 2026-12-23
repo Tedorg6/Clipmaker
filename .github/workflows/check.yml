@@ -1,0 +1,27 @@
+# Runs the tests on Windows, Mac and Linux. Started by hand (Actions tab > Check > Run workflow),
+# once per milestone, so it doesn't use minutes on every push.
+name: Check
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Install
+        run: uv sync --frozen
+      - name: Find or download ffmpeg (checks the bundled fallback has every filter)
+        env:
+          CLIPMAKER_FORCE_STATIC_FFMPEG: "1"
+        run: uv run python -c "from backend.services import ffmpeg; t = ffmpeg.find_tools(download_static=True); assert t is not None, 'no ffmpeg with all filters'; print(t.source, t.version)"
+      - name: Tests
+        env:
+          CLIPMAKER_FORCE_STATIC_FFMPEG: "1"
+        run: uv run pytest -m "not network and not model" -v

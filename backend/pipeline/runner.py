@@ -1,0 +1,749 @@
+"""The job queue and the order of stages. Runs in the worker process, never in the web process.
+
+Every stage saves its result to the project folder, so a crash or restart carries on from the
+last finished stage. Progress, time estimates and cancel requests go through the jobs table.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import shutil
+import time
+import traceback
+import urllib.request
+from pathlib import Path
+from typing import Callable, Optional
+
+from backend import config, db
+from backend.errors import Cancelled, ClipMakerError, friendly
+from backend.models import (
+    CaptionStyle, Candidate, ClipOptions, CropPlan, MediaInfo, Signals, Transcript, VideoInfo,
+)
+from backend.services import proc, storage
+
+log = logging.getLogger("clipmaker.runner")
+
+# What the user sees for each stage.
+STEP_LABELS = {
+    "fetch": "Getting the video",
+    "prepare": "Getting the video",
+    "transcribe": "Listening to it",
+    "select": "Finding the best moments",
+    "framing": "Framing the shots",
+    "render": "Making your clips",
+}
+# Share of the progress bar for each stage.
+WEIGHTS = {"fetch": 0.15, "prepare": 0.08, "transcribe": 0.42, "select": 0.05, "clips": 0.30}
+
+
+# --- queue ------------------------------------------------------------------------------
+
+def enqueue(project_id: int, kind: str, clip_id: Optional[int] = None, params: Optional[dict] = None) -> int:
+    with db.db() as conn:
+        cur = conn.execute(
+            "INSERT INTO jobs(project_id, clip_id, kind, status, params, created_at) VALUES(?,?,?,?,?,?)",
+            (project_id, clip_id, kind, "queued", db.dumps(params or {}), db.now()),
+        )
+        if kind in ("process", "more"):
+            conn.execute(
+                "UPDATE projects SET status='queued', error=NULL, updated_at=? WHERE id=?",
+                (db.now(), project_id),
+            )
+        return int(cur.lastrowid)
+
+
+def request_cancel(project_id: int) -> int:
+    """Ask the worker to stop everything for this project. Returns the number of jobs affected."""
+    with db.db() as conn:
+        n = conn.execute(
+            "UPDATE jobs SET cancel_requested=1 WHERE project_id=? AND status IN ('queued','running')",
+            (project_id,),
+        ).rowcount
+        # Queued jobs never started, so they can be marked cancelled right away.
+        conn.execute(
+            "UPDATE jobs SET status='cancelled', finished_at=? WHERE project_id=? AND status='queued'",
+            (db.now(), project_id),
+        )
+        running = conn.execute(
+            "SELECT COUNT(*) FROM jobs WHERE project_id=? AND status='running'", (project_id,)
+        ).fetchone()[0]
+        if not running:
+            conn.execute(
+                "UPDATE projects SET status='cancelled', error=?, updated_at=? WHERE id=? AND status IN ('queued','working')",
+                (db.dumps(friendly("cancelled").model_dump()), db.now(), project_id),
+            )
+        return n
+
+
+def claim(kinds: tuple[str, ...]) -> Optional[dict]:
+    placeholders = ",".join("?" for _ in kinds)
+    with db.db() as conn:
+        row = conn.execute(
+            f"UPDATE jobs SET status='running', started_at=? WHERE id = ("
+            f"SELECT id FROM jobs WHERE status='queued' AND kind IN ({placeholders}) ORDER BY id LIMIT 1"
+            f") RETURNING *",
+            (db.now(), *kinds),
+        ).fetchone()
+        return dict(row) if row else None
+
+
+def mark_interrupted() -> None:
+    """Called when the worker starts: anything still 'running' was cut off by a crash or shutdown."""
+    err = db.dumps(friendly("interrupted").model_dump())
+    with db.db() as conn:
+        rows = conn.execute("SELECT id, project_id, kind, clip_id FROM jobs WHERE status='running'").fetchall()
+        for r in rows:
+            conn.execute("UPDATE jobs SET status='interrupted', finished_at=? WHERE id=?", (db.now(), r["id"]))
+            if r["kind"] in ("process", "more"):
+                conn.execute(
+                    "UPDATE projects SET status='interrupted', error=?, updated_at=? WHERE id=?",
+                    (err, db.now(), r["project_id"]),
+                )
+        conn.execute("UPDATE clips SET status='pending' WHERE status='rendering'")
+    storage.clear_all_temp()
+
+
+# --- progress ---------------------------------------------------------------------------
+
+class Reporter:
+    """Writes progress, stage and time estimates for one job (throttled)."""
+
+    def __init__(self, job_id: int, project_id: int, plan: dict[str, float], media_seconds: float):
+        self.job_id = job_id
+        self.project_id = project_id
+        total = sum(plan.values()) or 1.0
+        self.plan = {k: v / total for k, v in plan.items()}
+        self.order = list(plan)
+        self.media_seconds = media_seconds
+        self.current: Optional[str] = None
+        self.stage_started = time.monotonic()
+        self.frac = 0.0
+        self.last_write = 0.0
+        self.message = ""
+        self.step = ""
+
+    def stage(self, name: str, step: Optional[str] = None) -> None:
+        self.current = name
+        self.step = step or STEP_LABELS.get(name, name)
+        self.stage_started = time.monotonic()
+        self.frac = 0.0
+        self.message = ""
+        with db.db() as conn:
+            conn.execute("UPDATE projects SET stage=?, status='working', updated_at=? WHERE id=?",
+                         (name, db.now(), self.project_id))
+        self._write(force=True)
+
+    def update(self, frac: float, message: str = "", step: Optional[str] = None) -> None:
+        self.frac = max(0.0, min(1.0, frac))
+        if message:
+            self.message = message
+        if step:
+            self.step = step
+        self._write()
+
+    def finish_stage(self, timing_detail: str = "", media_seconds: Optional[float] = None) -> None:
+        wall = time.monotonic() - self.stage_started
+        if self.current:
+            db.record_timing(self.current, media_seconds if media_seconds is not None else self.media_seconds, wall, timing_detail)
+            log.info("stage %s took %.1fs for %.1fs of media (%s)", self.current, wall, self.media_seconds, timing_detail)
+        self.frac = 1.0
+        self._write(force=True)
+
+    def overall(self) -> float:
+        done = 0.0
+        for name in self.order:
+            if name == self.current:
+                return min(0.999, done + self.plan[name] * self.frac)
+            done += self.plan[name]
+        return min(0.999, done)
+
+    def eta(self) -> Optional[float]:
+        """Seconds left, or None when we can't tell yet."""
+        if self.current is None:
+            return None
+        elapsed = time.monotonic() - self.stage_started
+        remaining = 0.0
+        if self.frac >= 0.03 and elapsed >= 3:
+            remaining += elapsed / self.frac * (1 - self.frac)
+        else:
+            f = db.speed_factor(self.current, _detail_for(self.current))
+            if f is None:
+                return None
+            remaining += max(0.0, f * self.media_seconds - elapsed)
+        after = self.order[self.order.index(self.current) + 1:]
+        for name in after:
+            f = db.speed_factor(name, _detail_for(name))
+            if f is None:
+                return None
+            remaining += f * self.media_seconds
+        return remaining
+
+    def _write(self, force: bool = False) -> None:
+        now = time.monotonic()
+        if not force and now - self.last_write < 0.4:
+            return
+        self.last_write = now
+        with db.db() as conn:
+            conn.execute(
+                "UPDATE jobs SET stage=?, progress=?, stage_progress=?, message=?, eta_seconds=? WHERE id=?",
+                (self.step, self.overall(), self.frac, self.message, self.eta(), self.job_id),
+            )
+
+
+_timing_details: dict[str, str] = {}
+
+
+def _detail_for(stage: str) -> str:
+    return _timing_details.get(stage, "")
+
+
+def cancel_token(job_id: int) -> proc.CancelToken:
+    def probe() -> bool:
+        with db.db() as conn:
+            row = conn.execute("SELECT cancel_requested FROM jobs WHERE id=?", (job_id,)).fetchone()
+        return bool(row and row["cancel_requested"])
+
+    return proc.CancelToken(probe)
+
+
+# --- running a job ----------------------------------------------------------------------
+
+def run_job(job: dict) -> None:
+    cancel = cancel_token(job["id"])
+    kind = job["kind"]
+    try:
+        if kind == "process":
+            process_project(job, cancel)
+        elif kind == "more":
+            find_more(job, cancel)
+        elif kind == "render":
+            render_one(job, cancel)
+        else:
+            raise ValueError(f"unknown job kind {kind}")
+        _finish(job, "done")
+    except Cancelled:
+        _finish(job, "cancelled")
+        if kind in ("process", "more"):
+            _set_project(job["project_id"], status="cancelled", error=friendly("cancelled").model_dump())
+        if kind == "render" and job.get("clip_id"):
+            _reset_clip_after_cancel(job["clip_id"])
+    except ClipMakerError as exc:
+        log.warning("job %s failed: %s", job["id"], exc)
+        _finish(job, "failed", exc.friendly.model_dump())
+        if kind in ("process", "more"):
+            _set_project(job["project_id"], status="failed", error=exc.friendly.model_dump())
+    except Exception as exc:  # anything unexpected still becomes a friendly message
+        log.exception("job %s crashed", job["id"])
+        err = friendly("unexpected", details="".join(traceback.format_exception(exc))).model_dump()
+        _finish(job, "failed", err)
+        if kind in ("process", "more"):
+            _set_project(job["project_id"], status="failed", error=err)
+    finally:
+        try:
+            with db.db() as conn:
+                row = conn.execute("SELECT * FROM projects WHERE id=?", (job["project_id"],)).fetchone()
+            if row:
+                storage.clear_temp(storage.project_dir(dict(row)))
+        except OSError:
+            pass
+
+
+def _finish(job: dict, status: str, error: Optional[dict] = None) -> None:
+    with db.db() as conn:
+        conn.execute(
+            "UPDATE jobs SET status=?, finished_at=?, error=?, progress=CASE WHEN ?='done' THEN 1 ELSE progress END, "
+            "eta_seconds=NULL WHERE id=?",
+            (status, db.now(), db.dumps(error) if error else None, status, job["id"]),
+        )
+
+
+def _set_project(project_id: int, **fields) -> None:
+    if "error" in fields:
+        fields["error"] = db.dumps(fields["error"]) if fields["error"] is not None else None
+    if "options" in fields:
+        fields["options"] = db.dumps(fields["options"])
+    fields["updated_at"] = db.now()
+    cols = ", ".join(f"{k}=?" for k in fields)
+    with db.db() as conn:
+        conn.execute(f"UPDATE projects SET {cols} WHERE id=?", (*fields.values(), project_id))
+
+
+def _project(project_id: int) -> dict:
+    with db.db() as conn:
+        row = conn.execute("SELECT * FROM projects WHERE id=?", (project_id,)).fetchone()
+    if row is None:
+        raise ClipMakerError("unexpected", f"project {project_id} not found")
+    return dict(row)
+
+
+def _add_notice(project_id: int, text: str) -> None:
+    with db.db() as conn:
+        row = conn.execute("SELECT notice FROM projects WHERE id=?", (project_id,)).fetchone()
+        notices = db.loads(row["notice"], []) if row else []
+        if text not in notices:
+            notices.append(text)
+        conn.execute("UPDATE projects SET notice=? WHERE id=?", (db.dumps(notices), project_id))
+
+
+# --- saved stage results ------------------------------------------------------------------
+
+def _save(path: Path, model) -> None:
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    data = model.model_dump_json() if hasattr(model, "model_dump_json") else json.dumps(model)
+    tmp.write_text(data, encoding="utf-8")
+    tmp.replace(path)
+
+
+def load_transcript(pdir: Path) -> Optional[Transcript]:
+    p = pdir / "transcript.json"
+    return Transcript.model_validate_json(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+def load_media(pdir: Path) -> Optional[MediaInfo]:
+    p = pdir / "media.json"
+    return MediaInfo.model_validate_json(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+def load_signals(pdir: Path) -> Optional[Signals]:
+    p = pdir / "signals.json"
+    return Signals.model_validate_json(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+def load_info(pdir: Path) -> Optional[VideoInfo]:
+    p = pdir / "info.json"
+    return VideoInfo.model_validate_json(p.read_text(encoding="utf-8")) if p.exists() else None
+
+
+# --- the main pipeline ---------------------------------------------------------------------
+
+def process_project(job: dict, cancel: proc.CancelToken) -> None:
+    from backend.pipeline import fetch, probe, transcribe
+
+    project = _project(job["project_id"])
+    pid = project["id"]
+    pdir = storage.project_dir(project)
+    for sub in storage.SUBDIRS:
+        (pdir / sub).mkdir(parents=True, exist_ok=True)
+    options = ClipOptions(**db.loads(project["options"], {}))
+    is_link = project["source_type"] == "link"
+    settings = db.all_settings()
+    speech_name = transcribe.model_name_for(settings.get("speech_quality"))
+    _timing_details["transcribe"] = speech_name
+
+    plan = dict(WEIGHTS)
+    if not is_link:
+        plan.pop("fetch")
+    rep = Reporter(job["id"], pid, plan, max(project["duration"], 1.0))
+    _set_project(pid, status="working", error=None)
+
+    # 1-2. Getting the video
+    if is_link:
+        rep.stage("fetch")
+        info = load_info(pdir)
+        if info is None:
+            rep.update(0.0, "Reading the video's details")
+            info = fetch.inspect(project["source_url"], cancel=cancel)
+            _save(pdir / "info.json", info)
+            _set_project(pid, title=project["title"] or info.title, channel=info.channel, duration=info.duration)
+        _fetch_thumbnail(info.thumbnail, pdir)
+        rep.media_seconds = max(info.duration, 1.0)
+        if storage.source_file(pdir) is None and not _reuse_source(project, pdir):
+            max_h = 2160 if settings.get("video_quality") == "2160" else 1080
+            fetch.download(
+                project["source_url"], pdir / "source", expected_seconds=info.duration, max_height=max_h,
+                cancel=cancel, on_progress=lambda f, m: rep.update(f, m),
+            )
+        rep.finish_stage()
+
+    src = storage.source_file(pdir)
+    if src is None:
+        raise ClipMakerError("source_missing", "no source video in project folder")
+
+    # 3. Prepare: probe, preview copy, audio for listening, thumbnail
+    rep.stage("prepare")
+    media = load_media(pdir)
+    if media is None:
+        media = probe.probe(src)
+        _save(pdir / "media.json", media)
+    if not media.has_video:
+        raise ClipMakerError("not_a_video", "the file has no video stream")
+    if not project["duration"] or abs(project["duration"] - media.duration) > 2:
+        _set_project(pid, duration=media.duration)
+    rep.media_seconds = max(_range_length(options, media.duration), 1.0)
+    preview = pdir / "preview" / "preview.mp4"
+    if not preview.exists():
+        probe.make_preview(src, preview, media, cancel=cancel, on_progress=lambda f: rep.update(f * 0.8, "Making a preview copy"))
+    speech_wav = pdir / "audio" / "speech.wav"
+    if media.has_audio and not speech_wav.exists():
+        start, end = _range(options, media.duration)
+        probe.extract_audio(src, speech_wav, start=start, end=end, cancel=cancel)
+    if not (pdir / "thumb.jpg").exists():
+        probe.thumbnail(src, pdir / "thumb.jpg", at=min(media.duration * 0.1, 30.0))
+    if not (pdir / "preview" / "waveform.json").exists():
+        probe.waveform(src if media.has_audio else None, pdir / "preview" / "waveform.json", media.duration, cancel=cancel)
+    rep.finish_stage(media_seconds=media.duration)
+    if not media.has_audio:
+        _add_notice(pid, friendly("no_audio").title)
+
+    # 4. Listening
+    rep.stage("transcribe")
+    transcript = load_transcript(pdir)
+    if transcript is None:
+        transcript = _reuse_transcript(project, speech_name, options)
+    if transcript is None:
+        if media.has_audio:
+            offset, _ = _range(options, media.duration)
+            transcript = transcribe.transcribe(
+                speech_wav, speech_name,
+                language=options.language if options.language != "auto" else settings.get("language"),
+                duration=_range_length(options, media.duration), cancel=cancel,
+                on_progress=lambda f: rep.update(f, "Listening for words"),
+            )
+            transcribe.release_model()
+            if offset:
+                transcript = _offset_transcript(transcript, offset)
+            transcript.duration = media.duration
+        else:
+            transcript = Transcript(duration=media.duration, no_speech=True, model=speech_name)
+        _save(pdir / "transcript.json", transcript)
+        with db.db() as conn:
+            conn.execute(
+                "INSERT INTO transcripts(project_id, language, model, path) VALUES(?,?,?,?) "
+                "ON CONFLICT(project_id) DO UPDATE SET language=excluded.language, model=excluded.model, path=excluded.path",
+                (pid, transcript.language, transcript.model, str(pdir / "transcript.json")),
+            )
+        rep.finish_stage(speech_name)
+    else:
+        rep.finish_stage(speech_name, media_seconds=0)
+
+    # 5. Finding the best moments
+    rep.stage("select")
+    with db.db() as conn:
+        have_clips = conn.execute("SELECT COUNT(*) FROM clips WHERE project_id=?", (pid,)).fetchone()[0]
+    if not have_clips:
+        candidates = _select(pid, pdir, media, transcript, options, settings, cancel, rep, exclude=[], want=None)
+        if not candidates:
+            raise ClipMakerError("nothing_found", "no candidate passed the quality bar")
+        _create_clips(pid, candidates, options, transcript)
+    rep.finish_stage(media_seconds=0)
+
+    # 6-8. Framing and making each clip, best first
+    rep.stage("clips", step=STEP_LABELS["framing"])
+    _render_pending(pid, pdir, media, transcript, cancel, rep)
+    rep.finish_stage(media_seconds=0)
+    _finish_project(pid)
+
+
+def _finish_project(pid: int) -> None:
+    with db.db() as conn:
+        failed = conn.execute("SELECT COUNT(*) FROM clips WHERE project_id=? AND status='failed'", (pid,)).fetchone()[0]
+    if failed:
+        _add_notice(pid, f"{failed} clip{'s' if failed > 1 else ''} didn't finish. Press Try again on it.")
+    _set_project(pid, status="done", stage="done", error=None)
+
+
+def _range(options: ClipOptions, duration: float) -> tuple[float, float]:
+    start = max(0.0, options.range_start or 0.0)
+    end = min(duration, options.range_end) if options.range_end else duration
+    if end - start < 5:
+        start, end = 0.0, duration
+    return start, end
+
+
+def _range_length(options: ClipOptions, duration: float) -> float:
+    a, b = _range(options, duration)
+    return b - a
+
+
+def _offset_transcript(t: Transcript, offset: float) -> Transcript:
+    words = [w.model_copy(update={"start": round(w.start + offset, 3), "end": round(w.end + offset, 3)}) for w in t.words]
+    sentences = [s.model_copy(update={"start": round(s.start + offset, 3), "end": round(s.end + offset, 3)}) for s in t.sentences]
+    return t.model_copy(update={"words": words, "sentences": sentences})
+
+
+def _fetch_thumbnail(url: str, pdir: Path) -> None:
+    target = pdir / "thumb.jpg"
+    if target.exists() or not url.startswith(("https://", "http://")):
+        return
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            data = resp.read(5_000_000)
+        if data[:3] == b"\xff\xd8\xff" or data[:4] == b"RIFF" or data[:8] == b"\x89PNG\r\n\x1a\n":
+            raw = pdir / "temp" / "thumb_download"
+            raw.write_bytes(data)
+            from backend.pipeline import probe
+
+            probe.convert_image(raw, target)
+    except Exception as exc:  # a missing thumbnail is cosmetic
+        log.info("thumbnail download failed: %s", exc)
+
+
+def _reuse_source(project: dict, pdir: Path) -> bool:
+    """If another project already downloaded this link, reuse its file instead of downloading again."""
+    with db.db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM projects WHERE source_url=? AND id<>? ORDER BY id DESC", (project["source_url"], project["id"])
+        ).fetchall()
+    for row in rows:
+        other = storage.project_dir(dict(row))
+        src = storage.source_file(other)
+        if src and (other / "media.json").exists():
+            dest = pdir / "source" / src.name
+            try:
+                dest.hardlink_to(src)
+            except OSError:
+                shutil.copy2(src, dest)
+            log.info("reused download from project %s", row["id"])
+            return True
+    return False
+
+
+def _reuse_transcript(project: dict, model: str, options: ClipOptions) -> Optional[Transcript]:
+    if project["source_type"] != "link":
+        return None
+    with db.db() as conn:
+        rows = conn.execute(
+            "SELECT p.*, t.model AS t_model FROM projects p JOIN transcripts t ON t.project_id=p.id "
+            "WHERE p.source_url=? AND p.id<>? AND t.model=? ORDER BY p.id DESC",
+            (project["source_url"], project["id"], model),
+        ).fetchall()
+    for row in rows:
+        other_opts = ClipOptions(**db.loads(row["options"], {}))
+        if (other_opts.range_start, other_opts.range_end, other_opts.language) != (options.range_start, options.range_end, options.language):
+            continue
+        t = load_transcript(storage.project_dir(dict(row)))
+        if t is not None:
+            pdir = storage.project_dir(project)
+            _save(pdir / "transcript.json", t)
+            log.info("reused transcript from project %s", row["id"])
+            return t
+    return None
+
+
+# --- picking clips ---------------------------------------------------------------------------
+
+def _select(pid, pdir, media, transcript, options, settings, cancel, rep, exclude, want):
+    from backend.pipeline import boundaries, select_free, signals as signals_mod
+
+    sig = load_signals(pdir)
+    if sig is None:
+        rep.update(0.1, "Measuring loudness and scene changes")
+        info = load_info(pdir)
+        audio_src = storage.source_file(pdir) if media.has_audio else None
+        sig = signals_mod.compute_signals(
+            audio_src, pdir / "preview" / "preview.mp4", transcript, media,
+            heatmap=info.heatmap if info else [], chapters=info.chapters if info else [], cancel=cancel,
+        )
+        _save(pdir / "signals.json", sig)
+    rep.update(0.5, "Picking the best moments")
+    lo, hi = config.LENGTHS[options.length]
+    start, end = _range(options, media.duration)
+    target = want or boundaries.target_count(options.count, end - start, lo, hi)
+
+    candidates: list[Candidate] = []
+    if transcript.no_speech:
+        candidates = select_free.select_visual(sig, media.duration, lo, hi, start, end)
+    else:
+        if settings.get("picking_mode") == "ai":
+            candidates = _select_ai(pid, transcript, sig, options, settings, target, exclude, cancel)
+        if not candidates:
+            candidates = select_free.select_free(transcript, sig, lo, hi, start, end)
+        candidates = [boundaries.snap(c, transcript, lo, hi, start, end) for c in candidates]
+    candidates = [c for c in candidates if c is not None]
+    chosen = boundaries.choose(candidates, target, existing=exclude, min_score=0 if any(c.source == "ai" for c in candidates) else config.MIN_GOOD_SCORE)
+    if len(chosen) < target and options.count != "auto" and chosen:
+        _add_notice(pid, f"I found {len(chosen)} strong moment{'s' if len(chosen) != 1 else ''}, not {target}. I didn't add weak ones.")
+    return chosen
+
+
+def _select_ai(pid, transcript, sig, options, settings, target, exclude, cancel) -> list[Candidate]:
+    from backend.pipeline import select_ai
+    from backend.services import secrets
+
+    key = secrets.get_api_key()
+    if not key:
+        _add_notice(pid, "AI mode is on, but no key is saved, so I used free mode.")
+        return []
+    model_key = settings.get("ai_model") or config.AI_DEFAULT_MODEL
+    model = config.AI_MODELS.get(model_key, config.AI_MODELS[config.AI_DEFAULT_MODEL])["id"]
+    lo, hi = config.LENGTHS[options.length]
+    try:
+        return select_ai.select_ai(transcript, sig, lo, hi, target, model=model, api_key=key, cancel=cancel, exclude=exclude)
+    except Cancelled:
+        raise
+    except select_ai.AIError as exc:
+        log.warning("AI picking failed, using free mode: %s", exc)
+        _add_notice(pid, f"AI picking didn't work ({exc.user_message}), so I used free mode for this video.")
+        return []
+
+
+def _create_clips(pid: int, candidates: list[Candidate], options: ClipOptions, transcript: Transcript, start_rank: int = 1) -> None:
+    style = CaptionStyle(preset=options.caption_style)
+    if transcript.no_speech:
+        style = CaptionStyle(preset="none")
+    if style.preset == "minimal":
+        style.uppercase = False
+    with db.db() as conn:
+        for i, c in enumerate(candidates):
+            conn.execute(
+                "INSERT INTO clips(project_id, rank, title, reason, category, scores, score, start, end, orig_start, orig_end,"
+                " shape, framing_mode, caption_style, status, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (pid, start_rank + i, c.title, c.reason, c.category, db.dumps(c.scores), c.score, c.start, c.end,
+                 c.start, c.end, options.shape, "auto", style.model_dump_json(), "pending", db.now(), db.now()),
+            )
+
+
+# --- making clips -----------------------------------------------------------------------------
+
+def _render_pending(pid, pdir, media, transcript, cancel, rep: Optional[Reporter]) -> None:
+    with db.db() as conn:
+        ids = [r["id"] for r in conn.execute(
+            "SELECT id FROM clips WHERE project_id=? AND status IN ('pending','failed') ORDER BY rank", (pid,))]
+    for n, clip_id in enumerate(ids):
+        cancel.check()
+        with db.db() as conn:
+            claimed = conn.execute(
+                "UPDATE clips SET status='rendering', error=NULL WHERE id=? AND status IN ('pending','failed')", (clip_id,)
+            ).rowcount
+        if not claimed:
+            continue
+
+        def progress(frac: float, framing: bool, n=n) -> None:
+            if rep:
+                step = STEP_LABELS["framing"] if framing else STEP_LABELS["render"]
+                rep.update((n + frac) / max(len(ids), 1), f"Clip {n + 1} of {len(ids)}", step=step)
+
+        make_clip(clip_id, pdir, media, transcript, cancel, progress)
+
+
+def make_clip(clip_id: int, pdir: Path, media: MediaInfo, transcript: Transcript,
+              cancel: proc.CancelToken, progress: Callable[[float, bool], None] = lambda f, framing: None) -> None:
+    """Frame, caption and render one clip. A failure marks only this clip as failed."""
+    from backend.pipeline import captions, framing, render
+
+    with db.db() as conn:
+        clip = dict(conn.execute("SELECT * FROM clips WHERE id=?", (clip_id,)).fetchone())
+    src = storage.source_file(pdir)
+    try:
+        if src is None:
+            raise ClipMakerError("source_missing", "the original video is gone")
+        style = CaptionStyle(**db.loads(clip["caption_style"], {}))
+        edits = db.loads(clip.get("caption_words"), {}) or {}
+        out_w, out_h = config.SHAPES[clip["shape"]]
+        progress(0.02, True)
+        plan: CropPlan = framing.plan_crop(
+            src, media, clip["start"], clip["end"], out_w, out_h,
+            mode=clip["framing_mode"], manual=db.loads(clip.get("manual_crop")), cancel=cancel,
+        )
+        progress(0.25, False)
+        temp = pdir / "temp" / f"clip{clip_id}"
+        shutil.rmtree(temp, ignore_errors=True)
+        temp.mkdir(parents=True, exist_ok=True)
+        layout = captions.layout(transcript, clip["start"], clip["end"], out_w, out_h, style, edits)
+        ass_text = captions.build_ass(layout, style)
+        (temp / "captions.ass").write_text(ass_text, encoding="utf-8")
+        srt_text = captions.build_srt(transcript, clip["start"], clip["end"], edits)
+        out_name = storage.clip_filename(clip["rank"], clip["title"] or f"Clip {clip['rank']}")
+        result = render.render_clip(
+            src, media, temp, clip["start"], clip["end"], out_w, out_h, plan,
+            has_captions=style.preset != "none" and bool(layout.groups), cancel=cancel,
+            on_progress=lambda f: progress(0.25 + 0.75 * f, False),
+        )
+        clips_dir = pdir / "clips"
+        final = clips_dir / out_name
+        old = clip.get("output_path")
+        if old and Path(old) != final:
+            for p in (Path(old), Path(old).with_suffix(".srt"), Path(old).with_suffix(".jpg")):
+                p.unlink(missing_ok=True)
+        result.replace(final)
+        srt_path = final.with_suffix(".srt")
+        srt_path.write_text(srt_text, encoding="utf-8")
+        render.poster(final, final.with_suffix(".jpg"))
+        with db.db() as conn:
+            conn.execute(
+                "UPDATE clips SET status='done', error=NULL, output_path=?, srt_path=?, crop_path=?, version=version+1,"
+                " updated_at=? WHERE id=?",
+                (str(final), str(srt_path), plan.model_dump_json(), db.now(), clip_id),
+            )
+    except Cancelled:
+        with db.db() as conn:
+            conn.execute("UPDATE clips SET status=CASE WHEN output_path IS NULL THEN 'pending' ELSE 'done' END WHERE id=?", (clip_id,))
+        raise
+    except Exception as exc:
+        log.exception("clip %s failed", clip_id)
+        if isinstance(exc, ClipMakerError):
+            err = exc.friendly
+        else:
+            err = friendly("render_failed", details="".join(traceback.format_exception(exc)))
+        with db.db() as conn:
+            conn.execute("UPDATE clips SET status='failed', error=?, updated_at=? WHERE id=?",
+                         (err.model_dump_json(), db.now(), clip_id))
+
+
+def _reset_clip_after_cancel(clip_id: int) -> None:
+    with db.db() as conn:
+        conn.execute(
+            "UPDATE clips SET status=CASE WHEN output_path IS NULL THEN 'pending' ELSE 'done' END WHERE id=? AND status='rendering'",
+            (clip_id,),
+        )
+
+
+def render_one(job: dict, cancel: proc.CancelToken) -> None:
+    """Re-render a single clip after an edit (or a Try again)."""
+    clip_id = job["clip_id"]
+    project = _project(job["project_id"])
+    pdir = storage.project_dir(project)
+    media = load_media(pdir)
+    transcript = load_transcript(pdir)
+    if media is None or transcript is None:
+        raise ClipMakerError("source_missing", "project analysis files are missing")
+    # Wait if the main pipeline is rendering this clip right now.
+    for _ in range(3600):
+        with db.db() as conn:
+            row = conn.execute("SELECT status FROM clips WHERE id=?", (clip_id,)).fetchone()
+        if row is None:
+            return
+        if row["status"] != "rendering":
+            break
+        cancel.check()
+        time.sleep(0.5)
+    with db.db() as conn:
+        conn.execute("UPDATE clips SET status='rendering', error=NULL WHERE id=?", (clip_id,))
+    rep = Reporter(job["id"], project["id"], {"clips": 1.0}, 1.0)
+    rep.current = "clips"
+    rep.step = STEP_LABELS["render"]
+    make_clip(clip_id, pdir, media, transcript, cancel, lambda f, framing: rep.update(f))
+
+
+def find_more(job: dict, cancel: proc.CancelToken) -> None:
+    """Find extra clips using the saved transcript, avoiding the ones already made."""
+    project = _project(job["project_id"])
+    pid = project["id"]
+    pdir = storage.project_dir(project)
+    media = load_media(pdir)
+    transcript = load_transcript(pdir)
+    if media is None or transcript is None:
+        raise ClipMakerError("source_missing", "project analysis files are missing")
+    options = ClipOptions(**db.loads(project["options"], {}))
+    params = db.loads(job.get("params"), {}) or {}
+    want = int(params.get("count") or 5)
+    settings = db.all_settings()
+    rep = Reporter(job["id"], pid, {"select": 0.15, "clips": 0.85}, max(media.duration, 1))
+    _set_project(pid, status="working", error=None)
+    rep.stage("select")
+    with db.db() as conn:
+        rows = conn.execute("SELECT start, end, rank FROM clips WHERE project_id=?", (pid,)).fetchall()
+    existing = [Candidate(start=r["start"], end=r["end"]) for r in rows]
+    max_rank = max((r["rank"] for r in rows), default=0)
+    candidates = _select(pid, pdir, media, transcript, options, settings, cancel, rep, exclude=existing, want=want)
+    if not candidates:
+        _add_notice(pid, "I couldn't find any more strong moments in this video.")
+    else:
+        _create_clips(pid, candidates, options, transcript, start_rank=max_rank + 1)
+    rep.finish_stage(media_seconds=0)
+    rep.stage("clips", step=STEP_LABELS["framing"])
+    _render_pending(pid, pdir, media, transcript, cancel, rep)
+    rep.finish_stage(media_seconds=0)
+    _finish_project(pid)

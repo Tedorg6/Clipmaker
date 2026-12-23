@@ -1,0 +1,35 @@
+[project]
+name = "clipmaker"
+version = "0.1.0"
+description = "Paste a video link, get ready-to-post vertical clips."
+readme = "README.md"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastapi",
+    "uvicorn",
+    "yt-dlp[default,deno]",
+    "faster-whisper",
+    "opencv-python-headless",
+    "numpy",
+    "anthropic",
+    "keyring",
+    "static-ffmpeg",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "httpx",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "slow: renders real video with ffmpeg (still offline)",
+    "network: needs the internet (skipped by default)",
+    "model: needs a downloaded speech model (skipped by default)",
+]
+addopts = "-m 'not network and not model'"
