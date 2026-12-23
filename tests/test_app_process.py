@@ -56,3 +56,6 @@ def test_ctrl_c_stops_quickly_with_pages_open(tmp_path: Path):
     assert took < 5, f"stopping took {took:.1f} s"
     assert "ClipMaker stopped." in out
     assert "Traceback" not in out, out
+    # The worker noticed and stopped too (it watches its pipe from the app).
+    log = (tmp_path / "logs" / "worker.log").read_text()
+    assert "worker ready" in log and "parent gone; stopping" in log, log

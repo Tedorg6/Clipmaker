@@ -157,9 +157,9 @@ def open_folder(which: str) -> ActionResult:
         if sys.platform == "win32":
             os.startfile(str(path))  # type: ignore[attr-defined]
         elif sys.platform == "darwin":
-            subprocess.Popen(["open", str(path)])
+            subprocess.Popen(["open", str(path)], stdin=subprocess.DEVNULL)
         else:
-            subprocess.Popen(["xdg-open", str(path)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            subprocess.Popen(["xdg-open", str(path)], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         return ActionResult(ok=False, message=f"I couldn't open the folder. It's here: {path}")
     return ActionResult(ok=True, message=str(path))

@@ -163,7 +163,10 @@ def test_work_cut_off_by_a_crash_carries_on(client, tmp_path):
     p = _upload(client, make_video(tmp_path / "long.mp4", duration=150, audio=False), {"count": 3})
     out = tmp_path / "worker-output.txt"
     with open(out, "w") as sink:
-        worker = subprocess.Popen([sys.executable, "-m", "backend.worker"], cwd=str(config.ROOT), stdin=subprocess.PIPE,
+        # The real worker, which prints what every thread is doing if it is still busy after 4 minutes.
+        start = ("import faulthandler, runpy, sys; faulthandler.dump_traceback_later(240, file=sys.stderr);"
+                 " runpy.run_module('backend.worker', run_name='__main__')")
+        worker = subprocess.Popen([sys.executable, "-c", start], cwd=str(config.ROOT), stdin=subprocess.PIPE,
                                   stdout=sink, stderr=subprocess.STDOUT, env=os.environ.copy())
     try:
         deadline = time.monotonic() + 300  # slow computers (and CI machines) take a while to make the first clip
@@ -175,7 +178,8 @@ def test_work_cut_off_by_a_crash_carries_on(client, tmp_path):
             time.sleep(0.2)
         if made < 1:
             with db.db() as conn:
-                jobs = [dict(r) for r in conn.execute("SELECT kind, status, stage, progress FROM jobs WHERE project_id=?", (p["id"],))]
+                jobs = [dict(r) for r in conn.execute("SELECT kind, status, progress FROM jobs WHERE project_id=?", (p["id"],))]
+                jobs.append(dict(conn.execute("SELECT status, stage FROM projects WHERE id=?", (p["id"],)).fetchone()))
             log = config.LOGS_DIR / "worker.log"
             tail = log.read_text(errors="replace")[-3000:] if log.exists() else ""
             pytest.fail(f"no clip made after 300 s; worker exit code {worker.poll()}; jobs {jobs}\n"

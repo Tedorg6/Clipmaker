@@ -34,7 +34,7 @@ class Tools:
 
 
 def _quiet_run(cmd: list[str], timeout: float = 30) -> str:
-    out = subprocess.run(cmd, capture_output=True, timeout=timeout)
+    out = subprocess.run(cmd, capture_output=True, stdin=subprocess.DEVNULL, timeout=timeout)
     return out.stdout.decode("utf-8", errors="replace")
 
 
@@ -261,7 +261,7 @@ def hardware_encoder() -> Optional[str]:
                "-i", "testsrc2=size=1080x1920:rate=30:duration=1", *hw_quality_args(enc),
                "-pix_fmt", "yuv420p", "-f", "null", "-"]
         try:
-            res = subprocess.run(cmd, capture_output=True, timeout=30)
+            res = subprocess.run(cmd, capture_output=True, stdin=subprocess.DEVNULL, timeout=30)
         except (OSError, subprocess.TimeoutExpired):
             continue
         if res.returncode == 0:
