@@ -88,3 +88,16 @@ export const CATEGORY_LABELS: Record<string, string> = {
   debate: "Debate",
   highlight: "Highlight",
 };
+
+/** A small amount of money in US dollars, as people say it. */
+export function formatMoney(dollars: number): string {
+  if (dollars < 0.01) return "less than 1 cent";
+  return `about $${dollars.toFixed(2)}`;
+}
+
+/** Estimated AI picking cost for a video, from the 10-minute and one-hour figures in Settings. */
+export function aiEstimate(model: { per_hour: number; per_10_min: number }, seconds: number): number {
+  const perSecond = (model.per_hour - model.per_10_min) / 3000;
+  const fixed = model.per_10_min - perSecond * 600;
+  return fixed + perSecond * seconds;
+}

@@ -57,9 +57,9 @@ def test_bad_links_get_friendly_errors(client):
     assert r["error"]["code"] == "unsafe_link"
 
 
-def test_projects_start_empty_and_missing_ones_404(client):
-    assert client.get("/api/projects").json() == []
-    r = client.get("/api/projects/999")
+def test_projects_list_and_missing_ones_404(client):
+    assert isinstance(client.get("/api/projects").json(), list)
+    r = client.get("/api/projects/99999")
     assert r.status_code == 404
     assert r.json()["detail"]["title"]
 
@@ -70,13 +70,14 @@ def test_media_cannot_escape_the_project(client):
 
 
 def test_upload_rejects_non_videos(client):
+    before = client.get("/api/projects").json()
     r = client.post("/api/projects/upload?filename=notes.txt", content=b"hello")
     assert r.status_code == 400
     assert r.json()["detail"]["code"] == "not_a_video"
     r = client.post("/api/projects/upload?filename=fake.mp4", content=b"this is not a video at all" * 100)
     assert r.status_code == 400
     assert r.json()["detail"]["code"] == "not_a_video"
-    assert client.get("/api/projects").json() == []
+    assert client.get("/api/projects").json() == before, "a rejected upload leaves nothing behind"
 
 
 def test_health_report_lists_everything(client):

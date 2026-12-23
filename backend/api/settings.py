@@ -16,7 +16,7 @@ from backend.models import (
     ActionResult, ApiKeyRequest, CleanupRequest, CleanupResult, ClipOptions, HealthReport,
     KeyTestResult, SettingsOut, SettingsUpdate, SetupStatus, StorageOut,
 )
-from backend.pipeline import fetch, transcribe
+from backend.pipeline import fetch, select_ai, transcribe
 from backend.services import doctor, ffmpeg, secrets, setup, storage
 
 router = APIRouter(prefix="/api", tags=["settings"])
@@ -28,7 +28,8 @@ def _settings_out() -> SettingsOut:
     return SettingsOut(
         picking_mode=s["picking_mode"],
         ai_model=s["ai_model"] if s["ai_model"] in config.AI_MODELS else config.AI_DEFAULT_MODEL,
-        ai_models=[{"key": k, "id": v["id"], "label": v["label"], "input": v["input"], "output": v["output"]}
+        ai_models=[{"key": k, "id": v["id"], "label": v["label"], "input": v["input"], "output": v["output"],
+                    "per_hour": round(select_ai.estimate(3600, k), 4), "per_10_min": round(select_ai.estimate(600, k), 4)}
                    for k, v in config.AI_MODELS.items()],
         ai_prices_checked=config.AI_PRICES_CHECKED,
         ai_cost_confirmed=bool(s.get("ai_cost_confirmed")),
@@ -91,8 +92,6 @@ def remove_api_key() -> SettingsOut:
 
 @router.post("/settings/test-key", response_model=KeyTestResult)
 def test_key() -> KeyTestResult:
-    from backend.pipeline import select_ai
-
     key = secrets.get_api_key()
     if not key:
         return KeyTestResult(ok=False, message="No key is saved yet.")

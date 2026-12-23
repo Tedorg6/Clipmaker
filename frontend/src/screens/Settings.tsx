@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, toFriendly, type ClipOptions, type FriendlyError, type SettingsOut, type SettingsUpdate } from "../api/client";
 import OptionsRow, { DEFAULT_OPTIONS } from "../components/OptionsRow";
-import { Button, ErrorPanel, Segmented, Spinner, toast } from "../components/ui";
+import { Button, Dialog, ErrorPanel, Segmented, Spinner, toast } from "../components/ui";
+import { formatMoney } from "../format";
 import { Link } from "../router";
 
 const LANGUAGES: [string, string][] = [
@@ -29,6 +30,7 @@ export default function Settings() {
   const [keyResult, setKeyResult] = useState<{ ok: boolean; message: string } | null>(null);
   const [folder, setFolder] = useState("");
   const [updating, setUpdating] = useState(false);
+  const [confirmAi, setConfirmAi] = useState(false);
 
   useEffect(() => {
     api
@@ -99,7 +101,10 @@ export default function Settings() {
             { value: "free", label: "Free (offline)" },
             { value: "ai", label: "AI (needs a key)" },
           ]}
-          onChange={(picking_mode) => void save({ picking_mode })}
+          onChange={(picking_mode) => {
+            if (picking_mode === "ai" && !s.ai_cost_confirmed) setConfirmAi(true);
+            else void save({ picking_mode });
+          }}
         />
         {s.picking_mode === "ai" && (
           <>
@@ -146,7 +151,7 @@ export default function Settings() {
                 </p>
               )}
               <p className="mt-2 text-sm text-muted">
-                Get a key at console.anthropic.com. It's stored only on this computer and never shown again.
+                Get a key in the Claude Console at platform.claude.com. It's stored only on this computer and never shown again.
               </p>
             </div>
             <Segmented
@@ -156,14 +161,43 @@ export default function Settings() {
               onChange={(ai_model) => void save({ ai_model })}
             />
             <p className="text-sm text-muted">
-              Prices per million words-pieces (tokens), in and out:{" "}
-              {s.ai_models.map((m) => `${m.label} $${Number(m.input).toFixed(2)} / $${Number(m.output).toFixed(2)}`).join(" · ")}. A one-hour
-              video is roughly 15,000 tokens. Prices were checked on {s.ai_prices_checked}; check them on Anthropic's pricing page before relying on
-              estimates.
+              Cost per one-hour video, paid to Anthropic: {s.ai_models.map((m) => `${m.label} ${formatMoney(Number(m.per_hour))}`).join(" · ")}. These are
+              estimates from Anthropic's prices on {s.ai_prices_checked} (
+              {s.ai_models.map((m) => `${m.label} $${Number(m.input).toFixed(2)} in / $${Number(m.output).toFixed(2)} out`).join(", ")} per million tokens).
+              After each video, ClipMaker shows what it actually cost.
             </p>
           </>
         )}
       </Section>
+
+      <Dialog
+        open={confirmAi}
+        title="Turn on AI mode?"
+        onClose={() => setConfirmAi(false)}
+        actions={
+          <>
+            <Button onClick={() => setConfirmAi(false)}>Keep free mode</Button>
+            <Button
+              variant="primary"
+              onClick={async () => {
+                setConfirmAi(false);
+                await save({ picking_mode: "ai", ai_cost_confirmed: true }, "AI mode is on");
+              }}
+            >
+              Turn on AI mode
+            </Button>
+          </>
+        }
+      >
+        <p>AI mode sends each video's transcript text (not the video or its sound) to Anthropic, and Anthropic charges your account for it.</p>
+        <p className="mt-3">
+          {(() => {
+            const m = s.ai_models.find((x) => x.key === s.ai_model) ?? s.ai_models[0];
+            return `With ${m.label}, a 10-minute video costs ${formatMoney(Number(m.per_10_min))} and a one-hour video ${formatMoney(Number(m.per_hour))}.`;
+          })()}{" "}
+          If anything goes wrong, ClipMaker uses free mode instead.
+        </p>
+      </Dialog>
 
       <Section title="Listening" description="How ClipMaker turns speech into words.">
         <Segmented

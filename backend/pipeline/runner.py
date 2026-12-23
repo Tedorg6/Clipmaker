@@ -570,14 +570,22 @@ def _select_ai(pid, transcript, sig, options, settings, target, exclude, cancel)
     model_key = settings.get("ai_model") or config.AI_DEFAULT_MODEL
     model = config.AI_MODELS.get(model_key, config.AI_MODELS[config.AI_DEFAULT_MODEL])["id"]
     lo, hi = config.LENGTHS[options.length]
+    start, end = _range(options, transcript.duration)
     try:
-        return select_ai.select_ai(transcript, sig, lo, hi, target, model=model, api_key=key, cancel=cancel, exclude=exclude)
+        result = select_ai.select_ai(transcript, sig, lo, hi, target, model=model, api_key=key, start=start, end=end,
+                                     cancel=cancel, exclude=exclude)
     except Cancelled:
         raise
     except select_ai.AIError as exc:
         log.warning("AI picking failed, using free mode: %s", exc)
         _add_notice(pid, f"AI picking didn't work ({exc.user_message}), so I used free mode for this video.")
         return []
+    log.info("AI picking with %s cost about $%.4f", result.model, result.cost_usd)
+    cost = f"${result.cost_usd:.2f}" if result.cost_usd >= 0.01 else "less than 1 cent"
+    _add_notice(pid, f"Picked with AI. That cost about {cost} on your Anthropic account.")
+    if not result.candidates:
+        _add_notice(pid, "The AI found no clear moments, so I used free mode for this video.")
+    return result.candidates
 
 
 def _create_clips(pid: int, candidates: list[Candidate], options: ClipOptions, transcript: Transcript, start_rank: int = 1) -> None:

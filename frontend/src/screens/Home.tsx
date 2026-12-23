@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEven
 import { api, toFriendly, uploadFile, type ClipOptions, type FriendlyError, type ProjectSummary, type VideoInfo } from "../api/client";
 import OptionsRow, { DEFAULT_OPTIONS } from "../components/OptionsRow";
 import { Button, ErrorPanel, ProgressBar, Spinner, Thumb, toast } from "../components/ui";
-import { formatDuration, formatLongDuration, looksLikeLink, parseTime } from "../format";
+import { aiEstimate, formatDuration, formatLongDuration, formatMoney, looksLikeLink, parseTime } from "../format";
 import { Link, navigate } from "../router";
 
 const LONG_VIDEO = 3 * 3600;
@@ -21,13 +21,21 @@ export default function Home() {
   const [dragging, setDragging] = useState(false);
   const [upload, setUpload] = useState<{ name: string; progress: number; abort: () => void } | null>(null);
   const [recent, setRecent] = useState<ProjectSummary[] | null>(null);
+  const [aiModel, setAiModel] = useState<{ per_hour: number; per_10_min: number } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const checkSeq = useRef(0);
 
   useEffect(() => {
     inputRef.current?.focus();
-    api.settings().then((s) => setOptions({ ...DEFAULT_OPTIONS, ...s.default_options })).catch(() => undefined);
+    api
+      .settings()
+      .then((s) => {
+        setOptions({ ...DEFAULT_OPTIONS, ...s.default_options });
+        const m = s.ai_models.find((x) => x.key === s.ai_model);
+        if (s.picking_mode === "ai" && s.has_api_key && m) setAiModel({ per_hour: Number(m.per_hour), per_10_min: Number(m.per_10_min) });
+      })
+      .catch(() => undefined);
     api.projects().then((p) => setRecent(p.slice(0, 6))).catch(() => setRecent([]));
   }, []);
 
@@ -284,6 +292,9 @@ export default function Home() {
                   <p className="mt-1 text-sm text-muted">{[info.channel, info.duration > 0 ? formatDuration(info.duration) : ""].filter(Boolean).join(" · ")}</p>
                 )}
                 <p className="mt-2 text-sm text-ok">Found it. Press Make clips to start.</p>
+                {aiModel && info.duration > 0 && (
+                  <p className="mt-1 text-sm text-muted">AI picking for this video costs {formatMoney(aiEstimate(aiModel, info.duration))}.</p>
+                )}
               </div>
             </div>
           )}

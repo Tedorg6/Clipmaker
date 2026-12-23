@@ -44,7 +44,7 @@ AI_DEFAULT_MODEL = "balanced"
 AI_PRICES_CHECKED = "2026-12-10"
 AI_EFFORT = "medium"
 AI_MAX_OUTPUT_TOKENS = 16000
-AI_CHUNK_SENTENCES = 450  # sentences per request before splitting
+AI_CHUNK_SENTENCES = 3000  # sentences per request (about 5 hours of talking) before splitting
 AI_CHUNK_OVERLAP = 40
 AI_TIMEOUT_SECONDS = 180
 
