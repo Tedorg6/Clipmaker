@@ -64,3 +64,8 @@ Environment variables: `CLIPMAKER_DATA` (data folder, default `./data`), `CLIPMA
   updates the user asks for, and in AI mode the transcript text sent to Anthropic.
 - The app is for videos the user owns or may use: no ways around DRM, paywalls, logins or private videos.
 - Plain words in the interface: "shape" not "aspect ratio", "listening" not "transcription".
+- Every program we start gets `stdin=subprocess.DEVNULL` (and the worker keeps its pipe from the app to
+  itself): on Windows a child that shares the worker's stdin hangs while the parent-watch thread reads it.
+- Write text files with `newline="\n"` so they are the same on every system.
+- CI (`.github/workflows/check.yml`, started by hand) runs the tests on Windows, Mac and Linux, starts the
+  app with each start file, and runs the browser tests; the Mac job can wait long for a free machine.
