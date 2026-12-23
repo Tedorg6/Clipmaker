@@ -7,8 +7,11 @@ import logging
 import re
 import shutil
 import threading
+import wave
 from pathlib import Path
 from typing import Callable, Iterable, Optional
+
+import numpy as np
 
 from backend import config
 from backend.errors import ClipMakerError
@@ -20,6 +23,7 @@ log = logging.getLogger("clipmaker.transcribe")
 NO_SPACE_LANGUAGES = {"zh", "ja", "th", "lo", "km", "my", "yue"}
 SENTENCE_END = re.compile(r"[.!?。！？…؟]+[\"'”’)\]]*$")
 ABBREVIATIONS = {"mr.", "mrs.", "ms.", "dr.", "prof.", "st.", "vs.", "etc.", "e.g.", "i.e.", "jr.", "sr.", "u.s.", "no."}
+SAMPLE_RATE = 16000
 REQUIRED_FILES = ("model.bin", "config.json", "tokenizer.json")
 
 
@@ -157,31 +161,79 @@ def transcribe(
     raise RuntimeError(f"speech recognition failed: {last_error}")
 
 
+CHUNK_SECONDS = 20 * 60  # long recordings are listened to in pieces, cut at a quiet moment
+CUT_SEARCH_SECONDS = 60
+
+
+def read_wav(path: Path) -> tuple[wave.Wave_read, int]:
+    """Open the 16 kHz mono 16-bit WAV that the prepare step made."""
+    wav = wave.open(str(path), "rb")
+    if wav.getnchannels() != 1 or wav.getsampwidth() != 2 or wav.getframerate() != SAMPLE_RATE:
+        wav.close()
+        raise ValueError(f"unexpected audio format in {path.name}")
+    return wav, wav.getnframes()
+
+
+def _quietest_cut(samples: np.ndarray, search_from: int) -> int:
+    """Index of the quietest 0.2 s in samples[search_from:], so a cut never splits a word."""
+    win = SAMPLE_RATE // 5
+    tail = samples[search_from:]
+    n = tail.size // win
+    if n < 2:
+        return samples.size
+    frames = tail[: n * win].astype(np.float32).reshape(n, win)
+    energy = (frames * frames).mean(axis=1)
+    return search_from + int(np.argmin(energy)) * win + win // 2
+
+
 def _run(model, audio_path, model_name, lang, duration, cancel, on_progress) -> Transcript:
-    segments, info = model.transcribe(
-        str(audio_path),
-        language=lang,
-        word_timestamps=True,
-        vad_filter=True,
-        beam_size=1 if model_name == "base" else 5,
-        condition_on_previous_text=False,
-    )
-    total = duration or float(getattr(info, "duration", 0) or 0)
+    """Listen to the WAV in pieces of about 20 minutes (keeps memory low on long videos)."""
+    wav, total_frames = read_wav(Path(audio_path))
+    total = total_frames / SAMPLE_RATE
     words: list[Word] = []
-    for seg in segments:
-        cancel.check()
-        for w in seg.words or []:
-            text = (w.word or "").strip()
-            if not text:
-                continue
-            start, end = float(w.start), float(w.end)
-            if end <= start:
-                end = start + 0.05
-            words.append(Word(text=text, start=round(start, 3), end=round(end, 3), prob=round(float(w.probability or 0), 3)))
-        if on_progress and total > 0:
-            on_progress(min(0.999, float(seg.end) / total))
-    language = str(getattr(info, "language", "") or lang or "")
-    return build_transcript(words, language=language, model=model_name, duration=total)
+    detected = lang
+    offset_frames = 0
+    pending = np.zeros(0, dtype=np.int16)
+    try:
+        while offset_frames < total_frames:
+            cancel.check()
+            want = CHUNK_SECONDS * SAMPLE_RATE + CUT_SEARCH_SECONDS * SAMPLE_RATE - pending.size
+            data = np.frombuffer(wav.readframes(max(0, want)), dtype="<i2")
+            samples = np.concatenate([pending, data]) if pending.size else data
+            if samples.size == 0:
+                break
+            is_last = offset_frames + samples.size >= total_frames
+            cut = samples.size if is_last else _quietest_cut(samples, CHUNK_SECONDS * SAMPLE_RATE)
+            piece, pending = samples[:cut], samples[cut:]
+            chunk_start = offset_frames / SAMPLE_RATE
+            audio = piece.astype(np.float32) / 32768.0
+            segments, info = model.transcribe(
+                audio,
+                language=detected,
+                word_timestamps=True,
+                vad_filter=True,
+                beam_size=1 if model_name == "base" else 5,
+                condition_on_previous_text=False,
+            )
+            if detected is None:
+                detected = str(getattr(info, "language", "") or "") or None
+            for seg in segments:
+                cancel.check()
+                for w in seg.words or []:
+                    text = (w.word or "").strip()
+                    if not text:
+                        continue
+                    start, end = float(w.start) + chunk_start, float(w.end) + chunk_start
+                    if end <= start:
+                        end = start + 0.05
+                    words.append(Word(text=text, start=round(start, 3), end=round(end, 3),
+                                      prob=round(float(w.probability or 0), 3)))
+                if on_progress and total > 0:
+                    on_progress(min(0.999, (chunk_start + float(seg.end)) / total))
+            offset_frames += cut
+    finally:
+        wav.close()
+    return build_transcript(words, language=detected or lang or "", model=model_name, duration=duration or total)
 
 
 def build_transcript(words: list[Word], *, language: str, model: str, duration: float) -> Transcript:
@@ -192,10 +244,18 @@ def build_transcript(words: list[Word], *, language: str, model: str, duration: 
     return Transcript(language=language, model=model, duration=duration, words=words, sentences=sentences, no_speech=no_speech)
 
 
+ATTACH_TO_PREVIOUS = re.compile(r"^(-\w|'(s|t|re|ve|ll|d|m)\b|n't\b|[,.!?;:%)\]}…])", re.I)
+
+
 def _clean_words(words: Iterable[Word]) -> list[Word]:
-    """Sort, and make sure word timings never overlap (whisper occasionally overlaps them)."""
+    """Sort, join split pieces ("flour" + "-fattened", "don" + "'t"), and make sure timings never overlap."""
     out: list[Word] = []
     for w in sorted(words, key=lambda w: w.start):
+        if out and ATTACH_TO_PREVIOUS.match(w.text) and w.start - out[-1].end < 0.3:
+            prev = out[-1]
+            out[-1] = prev.model_copy(update={"text": prev.text + w.text, "end": max(prev.end, w.end),
+                                              "prob": min(prev.prob, w.prob)})
+            continue
         if out and w.start < out[-1].end:
             mid = (out[-1].start + w.end) / 2
             boundary = max(out[-1].start + 0.01, min(w.start, mid))

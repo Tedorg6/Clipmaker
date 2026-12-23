@@ -562,16 +562,29 @@ export interface components {
         CaptionLayout: {
             /** Alignment */
             alignment: number;
+            /** Em Scale */
+            em_scale: number;
             /** Font Family */
             font_family: string;
+            /** Font File */
+            font_file: string;
             /** Font Size */
             font_size: number;
             /** Groups */
             groups: components["schemas"]["CaptionGroup"][];
             /** Height */
             height: number;
+            /** Margin L */
+            margin_l: number;
+            /** Margin R */
+            margin_r: number;
             /** Margin V */
             margin_v: number;
+            /**
+             * Rtl
+             * @default false
+             */
+            rtl: boolean;
             /** Texts */
             texts: {
                 [key: string]: string;

@@ -11,6 +11,7 @@ import os
 import shutil
 import subprocess
 import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -192,13 +193,13 @@ def probe_frames(path: Path, args: list[str], timeout: float = 300) -> str:
     return result.stdout
 
 
-def read_raw(args: list[str], *, cancel: proc.CancelToken = proc.NEVER, timeout: float = 600) -> bytes:
-    """Run ffmpeg and return raw bytes from stdout (small outputs only, e.g. tiny frames or PCM)."""
+def stream_raw(args: list[str], *, on_chunk: Callable[[bytes], None], cancel: proc.CancelToken = proc.NEVER,
+               timeout: float = 6 * 3600, chunk_size: int = 1 << 20) -> None:
+    """Run ffmpeg and hand its raw stdout to `on_chunk` piece by piece (for long audio or many frames)."""
     t = tools()
     cmd = [t.ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", *args]
     kwargs = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
     p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, **kwargs)
-    chunks: list[bytes] = []
     err: list[bytes] = []
 
     def pump_err():
@@ -206,22 +207,32 @@ def read_raw(args: list[str], *, cancel: proc.CancelToken = proc.NEVER, timeout:
 
     te = threading.Thread(target=pump_err, daemon=True)
     te.start()
+    started = time.monotonic()
     try:
         while True:
             if cancel.cancelled:
                 proc.kill_tree(p)
                 cancel.check()
-            data = p.stdout.read(1 << 20)
+            if time.monotonic() - started > timeout:
+                proc.kill_tree(p)
+                raise FFmpegError("timed out", cmd)
+            data = p.stdout.read(chunk_size)
             if not data:
                 break
-            chunks.append(data)
-        p.wait(timeout=timeout)
+            on_chunk(data)
+        p.wait(timeout=60)
     finally:
         if p.poll() is None:
             proc.kill_tree(p)
         te.join(timeout=5)
     if p.returncode != 0:
         raise FFmpegError(b"".join(err).decode("utf-8", errors="replace"), cmd)
+
+
+def read_raw(args: list[str], *, cancel: proc.CancelToken = proc.NEVER, timeout: float = 600) -> bytes:
+    """Run ffmpeg and return raw bytes from stdout (small outputs only, e.g. tiny frames)."""
+    chunks: list[bytes] = []
+    stream_raw(args, on_chunk=chunks.append, cancel=cancel, timeout=timeout)
     return b"".join(chunks)
 
 

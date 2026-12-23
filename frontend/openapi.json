@@ -93,8 +93,16 @@
       "title": "Alignment",
       "type": "integer"
      },
+     "em_scale": {
+      "title": "Em Scale",
+      "type": "number"
+     },
      "font_family": {
       "title": "Font Family",
+      "type": "string"
+     },
+     "font_file": {
+      "title": "Font File",
       "type": "string"
      },
      "font_size": {
@@ -112,9 +120,22 @@
       "title": "Height",
       "type": "integer"
      },
+     "margin_l": {
+      "title": "Margin L",
+      "type": "integer"
+     },
+     "margin_r": {
+      "title": "Margin R",
+      "type": "integer"
+     },
      "margin_v": {
       "title": "Margin V",
       "type": "integer"
+     },
+     "rtl": {
+      "default": false,
+      "title": "Rtl",
+      "type": "boolean"
      },
      "texts": {
       "additionalProperties": {
@@ -132,9 +153,14 @@
      "width",
      "height",
      "font_family",
+     "font_file",
      "font_size",
+     "em_scale",
      "margin_v",
+     "margin_l",
+     "margin_r",
      "alignment",
+     "rtl",
      "groups",
      "texts"
     ],

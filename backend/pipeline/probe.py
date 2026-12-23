@@ -1,0 +1,201 @@
+"""Stage 3: prepare. Read what a video file contains, and make the small files later stages use:
+a light preview copy for the browser, 16 kHz audio for listening, a thumbnail and loudness levels.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import math
+from pathlib import Path
+from typing import Callable, Optional
+
+import numpy as np
+
+from backend.errors import ClipMakerError
+from backend.models import MediaInfo
+from backend.services import ffmpeg, proc
+
+log = logging.getLogger(__name__)
+
+HDR_TRANSFERS = {"smpte2084", "arib-std-b67"}
+LEVEL_STEP = 0.05  # seconds per loudness level in levels.json
+LEVEL_RATE = 8000  # audio sample rate used to measure loudness
+
+
+def _fraction(value: str | None) -> float:
+    if not value or value in ("0/0", "N/A"):
+        return 0.0
+    if "/" in value:
+        a, b = value.split("/", 1)
+        try:
+            return float(a) / float(b) if float(b) else 0.0
+        except ValueError:
+            return 0.0
+    try:
+        return float(value)
+    except ValueError:
+        return 0.0
+
+
+def _rotation(stream: dict) -> int:
+    rot = 0
+    for side in stream.get("side_data_list", []) or []:
+        if "rotation" in side:
+            rot = int(round(float(side["rotation"])))
+    if not rot and stream.get("tags", {}).get("rotate"):
+        try:
+            rot = int(stream["tags"]["rotate"])
+        except ValueError:
+            rot = 0
+    return rot % 360
+
+
+def probe(src: Path) -> MediaInfo:
+    """Describe a video file. Raises not_a_video if it has no picture."""
+    try:
+        data = ffmpeg.probe_json(src)
+    except ffmpeg.FFmpegError as exc:
+        raise ClipMakerError("not_a_video", str(exc)[-2000:]) from exc
+    streams = data.get("streams", [])
+    fmt = data.get("format", {})
+    video = next((s for s in streams if s.get("codec_type") == "video"
+                  and not (s.get("disposition") or {}).get("attached_pic")), None)
+    audio = next((s for s in streams if s.get("codec_type") == "audio"), None)
+    duration = _fraction(fmt.get("duration")) or _fraction((video or {}).get("duration")) or _fraction((audio or {}).get("duration"))
+    if video is None:
+        return MediaInfo(duration=duration, width=0, height=0, coded_width=0, coded_height=0, fps=0, has_video=False,
+                         has_audio=audio is not None, size_bytes=int(fmt.get("size") or 0))
+    cw, ch = int(video.get("width") or 0), int(video.get("height") or 0)
+    rot = _rotation(video)
+    w, h = (ch, cw) if rot in (90, 270) else (cw, ch)
+    sar = _fraction(video.get("sample_aspect_ratio"))
+    if sar and abs(sar - 1) > 0.01 and rot not in (90, 270):  # non-square pixels: size as shown
+        w = int(round(w * sar / 2)) * 2
+    avg = _fraction(video.get("avg_frame_rate"))
+    real = _fraction(video.get("r_frame_rate"))
+    fps = avg or real or 30.0
+    if fps > 240 or fps <= 0:
+        fps = real if 0 < real <= 240 else 30.0
+    vfr = bool(avg and real and abs(avg - real) / max(real, 1) > 0.02)
+    transfer = (video.get("color_transfer") or "").lower()
+    if w <= 0 or h <= 0 or duration <= 0:
+        raise ClipMakerError("not_a_video", f"unreadable video stream: {w}x{h}, {duration}s")
+    return MediaInfo(
+        duration=round(duration, 3), width=w, height=h, coded_width=cw, coded_height=ch, fps=round(fps, 3), vfr=vfr,
+        rotation=rot, has_video=True, has_audio=audio is not None,
+        audio_channels=int((audio or {}).get("channels") or 0), sample_rate=int((audio or {}).get("sample_rate") or 0),
+        is_hdr=transfer in HDR_TRANSFERS, color_transfer=transfer, vcodec=video.get("codec_name", ""),
+        acodec=(audio or {}).get("codec_name", ""), pix_fmt=video.get("pix_fmt", ""), size_bytes=int(fmt.get("size") or 0),
+    )
+
+
+def tonemap_filter() -> Optional[str]:
+    """Filters that turn HDR video into normal (SDR) colours, if this ffmpeg can do it."""
+    if ffmpeg.has_filter("zscale") and ffmpeg.has_filter("tonemap"):
+        return ("zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=hable:desat=0,"
+                "zscale=t=bt709:m=bt709:r=tv,format=yuv420p")
+    return None
+
+
+def make_preview(src: Path, dst: Path, media: MediaInfo, cancel: proc.CancelToken = proc.NEVER,
+                 on_progress: Optional[Callable[[float], None]] = None) -> None:
+    """A light copy (short side 480 px, 30 fps, a keyframe every second) for the editor and for analysis."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.stem + ".part.mp4")
+    filters = []
+    if media.is_hdr and (tm := tonemap_filter()):
+        filters.append(tm)
+    short = 480
+    if media.width >= media.height:
+        filters.append(f"scale=-2:{min(short, media.height // 2 * 2)}")
+    else:
+        filters.append(f"scale={min(short, media.width // 2 * 2)}:-2")
+    filters += ["fps=30" if media.fps > 30.5 or media.vfr else "null", "format=yuv420p"]
+    args = ["-i", str(src), "-map", "0:v:0", "-vf", ",".join(filters),
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-force_key_frames", "expr:gte(t,n_forced*1)",
+            "-profile:v", "high", "-pix_fmt", "yuv420p"]
+    if media.has_audio:
+        args += ["-map", "0:a:0", "-c:a", "aac", "-b:a", "96k", "-ac", "2", "-ar", "44100"]
+    args += ["-map_metadata", "-1", "-movflags", "+faststart", str(tmp)]
+    ffmpeg.run_ffmpeg(args, cancel=cancel, duration=media.duration, on_progress=on_progress)
+    tmp.replace(dst)
+
+
+def extract_audio(src: Path, dst: Path, start: float = 0.0, end: Optional[float] = None,
+                  cancel: proc.CancelToken = proc.NEVER) -> None:
+    """16 kHz mono audio, the format the listening model wants."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.stem + ".part.wav")
+    args = []
+    if start > 0:
+        args += ["-ss", f"{start:.3f}"]
+    if end is not None:
+        args += ["-t", f"{max(0.1, end - start):.3f}"]
+    args += ["-i", str(src), "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", str(tmp)]
+    ffmpeg.run_ffmpeg(args, cancel=cancel, duration=(end - start) if end is not None else None)
+    tmp.replace(dst)
+
+
+def thumbnail(src: Path, dst: Path, at: float = 5.0) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.stem + ".part.jpg")
+    ffmpeg.run_ffmpeg(["-ss", f"{max(0.0, at):.2f}", "-i", str(src), "-frames:v", "1",
+                       "-vf", "scale=640:-2,format=yuvj420p", "-q:v", "4", str(tmp)], timeout=120)
+    if not tmp.exists() or tmp.stat().st_size == 0:  # very short video: take the first frame
+        ffmpeg.run_ffmpeg(["-i", str(src), "-frames:v", "1", "-vf", "scale=640:-2,format=yuvj420p", "-q:v", "4", str(tmp)],
+                          timeout=120)
+    tmp.replace(dst)
+
+
+def convert_image(src: Path, dst: Path) -> None:
+    """Turn a downloaded thumbnail (any format) into a 640 px wide JPEG."""
+    tmp = dst.with_name(dst.stem + ".part.jpg")
+    ffmpeg.run_ffmpeg(["-i", str(src), "-frames:v", "1", "-vf", "scale=640:-2,format=yuvj420p", "-q:v", "4", str(tmp)],
+                      timeout=60)
+    tmp.replace(dst)
+    src.unlink(missing_ok=True)
+
+
+def audio_levels(src: Path, cancel: proc.CancelToken = proc.NEVER) -> tuple[list[float], list[float]]:
+    """Loudness (dB, -90 = silence) and peak (0..1) for every 0.05 s of audio, read in one streaming pass."""
+    block = int(LEVEL_RATE * LEVEL_STEP)
+    db: list[float] = []
+    peaks: list[float] = []
+    leftover = np.zeros(0, dtype=np.float32)
+
+    def take(chunk: bytes) -> None:
+        nonlocal leftover
+        samples = np.frombuffer(chunk, dtype="<i2").astype(np.float32) / 32768.0
+        if leftover.size:
+            samples = np.concatenate([leftover, samples])
+        n = samples.size // block
+        if n:
+            frames = samples[: n * block].reshape(n, block)
+            rms = np.sqrt(np.mean(frames * frames, axis=1))
+            db.extend(np.maximum(20 * np.log10(np.maximum(rms, 1e-9)), -90.0).round(1).tolist())
+            peaks.extend(np.abs(frames).max(axis=1).round(3).tolist())
+        leftover = samples[n * block:]
+
+    ffmpeg.stream_raw(["-i", str(src), "-map", "0:a:0", "-vn", "-ac", "1", "-ar", str(LEVEL_RATE),
+                       "-f", "s16le", "-acodec", "pcm_s16le", "-"], on_chunk=take, cancel=cancel)
+    return db, peaks
+
+
+def waveform(src: Optional[Path], dst: Path, duration: float, cancel: proc.CancelToken = proc.NEVER) -> None:
+    """Save loudness levels (for finding moments) and a waveform (for the editor's timeline)."""
+    if src is not None:
+        db, peaks = audio_levels(src, cancel=cancel)
+    else:
+        n = max(1, math.ceil(duration / LEVEL_STEP))
+        db, peaks = [-90.0] * n, [0.0] * n
+    tmp = dst.with_name(dst.stem + ".part.json")
+    tmp.write_text(json.dumps({"step": LEVEL_STEP, "db": db, "peaks": peaks}, separators=(",", ":")), encoding="utf-8")
+    tmp.replace(dst)
+
+
+def read_levels(path: Path) -> Optional[dict]:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None

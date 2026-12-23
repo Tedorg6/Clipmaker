@@ -580,11 +580,9 @@ def _select_ai(pid, transcript, sig, options, settings, target, exclude, cancel)
 
 
 def _create_clips(pid: int, candidates: list[Candidate], options: ClipOptions, transcript: Transcript, start_rank: int = 1) -> None:
-    style = CaptionStyle(preset=options.caption_style)
-    if transcript.no_speech:
-        style = CaptionStyle(preset="none")
-    if style.preset == "minimal":
-        style.uppercase = False
+    from backend.pipeline.captions import default_style
+
+    style = default_style("none" if transcript.no_speech else options.caption_style)
     with db.db() as conn:
         for i, c in enumerate(candidates):
             conn.execute(

@@ -5,6 +5,11 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+# Model downloads: no usage reporting (no analytics, as promised in Settings), plain HTTP downloads so the
+# setup screen can show steady progress, and no progress bars cluttering the console window.
+for _key in ("HF_HUB_DISABLE_TELEMETRY", "HF_HUB_DISABLE_XET", "HF_HUB_DISABLE_PROGRESS_BARS", "HF_HUB_DISABLE_IMPLICIT_TOKEN"):
+    os.environ.setdefault(_key, "1")
+
 APP_NAME = "ClipMaker"
 APP_VERSION = "0.1.0"
 
@@ -89,7 +94,6 @@ FREE_PENALTIES = {
     "connector_start": 14,
     "long_silence": 12,
     "intro_outro": 10,
-    "sponsor": 30,
 }
 MIN_GOOD_SCORE = 38  # clips below this are not "good moments"
 OVERLAP_LIMIT = 0.30

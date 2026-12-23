@@ -94,11 +94,9 @@ def reset_clip(clip_id: int) -> ClipOut:
         clip = get_clip_row(conn, clip_id)
         project = get_project_row(conn, clip["project_id"])
         options = db.loads(project["options"], {})
-        from backend.models import CaptionStyle
+        from backend.pipeline.captions import default_style
 
-        style = CaptionStyle(preset=options.get("caption_style", "bold"))
-        if style.preset == "minimal":
-            style.uppercase = False
+        style = default_style(options.get("caption_style", "bold"))
         conn.execute(
             "UPDATE clips SET start=orig_start, end=orig_end, framing_mode='auto', manual_crop=NULL, caption_words=NULL,"
             " caption_style=?, shape=?, draft=NULL, updated_at=? WHERE id=?",

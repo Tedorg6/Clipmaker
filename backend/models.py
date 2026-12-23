@@ -322,9 +322,14 @@ class CaptionLayout(Out):
     width: int
     height: int
     font_family: str
-    font_size: int
+    font_file: str  # served from /fonts/<font_file>
+    font_size: int  # ASS font size; CSS font-size = font_size * em_scale
+    em_scale: float
     margin_v: int
-    alignment: int
+    margin_l: int
+    margin_r: int
+    alignment: int  # ASS numpad alignment: 2 bottom, 5 middle, 8 top (all centred)
+    rtl: bool = False
     groups: list[CaptionGroup]
     texts: dict[str, str]  # word index -> display text
 
