@@ -167,6 +167,8 @@ def run() -> None:
             webbrowser.open(url)
         return
     db.migrate()
+    if os.environ.get("CLIPMAKER_TEST_LOCAL_LINKS") == "1":
+        logging.getLogger("clipmaker").warning("Test setting on: links to this computer are allowed.")
     port = int(os.environ.get("CLIPMAKER_PORT") or 0) or _pick_port()
     url = f"http://{config.HOST}:{port}/"
 

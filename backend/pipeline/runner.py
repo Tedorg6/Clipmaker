@@ -381,6 +381,13 @@ def process_project(job: dict, cancel: proc.CancelToken) -> None:
         probe.thumbnail(src, pdir / "thumb.jpg", at=min(media.duration * 0.1, 30.0))
     if not (pdir / "preview" / "waveform.json").exists():
         probe.waveform(src if media.has_audio else None, pdir / "preview" / "waveform.json", media.duration, cancel=cancel)
+    if not (pdir / "preview" / "strip.json").exists():
+        try:
+            probe.thumb_strip(preview, pdir / "preview", media, cancel=cancel)
+        except Cancelled:
+            raise
+        except Exception as exc:  # the editor works without it
+            log.warning("thumbnail strip failed: %s", exc)
     rep.finish_stage(media_seconds=media.duration)
     if not media.has_audio:
         _add_notice(pid, friendly("no_audio").title)
@@ -646,8 +653,6 @@ def make_clip(clip_id: int, pdir: Path, media: MediaInfo, transcript: Transcript
             mode=clip["framing_mode"], manual=db.loads(clip.get("manual_crop")), cancel=cancel,
             preview=pdir / "preview" / "preview.mp4", scene_cuts=sig.scene_cuts if sig else None,
         )
-        (pdir / "framing").mkdir(exist_ok=True)
-        _save(pdir / "framing" / f"{clip_id}.json", plan)  # the editor shows this over the preview
         progress(0.25, False)
         temp = pdir / "temp" / f"clip{clip_id}"
         shutil.rmtree(temp, ignore_errors=True)

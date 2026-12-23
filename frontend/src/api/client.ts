@@ -25,6 +25,10 @@ export type ClipEdit = S["ClipEdit"];
 export type CropPlan = S["CropPlan"];
 export type KeyTestResult = S["KeyTestResult"];
 export type CleanupResult = S["CleanupResult"];
+export type TranscriptWindow = S["TranscriptWindow"];
+export type WindowWord = S["WindowWord"];
+export type Shape = ClipOut["shape"];
+export type FramingMode = ClipOut["framing_mode"];
 
 export class ApiError extends Error {
   friendly: FriendlyError;
@@ -94,7 +98,10 @@ export const api = {
   clip: (id: number) => request<ClipOut>("GET", `/api/clips/${id}`),
   editClip: (id: number, edit: ClipEdit) => request<ClipOut>("PATCH", `/api/clips/${id}`, edit),
   renderClip: (id: number) => request<ClipOut>("POST", `/api/clips/${id}/render`),
-  resetClip: (id: number) => request<ClipOut>("POST", `/api/clips/${id}/reset`),
+  originalClip: (id: number) => request<ClipEdit>("GET", `/api/clips/${id}/original`),
+  framingPreview: (id: number, body: S["FramingPreviewRequest"]) => request<CropPlan>("POST", `/api/clips/${id}/framing-preview`, body),
+  words: (projectId: number, start: number, end: number) =>
+    request<TranscriptWindow>("GET", `/api/projects/${projectId}/words?start=${Math.max(0, start).toFixed(2)}&end=${Math.max(0, end).toFixed(2)}`),
   deleteClip: (id: number) => request<ActionResult>("DELETE", `/api/clips/${id}`),
   captionLayout: (id: number, body: S["CaptionLayoutRequest"]) => request<CaptionLayout>("POST", `/api/clips/${id}/caption-layout`, body),
   settings: () => request<SettingsOut>("GET", "/api/settings"),

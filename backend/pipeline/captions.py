@@ -155,6 +155,7 @@ def layout(
 
     return CaptionLayout(
         width=w, height=h, font_family=font.family, font_file=font.file, font_size=base_size, em_scale=round(em_scale, 4),
+        ascent=round(fonts.ascent_share(font), 4),
         margin_v=margin_v, margin_l=margin_l, margin_r=margin_r, alignment=alignment, rtl=font.rtl,
         groups=groups, texts=texts,
     )
@@ -225,6 +226,17 @@ def build_ass(lay: CaptionLayout, style: CaptionStyle) -> str:
         f"Style: Main,{lay.font_family},{lay.font_size},{primary},{primary},{outline_colour},{back_colour},{bold},0,0,0,"
         f"100,100,0,0,{preset.border_style},{preset.outline * scale:.1f},{preset.shadow * scale:.1f},{lay.alignment},"
         f"{lay.margin_l},{lay.margin_r},{lay.margin_v},1",
+    ]
+    boxed = preset.border_style == 3
+    if boxed:
+        # The box goes on its own layer, drawn once per caption from the plain text. Drawing it with the
+        # words (which change colour one by one) would box each piece separately, and the boxes would
+        # overlap into darker patches.
+        header[-1] = (f"Style: Main,{lay.font_family},{lay.font_size},{primary},{primary},&H00000000,&H00000000,{bold},0,0,0,"
+                      f"100,100,0,0,1,0,0,{lay.alignment},{lay.margin_l},{lay.margin_r},{lay.margin_v},1")
+        header.append(f"Style: Box,{lay.font_family},{lay.font_size},&HFF000000,&HFF000000,{outline_colour},{back_colour},{bold},0,0,0,"
+                      f"100,100,0,0,3,{preset.outline * scale:.1f},0,{lay.alignment},{lay.margin_l},{lay.margin_r},{lay.margin_v},1")
+    header += [
         "",
         "[Events]",
         "Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text",
@@ -234,13 +246,16 @@ def build_ass(lay: CaptionLayout, style: CaptionStyle) -> str:
     for g in lay.groups:
         prefix = "" if g.font_size == lay.font_size else f"{{\\fs{g.font_size}}}"
         times = g.word_times
+        if boxed:
+            plain = "\\N".join(joiner.join(_ass_escape(lay.texts[str(i)]) for i in line.words) for line in g.lines)
+            events.append(f"Dialogue: 0,{_ass_time(g.start)},{_ass_time(g.end)},Box,,0,0,0,,{prefix}{plain}")
         for k, (word_index, w_start, _w_end) in enumerate(times):
             seg_start = g.start if k == 0 else w_start
             seg_end = times[k + 1][1] if k + 1 < len(times) else g.end
             if seg_end - seg_start < 0.01:
                 continue
             text = _group_text(g, lay.texts, joiner, active=word_index, highlight=highlight, pop=preset.pop_scale)
-            events.append(f"Dialogue: 0,{_ass_time(seg_start)},{_ass_time(seg_end)},Main,,0,0,0,,{prefix}{text}")
+            events.append(f"Dialogue: 1,{_ass_time(seg_start)},{_ass_time(seg_end)},Main,,0,0,0,,{prefix}{text}")
     return "\n".join(header + events) + "\n"
 
 

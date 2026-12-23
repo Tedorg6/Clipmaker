@@ -63,6 +63,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clips/{clip_id}/framing-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Framing Preview
+         * @description How the clip would be framed with these settings (finds faces in the preview copy; takes a moment).
+         */
+        post: operations["framing_preview_api_clips__clip_id__framing_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Original Settings
+         * @description How the clip was first picked. The editor shows these for "Reset to original"; nothing is saved here.
+         */
+        get: operations["original_settings_api_clips__clip_id__original_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clips/{clip_id}/render": {
         parameters: {
             query?: never;
@@ -74,26 +114,6 @@ export interface paths {
         put?: never;
         /** Render Clip */
         post: operations["render_clip_api_clips__clip_id__render_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/clips/{clip_id}/reset": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Reset Clip
-         * @description Put the clip back to how it was first picked (the render still needs Save).
-         */
-        post: operations["reset_clip_api_clips__clip_id__reset_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -322,6 +342,26 @@ export interface paths {
         };
         /** Get Transcript */
         get: operations["get_transcript_api_projects__project_id__transcript_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Words
+         * @description The words between start and end (at most 20 minutes), with their place in the whole transcript.
+         */
+        get: operations["get_words_api_projects__project_id__words_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -562,6 +602,11 @@ export interface components {
         CaptionLayout: {
             /** Alignment */
             alignment: number;
+            /**
+             * Ascent
+             * @default 0.8
+             */
+            ascent: number;
             /** Em Scale */
             em_scale: number;
             /** Font Family */
@@ -834,6 +879,11 @@ export interface components {
         };
         /** CropPlan */
         CropPlan: {
+            /**
+             * Clip Start
+             * @default 0
+             */
+            clip_start: number;
             /** Crop H */
             crop_h: number;
             /** Crop W */
@@ -863,6 +913,29 @@ export interface components {
              * @enum {string}
              */
             layout: "track" | "fit" | "split";
+            /** Start */
+            start: number;
+        };
+        /** FramingPreviewRequest */
+        FramingPreviewRequest: {
+            /** End */
+            end: number;
+            /**
+             * Framing Mode
+             * @default auto
+             * @enum {string}
+             */
+            framing_mode?: "auto" | "face" | "center" | "fit" | "split" | "manual";
+            /** Manual Crop */
+            manual_crop?: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Shape
+             * @default 9:16
+             * @enum {string}
+             */
+            shape?: "9:16" | "1:1" | "4:5" | "16:9";
             /** Start */
             start: number;
         };
@@ -1112,12 +1185,18 @@ export interface components {
             stage: string;
             /** Status */
             status: string;
+            /** Strip Url */
+            strip_url: string | null;
+            /** Thumb Url */
+            thumb_url: string | null;
             /** Thumbnail Url */
             thumbnail_url: string | null;
             /** Title */
             title: string;
             /** Updated At */
             updated_at: number;
+            /** Waveform Url */
+            waveform_url: string | null;
         };
         /** ProjectSummary */
         ProjectSummary: {
@@ -1315,6 +1394,17 @@ export interface components {
             /** Words */
             words: components["schemas"]["Word"][];
         };
+        /** TranscriptWindow */
+        TranscriptWindow: {
+            /** Language */
+            language: string;
+            /** Sentence Ends */
+            sentence_ends: number[];
+            /** Sentence Starts */
+            sentence_starts: number[];
+            /** Words */
+            words: components["schemas"]["WindowWord"][];
+        };
         /** ValidationError */
         ValidationError: {
             /** Context */
@@ -1374,6 +1464,17 @@ export interface components {
              * @default
              */
             webpage_url: string;
+        };
+        /** WindowWord */
+        WindowWord: {
+            /** End */
+            end: number;
+            /** I */
+            i: number;
+            /** Start */
+            start: number;
+            /** Text */
+            text: string;
         };
         /** Word */
         Word: {
@@ -1563,7 +1664,42 @@ export interface operations {
             };
         };
     };
-    render_clip_api_clips__clip_id__render_post: {
+    framing_preview_api_clips__clip_id__framing_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FramingPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CropPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    original_settings_api_clips__clip_id__original_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -1580,7 +1716,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ClipOut"];
+                    "application/json": components["schemas"]["ClipEdit"];
                 };
             };
             /** @description Validation Error */
@@ -1594,7 +1730,7 @@ export interface operations {
             };
         };
     };
-    reset_clip_api_clips__clip_id__reset_post: {
+    render_clip_api_clips__clip_id__render_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -2102,6 +2238,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Transcript"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_words_api_projects__project_id__words_get: {
+        parameters: {
+            query: {
+                start?: number;
+                end: number;
+            };
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranscriptWindow"];
                 };
             };
             /** @description Validation Error */

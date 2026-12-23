@@ -169,6 +169,8 @@ _PLAYLIST_ONLY = re.compile(r"[?&]list=|/playlist\b|/sets/|/album/", re.I)
 
 def _is_private_host(host: str) -> bool:
     host = host.strip("[]").lower()
+    if host in ("127.0.0.1", "localhost") and os.environ.get("CLIPMAKER_TEST_LOCAL_LINKS") == "1":
+        return False  # only the browser tests set this, to serve test videos from this computer
     if host in {"localhost", "localhost.localdomain"} or host.endswith((".local", ".internal", ".localhost", ".lan", ".home.arpa")):
         return True
     try:

@@ -171,6 +171,7 @@ class CropPlan(Out):
     src_h: int
     crop_w: int
     crop_h: int
+    clip_start: float = 0.0  # seconds into the video where the plan's time 0 is
     segments: list[CropSegment] = Field(default_factory=list)
     faces_found: bool = False
 
@@ -277,6 +278,9 @@ class ProjectDetail(ProjectSummary):
     clips: list[ClipOut] = Field(default_factory=list)
     job: Optional[JobOut] = None
     preview_url: Optional[str] = None
+    waveform_url: Optional[str] = None
+    strip_url: Optional[str] = None  # strip.json; its sheets are next to it
+    thumb_url: Optional[str] = None
     has_source: bool = False
     has_transcript: bool = False
     no_speech: bool = False
@@ -296,6 +300,28 @@ class ClipEdit(BaseModel):
     caption_words: Optional[dict[str, str]] = None
     draft: Optional[dict] = None
     clear_draft: bool = False
+
+
+class FramingPreviewRequest(BaseModel):
+    start: float
+    end: float
+    shape: Shape = "9:16"
+    framing_mode: FramingMode = "auto"
+    manual_crop: Optional[dict[str, float]] = None
+
+
+class WindowWord(Out):
+    i: int  # index in the whole transcript (caption edits use it)
+    text: str
+    start: float
+    end: float
+
+
+class TranscriptWindow(Out):
+    language: str
+    words: list[WindowWord]
+    sentence_starts: list[float]
+    sentence_ends: list[float]
 
 
 class CaptionLayoutRequest(BaseModel):
@@ -325,6 +351,7 @@ class CaptionLayout(Out):
     font_file: str  # served from /fonts/<font_file>
     font_size: int  # ASS font size; CSS font-size = font_size * em_scale
     em_scale: float
+    ascent: float = 0.8  # baseline position within a line (share of the line height)
     margin_v: int
     margin_l: int
     margin_r: int

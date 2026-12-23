@@ -10,7 +10,9 @@ from fastapi.responses import FileResponse
 
 from backend import config, db
 from backend.api.common import clip_out, fail, get_clip_row, get_project_row
-from backend.models import ActionResult, CaptionLayout, CaptionLayoutRequest, ClipEdit, ClipOut
+from backend.models import (
+    ActionResult, CaptionLayout, CaptionLayoutRequest, ClipEdit, ClipOut, CropPlan, FramingPreviewRequest,
+)
 from backend.pipeline import runner
 from backend.services import storage
 
@@ -57,7 +59,8 @@ def edit_clip(clip_id: int, body: ClipEdit) -> ClipOut:
     if body.caption_style is not None:
         fields["caption_style"] = body.caption_style.model_dump_json()
     if body.caption_words is not None:
-        cleaned = {str(int(k)): str(v)[:60] for k, v in body.caption_words.items() if str(k).isdigit() and str(v).strip()}
+        # An empty text hides that word in the captions (it is still heard).
+        cleaned = {str(int(k)): str(v).strip()[:60] for k, v in body.caption_words.items() if str(k).isdigit()}
         fields["caption_words"] = db.dumps(cleaned)
     if body.draft is not None:
         fields["draft"] = db.dumps(body.draft)
@@ -87,22 +90,18 @@ def render_clip(clip_id: int) -> ClipOut:
         return clip_out(get_clip_row(conn, clip_id))
 
 
-@router.post("/{clip_id}/reset", response_model=ClipOut)
-def reset_clip(clip_id: int) -> ClipOut:
-    """Put the clip back to how it was first picked (the render still needs Save)."""
+@router.get("/{clip_id}/original", response_model=ClipEdit)
+def original_settings(clip_id: int) -> ClipEdit:
+    """How the clip was first picked. The editor shows these for "Reset to original"; nothing is saved here."""
+    from backend.pipeline.captions import default_style
+
     with db.db() as conn:
         clip = get_clip_row(conn, clip_id)
         project = get_project_row(conn, clip["project_id"])
-        options = db.loads(project["options"], {})
-        from backend.pipeline.captions import default_style
-
-        style = default_style(options.get("caption_style", "bold"))
-        conn.execute(
-            "UPDATE clips SET start=orig_start, end=orig_end, framing_mode='auto', manual_crop=NULL, caption_words=NULL,"
-            " caption_style=?, shape=?, draft=NULL, updated_at=? WHERE id=?",
-            (style.model_dump_json(), options.get("shape", "9:16"), db.now(), clip_id),
-        )
-        return clip_out(get_clip_row(conn, clip_id))
+    options = db.loads(project["options"], {})
+    return ClipEdit(start=clip["orig_start"], end=clip["orig_end"], shape=options.get("shape", "9:16"),
+                    framing_mode="auto", manual_crop=None, caption_words={},
+                    caption_style=default_style(options.get("caption_style", "bold")))
 
 
 @router.delete("/{clip_id}", response_model=ActionResult)
@@ -148,3 +147,26 @@ def caption_layout(clip_id: int, body: CaptionLayoutRequest) -> CaptionLayout:
         raise fail("unexpected", status=404, message="There's no transcript for this video yet.")
     w, h = config.SHAPES[body.shape]
     return captions.layout(transcript, body.start, body.end, w, h, body.caption_style, body.caption_words)
+
+
+@router.post("/{clip_id}/framing-preview", response_model=CropPlan)
+def framing_preview(clip_id: int, body: FramingPreviewRequest) -> CropPlan:
+    """How the clip would be framed with these settings (finds faces in the preview copy; takes a moment)."""
+    from backend.pipeline import framing
+
+    with db.db() as conn:
+        clip = get_clip_row(conn, clip_id)
+        project = get_project_row(conn, clip["project_id"])
+    pdir = storage.project_dir(project)
+    media = runner.load_media(pdir)
+    if media is None:
+        raise fail("unexpected", status=404, message="This video isn't ready yet.")
+    if body.end - body.start < 0.5:
+        raise fail("unexpected", message="The clip is too short to frame.")
+    w, h = config.SHAPES[body.shape]
+    sig = runner.load_signals(pdir)
+    return framing.plan_crop(
+        storage.source_file(pdir) or pdir / "preview" / "preview.mp4", media, body.start, body.end, w, h,
+        mode=body.framing_mode, manual=body.manual_crop, preview=pdir / "preview" / "preview.mp4",
+        scene_cuts=sig.scene_cuts if sig else None, pad=20.0,
+    )

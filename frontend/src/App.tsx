@@ -8,6 +8,7 @@ import Settings from "./screens/Settings";
 import SetupCheck from "./screens/SetupCheck";
 import FirstRun from "./screens/FirstRun";
 import ProjectScreen from "./screens/Project";
+import Editor from "./screens/Editor";
 
 
 function TopBar({ path }: { path: string }) {
@@ -45,6 +46,7 @@ function Routes({ path }: { path: string }) {
   if (path === "/settings") return <Settings />;
   if (path === "/settings/check") return <SetupCheck />;
   if ((m = path.match(/^\/project\/(\d+)$/))) return <ProjectScreen key={m[1]} id={Number(m[1])} />;
+  if ((m = path.match(/^\/clip\/(\d+)$/))) return <Editor key={m[1]} id={Number(m[1])} />;
   return (
     <div className="mx-auto max-w-xl px-4 py-20 text-center">
       <h1 className="text-2xl font-semibold">This page doesn't exist.</h1>

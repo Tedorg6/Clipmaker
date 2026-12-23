@@ -84,6 +84,7 @@ class _Metrics:
     default_advance: int = 0
     # libass sizes text so that winAscent + winDescent equals the font size, not the em.
     em_scale: float = 1.0
+    ascent_share: float = 0.8  # winAscent / (winAscent + winDescent): where the baseline sits in a line
 
     def width(self, text: str, size: float) -> float:
         total = 0
@@ -115,17 +116,19 @@ def _read_metrics(path: Path) -> _Metrics:
     advances = [struct.unpack(">H", data[hmtx + 4 * i: hmtx + 4 * i + 2])[0] for i in range(num_hmetrics)]
     cmap = _read_cmap(data, tables["cmap"][0])
     em_scale = 1.0
+    ascent_share = 0.8
     if "OS/2" in tables:
         os2 = tables["OS/2"][0]
         win_ascent, win_descent = struct.unpack(">HH", data[os2 + 74: os2 + 78])
         if win_ascent + win_descent > 0:
             em_scale = units_per_em / (win_ascent + win_descent)
+            ascent_share = win_ascent / (win_ascent + win_descent)
     space = cmap.get(0x20)
     m_gid = cmap.get(ord("M"), cmap.get(0x4E00))
     default = advances[min(m_gid, len(advances) - 1)] if m_gid is not None else units_per_em
     if space is None:
         cmap[0x20] = 0
-    return _Metrics(units_per_em, advances, cmap, default, em_scale)
+    return _Metrics(units_per_em, advances, cmap, default, em_scale, ascent_share)
 
 
 def _read_cmap(data: bytes, base: int) -> dict[int, int]:
@@ -198,3 +201,8 @@ def text_width(font: FontChoice, text: str, size: float) -> float:
 def em_scale(font: FontChoice) -> float:
     """CSS font-size = ASS font size x this, so the browser preview matches the render."""
     return metrics(font).em_scale
+
+
+def ascent_share(font: FontChoice) -> float:
+    """Where the baseline sits in a caption line (0 top .. 1 bottom), as libass places it."""
+    return metrics(font).ascent_share

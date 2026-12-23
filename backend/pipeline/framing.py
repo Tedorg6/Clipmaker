@@ -10,6 +10,9 @@ decisions can be tested with made-up face positions.
 from __future__ import annotations
 
 import logging
+import math
+import threading
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional
@@ -133,6 +136,8 @@ def detect_faces(video: Path, start: float, end: float, src_w: int, src_h: int,
     """Faces at SAMPLE_FPS between start and end, in source pixels. None if the face finder is missing.
 
     `video` is the preview copy (same picture as the source, smaller), so positions are scaled up.
+    Samples sit on a fixed grid (whole multiples of 1/SAMPLE_FPS seconds into the video), so a search of
+    a wider stretch gives exactly the samples a search of this stretch would. Times are from `start`.
     """
     import cv2
 
@@ -148,6 +153,8 @@ def detect_faces(video: Path, start: float, end: float, src_w: int, src_h: int,
     frame_bytes = w * h * 3
     buf = bytearray()
     samples = Samples(times=[], faces=[])
+    first = math.ceil(max(0.0, start) * SAMPLE_FPS - 1e-6) / SAMPLE_FPS
+    offset = first - start
 
     def on_chunk(data: bytes) -> None:
         buf.extend(data)
@@ -163,15 +170,59 @@ def detect_faces(video: Path, start: float, end: float, src_w: int, src_h: int,
                     continue
                 found.append(Face(x=(row[0] + bw / 2) * fx, y=(row[1] + bh / 2) * fy, w=bw * fx, h=bh * fy,
                                   score=float(row[14]), mouth=_mouth_patch(gray, row), upper=_upper_patch(gray, row)))
-            samples.times.append(round(len(samples.times) / SAMPLE_FPS, 3))
+            samples.times.append(round(offset + len(samples.times) / SAMPLE_FPS, 3))
             samples.faces.append(found)
 
     ffmpeg.stream_raw(
-        ["-ss", f"{max(0.0, start):.3f}", "-t", f"{max(0.1, end - start):.3f}", "-i", str(video), "-an",
+        ["-ss", f"{first:.3f}", "-t", f"{max(0.1, end - first):.3f}", "-i", str(video), "-an",
          "-vf", f"fps={SAMPLE_FPS},scale={w}:{h}", "-pix_fmt", "bgr24", "-f", "rawvideo", "-"],
         on_chunk=on_chunk, cancel=cancel, chunk_size=frame_bytes * 4,
     )
     return samples
+
+
+_CACHE_SIZE = 6
+_cache_lock = threading.Lock()
+_cache: "OrderedDict[tuple, tuple[float, float, Samples]]" = OrderedDict()
+
+
+def _slice(samples: Samples, searched_from: float, start: float, end: float) -> Samples:
+    out = Samples(times=[], faces=[])
+    for t, faces in zip(samples.times, samples.faces):
+        at = searched_from + t
+        if start - 1e-3 <= at < end - 1e-3:  # same samples a search of just start..end finds
+            out.times.append(round(at - start, 3))
+            out.faces.append(faces)
+    return out
+
+
+def faces_between(video: Path, start: float, end: float, src_w: int, src_h: int, pad: float = 0.0,
+                  limit: Optional[float] = None, cancel: proc.CancelToken = proc.NEVER) -> Optional[Samples]:
+    """Like detect_faces, but reuses an earlier search of the same video that covered start..end.
+
+    On a miss it searches `pad` seconds more on each side (up to `limit`), so small trims in the editor
+    are answered at once.
+    """
+    try:
+        key = (str(video), video.stat().st_mtime_ns, src_w, src_h)
+    except OSError:
+        key = None
+    if key is not None:
+        with _cache_lock:
+            for (k, searched_from, searched_to), samples in _cache.items():
+                if k == key and searched_from <= start + 1e-3 and searched_to >= end - 1e-3:
+                    return _slice(samples, searched_from, start, end)
+    lo = max(0.0, start - pad)
+    hi = end + pad if limit is None else min(limit, end + pad)
+    samples = detect_faces(video, lo, hi, src_w, src_h, cancel=cancel)
+    if samples is None:
+        return None
+    if key is not None:
+        with _cache_lock:
+            _cache[(key, lo, hi)] = samples
+            while len(_cache) > _CACHE_SIZE:
+                _cache.popitem(last=False)
+    return _slice(samples, lo, start, end)
 
 
 # --- following people -------------------------------------------------------------------------------
@@ -413,13 +464,14 @@ def _merge_still(segs: list[CropSegment]) -> list[CropSegment]:
 
 def plan_crop(src, media: MediaInfo, start: float, end: float, out_w: int, out_h: int,
               mode: str = "auto", manual: Optional[dict] = None, cancel: proc.CancelToken = proc.NEVER,
-              preview: Optional[Path] = None, scene_cuts: Optional[list[float]] = None) -> CropPlan:
+              preview: Optional[Path] = None, scene_cuts: Optional[list[float]] = None, pad: float = 0.0) -> CropPlan:
+    """The framing for start..end. `pad` > 0 searches a little beyond the clip and remembers it (editor)."""
     w, h = media.width, media.height
     cw, ch = crop_size(w, h, out_w, out_h)
     duration = max(0.1, end - start)
     if mode == "manual" and manual:
         x, y = clamp_center(float(manual.get("x", 0.5)) * w, float(manual.get("y", 0.5)) * h, cw, ch, w, h)
-        return CropPlan(src_w=w, src_h=h, crop_w=cw, crop_h=ch, segments=[
+        return CropPlan(src_w=w, src_h=h, crop_w=cw, crop_h=ch, clip_start=round(start, 3), segments=[
             CropSegment(start=0, end=duration, layout="track", keys=[CropKey(t=0, x=round(x, 1), y=round(y, 1))])])
     cuts = [round(c - start, 3) for c in (scene_cuts or []) if start < c < end]
     samples = None
@@ -427,9 +479,11 @@ def plan_crop(src, media: MediaInfo, start: float, end: float, out_w: int, out_h
     if mode in ("auto", "face", "split") and not whole_picture_fits:
         video = Path(preview) if preview is not None and Path(preview).exists() else Path(src)
         try:
-            samples = detect_faces(video, start, end, w, h, cancel=cancel)
+            samples = faces_between(video, start, end, w, h, pad=pad, limit=media.duration or None, cancel=cancel)
         except Cancelled:
             raise
         except Exception as exc:  # framing must never stop a clip: use the centre instead
             log.warning("finding faces failed, using the centre: %s", exc)
-    return plan_from_faces(samples, w, h, out_w, out_h, duration, cuts, mode=mode)
+    plan = plan_from_faces(samples, w, h, out_w, out_h, duration, cuts, mode=mode)
+    plan.clip_start = round(start, 3)
+    return plan

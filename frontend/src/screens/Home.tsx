@@ -225,7 +225,7 @@ export default function Home() {
             </div>
           </div>
         ) : (
-          <form onSubmit={submit} className="mt-8">
+          <form onSubmit={submit} noValidate className="mt-8">
             <label htmlFor="link" className="sr-only">
               Paste a video link
             </label>

@@ -19,7 +19,7 @@ from backend.api.common import (
 from backend.errors import ClipMakerError
 from backend.models import (
     ActionResult, ClipOptions, CreateProjectRequest, InspectRequest, InspectResult, MoreRequest,
-    ProjectDetail, ProjectSummary, RenameRequest, Transcript, VideoInfo,
+    ProjectDetail, ProjectSummary, RenameRequest, Transcript, TranscriptWindow, VideoInfo, WindowWord,
 )
 from backend.pipeline import fetch, runner
 from backend.services import ffmpeg, storage
@@ -233,6 +233,22 @@ def more_clips(project_id: int, body: MoreRequest) -> ProjectDetail:
     runner.enqueue(project_id, "more", params={"count": body.count})
     with db.db() as conn:
         return project_detail(conn, get_project_row(conn, project_id))
+
+
+@router.get("/projects/{project_id}/words", response_model=TranscriptWindow)
+def get_words(project_id: int, start: float = Query(0.0, ge=0), end: float = Query(..., ge=0)) -> TranscriptWindow:
+    """The words between start and end (at most 20 minutes), with their place in the whole transcript."""
+    with db.db() as conn:
+        row = get_project_row(conn, project_id)
+    t = runner.load_transcript(storage.project_dir(row))
+    if t is None:
+        raise fail("unexpected", status=404, message="There's no transcript for this video yet.")
+    end = min(end, start + 1200)
+    words = [WindowWord(i=i, text=w.text, start=w.start, end=w.end)
+             for i, w in enumerate(t.words) if w.end > start and w.start < end]
+    inside = [s for s in t.sentences if s.end > start and s.start < end]
+    return TranscriptWindow(language=t.language, words=words, sentence_starts=[s.start for s in inside],
+                            sentence_ends=[s.end for s in inside])
 
 
 @router.get("/projects/{project_id}/transcript", response_model=Transcript)

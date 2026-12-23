@@ -25,3 +25,24 @@ jobs:
         env:
           CLIPMAKER_FORCE_STATIC_FFMPEG: "1"
         run: uv run pytest -m "not network and not model" -v
+
+  browser:
+    # The real app in a real browser: paste a link, upload, edit and save, cancel, error messages.
+    # Downloads the small listening model and a few sample recordings (about 150 MB) on each run.
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install
+        run: |
+          uv sync --frozen
+          cd frontend && npm ci && npx playwright install --with-deps chromium
+      - name: Find or download ffmpeg
+        run: uv run python -c "from backend.services import ffmpeg; t = ffmpeg.find_tools(download_static=True); assert t is not None; print(t.source, t.version)"
+      - name: Browser tests
+        working-directory: frontend
+        run: npm run test:e2e

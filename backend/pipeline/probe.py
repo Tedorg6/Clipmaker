@@ -194,6 +194,52 @@ def waveform(src: Optional[Path], dst: Path, duration: float, cancel: proc.Cance
     tmp.replace(dst)
 
 
+STRIP_TILE_H = 72  # pixels
+STRIP_COLS = STRIP_ROWS = 10
+STRIP_MAX = 600  # pictures at most, however long the video
+
+
+def thumb_strip(preview: Path, dst_dir: Path, media: MediaInfo, cancel: proc.CancelToken = proc.NEVER) -> None:
+    """Small pictures every few seconds (sheets of 10 x 10) for the editor's timeline, plus strip.json.
+
+    Reads only the preview's keyframes (one a second), so it's quick even for long videos.
+    """
+    interval = float(max(1, math.ceil(media.duration / STRIP_MAX)))
+    ratio = (media.width / media.height) if media.width and media.height else 16 / 9
+    tile_h = STRIP_TILE_H
+    tile_w = max(2, round(tile_h * ratio / 2) * 2)
+    tmp_dir = dst_dir / "strip.part"
+    if tmp_dir.exists():
+        for old in tmp_dir.iterdir():
+            old.unlink()
+    tmp_dir.mkdir(parents=True, exist_ok=True)
+    # One picture per interval first (so they can be counted), then 10 x 10 sheets.
+    ffmpeg.run_ffmpeg(
+        ["-skip_frame", "nokey", "-i", str(preview), "-an",
+         "-vf", f"fps=1/{interval:g}:round=down,scale={tile_w}:{tile_h}", "-q:v", "5", str(tmp_dir / "one_%04d.jpg")],
+        cancel=cancel, duration=media.duration,
+    )
+    count = len(list(tmp_dir.glob("one_*.jpg")))
+    if count == 0:
+        raise RuntimeError("no thumbnail pictures were made")
+    ffmpeg.run_ffmpeg(
+        ["-i", str(tmp_dir / "one_%04d.jpg"), "-vf", f"tile={STRIP_COLS}x{STRIP_ROWS}", "-q:v", "5",
+         str(tmp_dir / "strip_%03d.jpg")],
+        cancel=cancel,
+    )
+    made = sorted(tmp_dir.glob("strip_*.jpg"))
+    for f in made:
+        f.replace(dst_dir / f.name)
+    for f in tmp_dir.iterdir():
+        f.unlink()
+    tmp_dir.rmdir()
+    info = {"interval": interval, "tile_w": tile_w, "tile_h": tile_h, "cols": STRIP_COLS, "rows": STRIP_ROWS,
+            "count": count, "sheets": [f.name for f in made]}
+    tmp = dst_dir / "strip.part.json"
+    tmp.write_text(json.dumps(info), encoding="utf-8")
+    tmp.replace(dst_dir / "strip.json")
+
+
 def read_levels(path: Path) -> Optional[dict]:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
