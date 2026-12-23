@@ -640,10 +640,14 @@ def make_clip(clip_id: int, pdir: Path, media: MediaInfo, transcript: Transcript
         edits = db.loads(clip.get("caption_words"), {}) or {}
         out_w, out_h = config.SHAPES[clip["shape"]]
         progress(0.02, True)
+        sig = load_signals(pdir)
         plan: CropPlan = framing.plan_crop(
             src, media, clip["start"], clip["end"], out_w, out_h,
             mode=clip["framing_mode"], manual=db.loads(clip.get("manual_crop")), cancel=cancel,
+            preview=pdir / "preview" / "preview.mp4", scene_cuts=sig.scene_cuts if sig else None,
         )
+        (pdir / "framing").mkdir(exist_ok=True)
+        _save(pdir / "framing" / f"{clip_id}.json", plan)  # the editor shows this over the preview
         progress(0.25, False)
         temp = pdir / "temp" / f"clip{clip_id}"
         shutil.rmtree(temp, ignore_errors=True)

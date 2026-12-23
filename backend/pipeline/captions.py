@@ -29,7 +29,7 @@ PRESETS: dict[str, Preset] = {
     "pop": Preset(em_px=86, max_words=2, max_lines=1, outline=6, shadow=0, pop_scale=115),
     "box": Preset(em_px=50, max_words=7, max_lines=2, outline=14, shadow=0, border_style=3),
     "clean": Preset(em_px=50, max_words=8, max_lines=2, outline=3, shadow=2, strip_punct=False),
-    "minimal": Preset(em_px=42, max_words=10, max_lines=2, outline=2, shadow=1, strip_punct=False),
+    "minimal": Preset(em_px=42, max_words=10, max_lines=2, outline=3, shadow=2, strip_punct=False),
     "none": Preset(em_px=50, max_words=8, max_lines=2, outline=3, shadow=2, strip_punct=False),
 }
 
