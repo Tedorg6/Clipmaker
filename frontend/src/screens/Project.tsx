@@ -157,7 +157,18 @@ function Progress({ project, onAction, actionError }: { project: ProjectDetail; 
         </Card>
       )}
 
-      {!working && project.error && (
+      {!working && project.status === "cancelled" && (
+        <Card className="mt-8">
+          <p className="text-lg font-semibold">Stopped.</p>
+          <p className="mt-1 text-muted">You cancelled this. Everything finished so far is kept, so carrying on picks up where it stopped.</p>
+          <div className="mt-4">
+            <Button variant="primary" onClick={() => onAction("resume")}>
+              Carry on
+            </Button>
+          </div>
+        </Card>
+      )}
+      {!working && project.error && project.status !== "cancelled" && (
         <div className="mt-8">
           <ErrorPanel error={project.error} onAction={onAction} />
         </div>

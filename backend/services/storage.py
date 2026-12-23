@@ -100,12 +100,16 @@ def clear_all_temp() -> None:
             clear_temp(child)
 
 
+_UNFINISHED = re.compile(r"\.(part|ytdl|tmp|temp)$|\.part-Frag\d+|\.f\d+[-\w]*\.|\.temp\.", re.I)
+
+
 def source_file(project_path: Path) -> Path | None:
+    """The finished original video in a project, ignoring half-downloaded and in-between files."""
     src = project_path / "source"
     if not src.exists():
         return None
     for f in sorted(src.iterdir()):
-        if f.is_file() and not f.name.endswith((".part", ".ytdl", ".tmp")) and not f.name.startswith("."):
+        if f.is_file() and not f.name.startswith(".") and not _UNFINISHED.search(f.name) and f.stat().st_size > 0:
             return f
     return None
 

@@ -32,5 +32,40 @@ def client():
         yield c
 
 
+@pytest.fixture(autouse=True)
+def no_leftover_jobs():
+    """Tests share one database; jobs an earlier test queued but never ran must not be picked up by the next."""
+    from backend import db
+
+    try:
+        with db.db() as conn:
+            conn.execute("UPDATE jobs SET status='cancelled' WHERE status IN ('queued','running')")
+    except Exception:
+        pass  # no database yet
+    yield
+
+
 def pytest_sessionfinish(session, exitstatus):
     shutil.rmtree(_DATA, ignore_errors=True)
+
+
+@pytest.fixture()
+def fake_listening(monkeypatch):
+    """Use a hand-written transcript instead of the speech model."""
+    from pathlib import Path
+
+    from backend.pipeline import transcribe
+    from tests.fixtures import make_transcript
+
+    calls = []
+
+    def fake(audio_path, model_name, language=None, duration=0.0, cancel=None, on_progress=None):
+        calls.append(audio_path)
+        assert Path(audio_path).exists()
+        if on_progress:
+            on_progress(1.0)
+        return make_transcript(duration)
+
+    monkeypatch.setattr(transcribe, "transcribe", fake)
+    monkeypatch.setattr(transcribe, "release_model", lambda: None)
+    return calls

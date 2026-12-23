@@ -11,7 +11,6 @@ import logging
 import shutil
 import time
 import traceback
-import urllib.request
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -414,6 +413,8 @@ def process_project(job: dict, cancel: proc.CancelToken) -> None:
                 (pid, transcript.language, transcript.model, str(pdir / "transcript.json")),
             )
         rep.finish_stage(speech_name)
+        if transcript.no_speech and media.has_audio:
+            _add_notice(pid, friendly("no_speech").title)
     else:
         rep.finish_stage(speech_name, media_seconds=0)
 
@@ -467,9 +468,9 @@ def _fetch_thumbnail(url: str, pdir: Path) -> None:
     if target.exists() or not url.startswith(("https://", "http://")):
         return
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            data = resp.read(5_000_000)
+        from backend.pipeline import fetch
+
+        data = fetch.safe_get(url)
         if data[:3] == b"\xff\xd8\xff" or data[:4] == b"RIFF" or data[:8] == b"\x89PNG\r\n\x1a\n":
             raw = pdir / "temp" / "thumb_download"
             raw.write_bytes(data)

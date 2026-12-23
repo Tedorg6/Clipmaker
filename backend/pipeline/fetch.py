@@ -17,13 +17,15 @@ import sysconfig
 import time
 from pathlib import Path
 from typing import Callable, Optional
+import urllib.error
+import urllib.request
 from urllib.parse import urlparse
 
 from backend import config
 from backend.errors import ClipMakerError
 from backend.models import Chapter, HeatPoint, VideoInfo
 from backend.services import proc
-from backend.services.storage import free_bytes
+from backend.services.storage import free_bytes, source_file
 
 # --- where yt-dlp and deno live -----------------------------------------------------
 
@@ -31,8 +33,33 @@ def _exe(name: str) -> str:
     return name + (sysconfig.get_config_var("EXE") or (".exe" if os.name == "nt" else ""))
 
 
+def _version_tuple(v: str) -> tuple[int, ...]:
+    return tuple(int(p) for p in re.findall(r"\d+", v or "")[:4])
+
+
+def _overlay_version() -> str:
+    f = config.YTDLP_OVERLAY_DIR / "yt_dlp" / "version.py"
+    try:
+        m = re.search(r"__version__\s*=\s*['\"]([^'\"]+)", f.read_text(encoding="utf-8"))
+    except OSError:
+        return ""
+    return m.group(1) if m else ""
+
+
+def _bundled_version() -> str:
+    try:
+        from importlib.metadata import version
+
+        return version("yt-dlp")
+    except Exception:
+        return ""
+
+
 def overlay_active() -> bool:
-    return (config.YTDLP_OVERLAY_DIR / "yt_dlp" / "__init__.py").exists()
+    """True when "Update downloader" installed a copy newer than the one ClipMaker came with."""
+    if not (config.YTDLP_OVERLAY_DIR / "yt_dlp" / "__init__.py").exists():
+        return False
+    return _version_tuple(_overlay_version()) > _version_tuple(_bundled_version())
 
 
 def deno_path() -> Optional[str]:
@@ -129,6 +156,8 @@ def update_downloader() -> tuple[bool, str]:
         return False, "The update didn't finish. Check your internet connection. " + res.stderr[-500:]
     shutil.rmtree(target, ignore_errors=True)
     staging.rename(target)
+    if not overlay_active():  # nothing newer than the copy ClipMaker came with: don't keep a duplicate
+        shutil.rmtree(target, ignore_errors=True)
     version = ytdlp_version() or "unknown"
     return True, f"The downloader is up to date (version {version})."
 
@@ -177,6 +206,25 @@ def check_url(url: str, resolve: bool = True) -> str:
     return url
 
 
+class _SafeRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urlparse(newurl)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname or _is_private_host(parsed.hostname):
+            raise urllib.error.URLError("redirect to a disallowed address")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def safe_get(url: str, max_bytes: int = 5_000_000, timeout: float = 15) -> bytes:
+    """Fetch a small public file (a thumbnail). Refuses addresses on this computer or the local network."""
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname or _is_private_host(parsed.hostname):
+        raise ValueError("not a public web address")
+    opener = urllib.request.build_opener(_SafeRedirects)
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with opener.open(req, timeout=timeout) as resp:
+        return resp.read(max_bytes)
+
+
 # --- turning yt-dlp errors into friendly ones -------------------------------------------
 
 _PATTERNS: list[tuple[str, str]] = [
@@ -186,7 +234,7 @@ _PATTERNS: list[tuple[str, str]] = [
     (r"sign in to confirm you.?re not a bot|confirm you are not a robot|captcha|too many requests|http error 429|rate.?limit", "bot_check"),
     (r"private video|members.?only|join this channel|video unavailable|has been removed|account .* terminated|"
      r"sign in to confirm your age|age.?restricted|requires? (authentication|login|payment)|this video is not available|"
-     r"http error 401|no longer available|does not exist", "private"),
+     r"http error 401|http error 404|no longer available|does not exist", "private"),
     (r"unsupported url|no video formats found|unable to extract|is not a valid url", "unsupported_site"),
     (r"name or service not known|getaddrinfo failed|temporary failure in name resolution|network is unreachable|"
      r"no route to host|nodename nor servname|connection refused|failed to establish a new connection", "offline"),
@@ -283,8 +331,9 @@ def download(
     """Download the best version up to `max_height` into dest_dir. Returns the file path."""
     url = check_url(url)
     dest_dir.mkdir(parents=True, exist_ok=True)
-    # About 1.2 MB per second of 1080p video, plus room for merging two streams.
-    need = int(max(expected_seconds, 60) * (1.2e6 if max_height <= 1080 else 4e6) * 2.2) + 500_000_000
+    # About 0.75 MB per second of 1080p video (2.5 MB for 4K), twice over while the two streams are
+    # joined, plus room for the preview copy and the clips.
+    need = int(max(expected_seconds, 60) * (0.75e6 if max_height <= 1080 else 2.5e6) * 2.1) + 500_000_000
     have = free_bytes(dest_dir)
     if have < need:
         from backend.errors import disk_full
@@ -294,13 +343,13 @@ def download(
     template = str(dest_dir / "source.%(ext)s")
     cmd = ytdlp_base() + [
         "-f", format_selector(max_height),
-        "-S", "res,fps,hdr:12,vcodec:avc1,acodec:aac",
+        "-S", "res,fps,+hdr,vcodec:avc1,acodec:aac",
         "--merge-output-format", "mp4/mkv",
         "--newline", "--progress",
         "--progress-template",
         "download:CMPROG %(progress.downloaded_bytes)s %(progress.total_bytes)s "
         "%(progress.total_bytes_estimate)s %(progress.speed)s %(progress.eta)s",
-        "--no-part", "--no-mtime", "--retries", "3", "--fragment-retries", "5",
+        "--continue", "--no-mtime", "--retries", "3", "--fragment-retries", "5",
         "-o", template, "--", url,
     ]
     last_err = ""
@@ -336,14 +385,12 @@ def download(
         for _ in range(int(4 * 2 ** attempt * 10)):  # wait 4s, 8s, ...
             cancel.check()
             time.sleep(0.1)
-    files = [f for f in dest_dir.iterdir() if f.is_file() and f.name.startswith("source.")
-             and not f.name.endswith((".part", ".ytdl", ".temp")) and ".f" not in f.suffixes[0:1]]
-    if not files:
+    found = source_file(dest_dir.parent)
+    if found is None:
         raise ClipMakerError("download_failed", last_err or "no file was written")
-    files.sort(key=lambda f: f.stat().st_size, reverse=True)
     if on_progress:
         on_progress(1.0, "")
-    return files[0]
+    return found
 
 
 def _progress_message(speed: str, eta: str) -> str:

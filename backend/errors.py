@@ -71,6 +71,11 @@ CATALOGUE: dict[str, tuple[str, str, str, str]] = {
         "",
         "none", "",
     ),
+    "no_speech": (
+        "I didn't hear anyone talking, so I picked moments by movement and sound, without captions.",
+        "",
+        "none", "",
+    ),
     "bad_api_key": (
         "That key didn't work.",
         "Check that you copied the whole key, or use free mode.",
@@ -128,8 +133,8 @@ CATALOGUE: dict[str, tuple[str, str, str, str]] = {
     ),
     "cancelled": (
         "Stopped.",
-        "You cancelled this. Nothing was lost; you can start again any time.",
-        "resume", "Start again",
+        "You cancelled this. Everything finished so far is kept, so carrying on picks up where it stopped.",
+        "resume", "Carry on",
     ),
 }
 

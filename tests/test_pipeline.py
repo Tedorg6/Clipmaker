@@ -18,23 +18,6 @@ from tests.fixtures import make_transcript, make_video
 pytestmark = pytest.mark.slow
 
 
-@pytest.fixture()
-def fake_listening(monkeypatch):
-    """Use a hand-written transcript instead of the speech model."""
-    calls = []
-
-    def fake(audio_path, model_name, language=None, duration=0.0, cancel=None, on_progress=None):
-        calls.append(audio_path)
-        assert Path(audio_path).exists()
-        if on_progress:
-            on_progress(1.0)
-        return make_transcript(duration)
-
-    monkeypatch.setattr(transcribe, "transcribe", fake)
-    monkeypatch.setattr(transcribe, "release_model", lambda: None)
-    return calls
-
-
 def _run_queued_jobs():
     while (job := runner.claim(("process", "more", "render"))) is not None:
         runner.run_job(job)
@@ -137,6 +120,23 @@ def test_video_without_sound(client, tmp_path, fake_listening):
     info = _stream_info(out)
     assert (info["w"], info["h"]) == (1080, 1080)
     assert info["acodec"] == "aac"  # a silent track, so every app accepts it
+
+
+def test_video_without_talking(client, tmp_path, monkeypatch):
+    def hears_nothing(audio_path, model_name, language=None, duration=0.0, cancel=None, on_progress=None):
+        return transcribe.build_transcript([], language="en", model=model_name, duration=duration)
+
+    monkeypatch.setattr(transcribe, "transcribe", hears_nothing)
+    monkeypatch.setattr(transcribe, "release_model", lambda: None)
+    src = make_video(tmp_path / "music.mp4", duration=60)
+    project = _upload(client, src, {"count": 1})
+    _run_queued_jobs()
+    p = client.get(f"/api/projects/{project['id']}").json()
+    assert p["status"] == "done", p.get("error")
+    assert p["no_speech"]
+    assert any("talking" in n for n in p["notices"])
+    assert p["clips"] and p["clips"][0]["status"] == "done"
+    assert p["clips"][0]["caption_style"]["preset"] == "none"
 
 
 def test_probe_portrait_video(tmp_path):

@@ -105,6 +105,10 @@ def _origin_allowed(origin: str, app: FastAPI) -> bool:
 
 def _port_free(port: int) -> bool:
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        if os.name != "nt":
+            # Like the server itself: a port that was just closed (TIME_WAIT) is free to reuse, so ClipMaker
+            # keeps the same address after a restart. (On Windows this option would allow sharing a busy port.)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         try:
             s.bind((config.HOST, port))
             return True

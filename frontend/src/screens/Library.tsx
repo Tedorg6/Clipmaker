@@ -153,7 +153,7 @@ export default function Library() {
                     </Link>
                   )}
                   <p className="mt-1 text-sm text-muted">
-                    {formatDate(p.created_at)} · {formatDuration(p.duration)} · {p.status === "done" ? `${p.clip_count} clip${p.clip_count === 1 ? "" : "s"}` : statusWord(p.status)} · {formatBytes(p.size_bytes)}
+                    {formatDate(p.created_at)} · {p.duration > 0 && `${formatDuration(p.duration)} · `}{p.status === "done" ? `${p.clip_count} clip${p.clip_count === 1 ? "" : "s"}` : statusWord(p.status)} · {formatBytes(p.size_bytes)}
                   </p>
                   <div className="mt-3 flex gap-2">
                     <Button

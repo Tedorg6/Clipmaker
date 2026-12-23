@@ -24,7 +24,6 @@ export default function Home() {
   const inputRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const checkSeq = useRef(0);
-  const pendingCheck = useRef<Promise<VideoInfo | null> | null>(null);
 
   useEffect(() => {
     inputRef.current?.focus();
@@ -38,42 +37,53 @@ export default function Home() {
     api.saveSettings({ default_options: { length, count, shape, caption_style } }).catch(() => undefined);
   };
 
-  const check = useCallback((value: string): Promise<VideoInfo | null> => {
-    const seq = ++checkSeq.current;
-    setChecking(true);
-    setError(null);
-    setInfo(null);
-    const p = api
-      .inspect(value)
-      .then((res) => {
-        if (seq !== checkSeq.current) return null;
-        if (res.ok && res.info) {
-          setInfo(res.info);
-          if (res.info.duration > LONG_VIDEO) setUseRange(true);
-          return res.info;
-        }
-        setError(res.error ?? toFriendly(new Error("unknown")));
-        return null;
-      })
-      .catch((e) => {
-        if (seq === checkSeq.current) setError(toFriendly(e));
-        return null;
-      })
-      .finally(() => {
-        if (seq === checkSeq.current) setChecking(false);
+  // One request per link: the check while typing and the check when pressing Make clips share it.
+  const inspections = useRef(new Map<string, Promise<{ info: VideoInfo | null; error: FriendlyError | null }>>());
+  const inspectOnce = useCallback((value: string) => {
+    let p = inspections.current.get(value);
+    if (!p) {
+      p = api
+        .inspect(value)
+        .then((res) => (res.ok && res.info ? { info: res.info, error: null } : { info: null, error: res.error ?? toFriendly(new Error("unknown")) }))
+        .catch((e) => ({ info: null, error: toFriendly(e) }));
+      inspections.current.set(value, p);
+      // Don't keep failures: pressing the button again should try again.
+      void p.then((r) => {
+        if (!r.info) inspections.current.delete(value);
       });
-    pendingCheck.current = p;
+    }
     return p;
   }, []);
 
-  // Check the link shortly after typing stops, or right away on paste.
+  const check = useCallback(
+    (value: string): Promise<VideoInfo | null> => {
+      const seq = ++checkSeq.current;
+      setChecking(true);
+      setError(null);
+      return inspectOnce(value).then((r) => {
+        // Only the newest check may change what the screen shows.
+        if (seq === checkSeq.current) {
+          setChecking(false);
+          setInfo(r.info);
+          setError(r.error);
+          if (r.info && r.info.duration > LONG_VIDEO) setUseRange(true);
+        }
+        return r.info;
+      });
+    },
+    [inspectOnce],
+  );
+
+  // Check the link shortly after typing stops. Anything shown for an earlier link goes away at once.
   useEffect(() => {
+    checkSeq.current++;
+    setInfo(null);
+    setError(null);
     if (!looksLikeLink(url)) {
-      checkSeq.current++;
       setChecking(false);
-      setInfo(null);
       return;
     }
+    setChecking(true);
     const t = setTimeout(() => void check(url), 450);
     return () => clearTimeout(t);
   }, [url, check]);
@@ -103,11 +113,12 @@ export default function Home() {
     }
     const opts = buildOptions();
     if (!opts) return;
-    let found = info;
-    if (!found && pendingCheck.current) found = await pendingCheck.current;
-    if (!found && !checking) found = await check(url);
-    if (!found) return;
     setCreating(true);
+    const found = info ?? (await check(url));
+    if (!found) {
+      setCreating(false);
+      return;
+    }
     try {
       const project = await api.createProject(url, opts);
       navigate(`/project/${project.id}`);
@@ -269,10 +280,9 @@ export default function Home() {
               <Thumb src={info.thumbnail} alt="" className="h-20 w-36 shrink-0 rounded-xl sm:h-24 sm:w-44" />
               <div className="min-w-0">
                 <p className="line-clamp-2 font-semibold">{info.title}</p>
-                <p className="mt-1 text-sm text-muted">
-                  {info.channel && <span>{info.channel} · </span>}
-                  {formatDuration(info.duration)}
-                </p>
+                {(info.channel || info.duration > 0) && (
+                  <p className="mt-1 text-sm text-muted">{[info.channel, info.duration > 0 ? formatDuration(info.duration) : ""].filter(Boolean).join(" · ")}</p>
+                )}
                 <p className="mt-2 text-sm text-ok">Found it. Press Make clips to start.</p>
               </div>
             </div>
@@ -300,7 +310,7 @@ export default function Home() {
                 </label>
                 <label className="text-sm">
                   <span className="mb-1 block text-muted">To</span>
-                  <input value={rangeEnd} onChange={(e) => setRangeEnd(e.target.value)} placeholder={info ? formatDuration(info.duration) : "45:00"} inputMode="numeric" className="w-28 rounded-xl border border-line bg-bg px-3 py-2" />
+                  <input value={rangeEnd} onChange={(e) => setRangeEnd(e.target.value)} placeholder={info && info.duration > 0 ? formatDuration(info.duration) : "45:00"} inputMode="numeric" className="w-28 rounded-xl border border-line bg-bg px-3 py-2" />
                 </label>
                 {rangeError && <p className="w-full text-sm text-danger" role="alert">{rangeError}</p>}
               </div>
