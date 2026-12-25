@@ -33,30 +33,19 @@ the same file; it starts in seconds.
    of the clips to see how many good clips there are at another length, then make them. Clips you
    edited always stay.
 
-Press **Edit** on a clip to change it. The phone preview shows changes straight away.
-**Trim:** drag the handles, use −0.1 s / +0.1 s, or click a word to start or end there.
-**Captions:** pick a style, move them, change size and colors, or click a word to fix its spelling.
-**Framing:** pick a shape and how the picture follows people, or drag the box.
-Changes are kept automatically. **Save clip** remakes only that clip. Keys: Space plays, ← → step a
-frame, I and O set the start and end, Ctrl+Z (Cmd+Z on a Mac) undoes.
-
-## AI mode (optional)
-
-Without a key, ClipMaker picks moments itself, offline and free. With an Anthropic API key, Claude
-reads the transcript and usually picks better moments and titles. Get a key in the Claude Console at
-platform.claude.com (Anthropic charges a small amount per video; see their pricing page). Then open
-**Settings**, choose **AI**, paste the key and press **Test key**. Only the transcript text is sent,
-never the video. The key stays on this computer. If AI mode fails, ClipMaker uses free mode and says so.
-
-## Space and privacy
-
-The **Library** shows how much space ClipMaker uses. **Free up space** deletes the original videos of
-finished projects; clips stay and still download, but can't be edited any more. **Settings** can delete
-originals automatically after some days, or store new videos in another folder.
-
-Everything stays on your computer. ClipMaker only connects to the internet to download the videos you
-paste, to download its tools and listening model the first time, to update the downloader when you
-ask, and, only in AI mode, to send the video's transcript text to Anthropic. There is no tracking.
+Press **Edit** on a clip to open the editor. The preview shows the clip the way it will export.
+**Timeline:** the clip is made of pieces of the video. Drag a piece's edge to trim it, drag the piece to
+move it, press **S** to split at the playhead, **Delete** to remove a piece. The round button between
+two pieces adds a crossfade or another transition. Click the captions lane for caption settings.
+**Settings on the right:** with nothing selected, the clip's title, shape and background; with a piece
+selected, its framing, timing, speed and sound; with captions selected, the style, place, size, colors
+and spelling of each word. Drag the picture to place it yourself.
+Every change is saved a moment later, and **Undo** goes back step by step (**History** lists them and
+keeps restore points). **Export clip** makes the new video, then **Download** it.
+Keys: Space plays, ← → step a frame (Shift: a second), ↑ ↓ jump between cuts, S splits, Delete removes,
+Ctrl+D duplicates, Ctrl+Z undoes and Ctrl+Shift+Z redoes (Cmd on a Mac), + and − zoom the timeline.
+With a piece focused (Tab), the arrows move it and Alt+arrows trim its end (Alt+Shift: its start).
+On a phone the tools are in a row under the timeline.
 
 ## How long it takes
 
@@ -64,6 +53,17 @@ On a 4-core Intel Xeon (2.3 GHz) Linux computer with 16 GB of memory and no grap
 talking video went from **Make clips** to finished clips in about 42 seconds with **Fast** speech
 quality. Listening alone took 8 seconds on **Fast** and 20 on **Balanced**, the default. Longer
 videos take longer; ClipMaker estimates the time from your computer's own speed.
+
+The editor, measured on the same computer in Chromium with no graphics card (drawing in software, so a
+normal computer is faster):
+
+| | Opens | Answers a split (median, worst) | Timeline frames while scrolling and zooming (median, slowest 5%) |
+|---|---|---|---|
+| A clip of one piece | 0.34 s | 26 ms, 29 ms | 17 ms, 17 ms (60 per second) |
+| A clip of 300 pieces | 0.49 s | 88 ms, 183 ms | 17 ms, 33 ms |
+
+The goals were opening in under 2 seconds, answering in under 100 ms, and staying smooth with 300 pieces.
+The one miss is the slowest split with 300 pieces; most of that time is the software drawing.
 
 ## If something goes wrong
 

@@ -32,6 +32,10 @@ export type LengthEstimate = S["LengthEstimate"];
 export type ClipLengthChoice = S["LengthRequest"]["clip_length"];
 export type Shape = ClipOut["shape"];
 export type FramingMode = ClipOut["framing_mode"];
+export type TimelineOut = S["TimelineOut"];
+export type SnapshotOut = S["SnapshotOut"];
+export type RegistryEntry = S["RegistryEntry"];
+export type MediaInfo = S["MediaInfo"];
 
 export class ApiError extends Error {
   friendly: FriendlyError;
@@ -112,6 +116,14 @@ export const api = {
     request<TranscriptWindow>("GET", `/api/projects/${projectId}/words?start=${Math.max(0, start).toFixed(2)}&end=${Math.max(0, end).toFixed(2)}`),
   deleteClip: (id: number) => request<ActionResult>("DELETE", `/api/clips/${id}`),
   captionLayout: (id: number, body: S["CaptionLayoutRequest"]) => request<CaptionLayout>("POST", `/api/clips/${id}/caption-layout`, body),
+  timeline: (id: number) => request<TimelineOut>("GET", `/api/clips/${id}/timeline`),
+  saveTimeline: (id: number, version: number, document: S["TimelineDoc"]) =>
+    request<TimelineOut>("PUT", `/api/clips/${id}/timeline`, { version, document }),
+  snapshots: (id: number) => request<SnapshotOut[]>("GET", `/api/clips/${id}/snapshots`),
+  restoreSnapshot: (id: number, snapshotId: number) => request<TimelineOut>("POST", `/api/clips/${id}/snapshots/${snapshotId}/restore`),
+  timelineCaptions: (id: number, document: S["TimelineDoc"], signal?: AbortSignal) =>
+    request<CaptionLayout>("POST", `/api/clips/${id}/timeline-captions`, { document }, signal),
+  registry: () => request<RegistryEntry[]>("GET", "/api/registry"),
   settings: () => request<SettingsOut>("GET", "/api/settings"),
   about: () => request<AboutOut>("GET", "/api/about"),
   saveSettings: (s: SettingsUpdate) => request<SettingsOut>("PUT", "/api/settings", s),

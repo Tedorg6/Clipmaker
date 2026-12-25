@@ -1,0 +1,211 @@
+// The preview: the edit drawn the way the export will make it, in a frame shaped like the clip, with the
+// captions on top and the play controls under it. Dragging the picture frames it by hand ("My choice").
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
+import { Pause, Play, SkipBack, SkipForward, SquareDashed } from "lucide-react";
+import type { CaptionLayout, CaptionStyle, CropPlan } from "../api/client";
+import CaptionOverlay from "./CaptionOverlay";
+import { clamp, formatClock, frameAt } from "./geometry";
+import { IconButton, Spinner } from "../ui";
+import { captionsTrack, mainTrack, shapeOf, type Doc, type VideoItem } from "./doc";
+import { framingOf, layoutFor } from "./framing";
+import { activeAt, setLayout, sourceTimeAt } from "./ops";
+import { PreviewEngine } from "./preview/engine";
+import { shownDoc, useEditor, type EditorStore } from "./store";
+
+const TRANSPORT_H = 52;
+
+export function captionStyleOf(doc: Doc): CaptionStyle {
+  const t = captionsTrack(doc);
+  if (!t || t.hidden) return { preset: "none" };
+  const s = t.style;
+  return { preset: s.preset, text_color: s.textColor, highlight_color: s.highlightColor, size: s.size, position: s.position, uppercase: s.uppercase };
+}
+
+/** Times where pieces meet, for jumping cut to cut. */
+function cuts(doc: Doc): number[] {
+  const items = mainTrack(doc).items;
+  return [0, ...items.slice(1).map((i) => i.start), doc.duration];
+}
+
+export default function Preview({
+  store,
+  previewUrl,
+  getPlan,
+  plansVersion,
+  captions,
+  onEngine,
+}: {
+  store: EditorStore;
+  previewUrl: string;
+  getPlan: (it: VideoItem) => CropPlan;
+  plansVersion: number;
+  captions: CaptionLayout | null;
+  onEngine: (e: PreviewEngine | null) => void;
+}) {
+  const shown = useEditor(store, shownDoc);
+  const box = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [engine, setEngine] = useState<PreviewEngine | null>(null);
+  const [area, setArea] = useState({ w: 0, h: 0 });
+  const [now, setNow] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [guides, setGuides] = useState(false);
+  const planRef = useRef(getPlan);
+  planRef.current = getPlan;
+
+  useEffect(() => {
+    const c = canvas.current;
+    if (!c) return;
+    const e = new PreviewEngine(c, previewUrl, () => shownDoc(store.getState()), (it) => planRef.current(it));
+    setEngine(e);
+    onEngine(e);
+    if (import.meta.env.DEV) (window as unknown as { __studio?: PreviewEngine }).__studio = e; // for checks in development
+    let last = 0;
+    const off = e.subscribe((t, isPlaying) => {
+      setPlaying(isPlaying);
+      setReady(e.ready);
+      setFailed(e.failed);
+      const stamp = performance.now();
+      if (!isPlaying || stamp - last > 100) {
+        last = stamp;
+        setNow(t);
+      }
+    });
+    return () => {
+      off();
+      onEngine(null);
+      e.destroy();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [previewUrl, store]);
+
+  // Anything the picture depends on changed: draw again, and put the videos back in step when paused.
+  useEffect(() => {
+    if (!engine) return;
+    engine.invalidate();
+    if (!engine.playing) engine.seek(Math.min(engine.time, shown.duration));
+  }, [engine, shown, plansVersion]);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setArea({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const aspect = shown.canvas.width / shown.canvas.height;
+  const availH = Math.max(80, area.h - TRANSPORT_H - 16);
+  const availW = Math.max(80, area.w - 24);
+  const frameW = Math.floor(Math.min(availW, availH * aspect));
+  const frameH = Math.floor(frameW / aspect);
+  useEffect(() => engine?.resize(frameW, frameH), [engine, frameW, frameH]);
+
+  // --- dragging the picture frames it by hand -------------------------------------------------------------
+  const drag = useRef<{ id: string; x0: number; y0: number; cx: number; cy: number; cw: number; ch: number; sw: number; sh: number; group: string } | null>(null);
+  const [grabbable, setGrabbable] = useState(false);
+  const pieceAt = (): VideoItem | null => {
+    if (!engine) return null;
+    const a = activeAt(store.getState().doc, engine.time);
+    if (!a || a.b) return null; // not in the middle of a transition
+    const mode = framingOf(a.a.layout);
+    return mode === "fit" || mode === "split" ? null : a.a;
+  };
+  const onDown = (e: RPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !engine || mainTrack(store.getState().doc).locked) return;
+    const it = pieceAt();
+    if (!it) return;
+    const doc = store.getState().doc;
+    const plan = getPlan(it);
+    const f = frameAt(plan, sourceTimeAt(it, engine.time), doc.canvas.width, doc.canvas.height);
+    if (f.layout !== "track") return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    engine.pause();
+    store.getState().select([it.id]);
+    drag.current = { id: it.id, x0: e.clientX, y0: e.clientY, cx: f.x0 + f.cw / 2, cy: f.y0 + f.ch / 2, cw: f.cw, ch: f.ch, sw: plan.src_w, sh: plan.src_h, group: `frame-${e.timeStamp}` };
+  };
+  const onMove = (e: RPointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (!d) {
+      if (e.pointerType === "mouse") setGrabbable(!!pieceAt());
+      return;
+    }
+    // Moving the picture right shows more of its left side: the crop moves the other way.
+    const cx = clamp(d.cx - ((e.clientX - d.x0) / frameW) * d.cw, d.cw / 2, d.sw - d.cw / 2);
+    const cy = clamp(d.cy - ((e.clientY - d.y0) / frameH) * d.ch, d.ch / 2, d.sh - d.ch / 2);
+    store.getState().edit("Framed the picture by hand", (doc) => setLayout(doc, [d.id], layoutFor("manual", Math.round((cx / d.sw) * 1e4) / 1e4, Math.round((cy / d.sh) * 1e4) / 1e4)), d.group);
+  };
+  const onUp = () => {
+    if (drag.current) store.getState().endGroup();
+    drag.current = null;
+  };
+  const seekCut = (dir: -1 | 1) => {
+    if (!engine) return;
+    const doc = store.getState().doc;
+    const list = cuts(doc);
+    const t = engine.time;
+    const target = dir < 0 ? [...list].reverse().find((c) => c < t - 0.05) ?? 0 : list.find((c) => c > t + 0.05) ?? doc.duration;
+    engine.pause();
+    engine.seek(target);
+  };
+
+  const showSafe = guides && shapeOf(shown) === "9:16";
+  const style = captionStyleOf(shown);
+
+  return (
+    <div ref={box} className="flex h-full min-h-0 flex-col items-center justify-center gap-2 overflow-hidden px-3 py-2">
+      <div
+        className={`relative overflow-hidden rounded-lg bg-black shadow-[0_0_0_1px_var(--line)] ${drag.current ? "cursor-grabbing" : grabbable ? "cursor-grab" : ""}`}
+        style={{ width: frameW, height: frameH }}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        onPointerLeave={() => setGrabbable(false)}
+      >
+        <canvas ref={canvas} className="block h-full w-full" aria-label="Preview of the clip" role="img" />
+        {engine && captions && style.preset !== "none" && (
+          <CaptionOverlay layout={captions} style={style} width={frameW} clock={engine} layoutStart={0} clipStart={0} clipEnd={shown.duration} />
+        )}
+        {showSafe && (
+          <div aria-hidden className="pointer-events-none absolute inset-0">
+            <div className="absolute rounded border border-dashed border-paper/70" style={{ left: "6%", right: "16%", top: "13%", bottom: "22%" }} />
+            <span className="absolute left-[6%] top-[13%] -translate-y-full rounded bg-bay/80 px-1 text-xs text-paper">Safe area</span>
+          </div>
+        )}
+        {!ready && !failed && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/60">
+            <Spinner label="Loading the preview" />
+          </div>
+        )}
+        {failed && (
+          <div className="absolute inset-0 flex items-center justify-center bg-black/80 p-4 text-center text-sm text-paper" role="alert">
+            The preview didn't load. Your clip is fine. Try reloading the page.
+          </div>
+        )}
+      </div>
+
+      <div className="flex items-center gap-1" style={{ height: TRANSPORT_H - 8 }}>
+        <IconButton label="Previous cut" shortcut="ArrowUp" icon={SkipBack} onClick={() => seekCut(-1)} disabled={!ready} />
+        <IconButton
+          label={playing ? "Pause" : "Play"}
+          shortcut="Space"
+          icon={playing ? Pause : Play}
+          variant="primary"
+          size="lg"
+          className="rounded-full"
+          onClick={() => engine?.toggle()}
+          disabled={!ready}
+        />
+        <IconButton label="Next cut" shortcut="ArrowDown" icon={SkipForward} onClick={() => seekCut(1)} disabled={!ready} />
+        <span className="ml-2 min-w-[8.5rem] text-sm tabular-nums" aria-label="Position in the clip">
+          <span className="text-amber-text">{formatClock(now)}</span> <span className="text-muted">/ {formatClock(shown.duration)}</span>
+        </span>
+        {shapeOf(shown) === "9:16" && <IconButton label={guides ? "Hide the safe area" : "Show the safe area"} icon={SquareDashed} pressed={guides} onClick={() => setGuides((g) => !g)} />}
+      </div>
+    </div>
+  );
+}
+

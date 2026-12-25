@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { ProjectDetail } from "../api/client";
-import type { StripInfo } from "../editor/Timeline";
+import type { StripInfo } from "../studio/sources";
 
 const TILE_MIN = 96; // narrowest picture, in px
 

@@ -1,0 +1,92 @@
+// What the timeline draws from: the source video's thumbnails and sound levels (made when the video was
+// opened), and its words with their times, fetched for the stretch of the video the clip uses.
+import { useEffect, useMemo, useState } from "react";
+import { api, type ProjectDetail, type WindowWord } from "../api/client";
+import { mainTrack, type Doc } from "./doc";
+
+export type StripInfo = { interval: number; tile_w: number; tile_h: number; cols: number; rows: number; count: number; sheets: string[] };
+export type Wave = { step: number; peaks: number[] };
+
+function useJson<T>(url: string | null | undefined): T | null {
+  const [data, setData] = useState<T | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    let alive = true;
+    fetch(url)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => alive && d && setData(d as T))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [url]);
+  return data;
+}
+
+export function useWave(project: ProjectDetail): Wave | null {
+  const d = useJson<{ step: number; peaks: number[] }>(project.waveform_url);
+  return useMemo(() => (d ? { step: d.step, peaks: d.peaks } : null), [d]);
+}
+
+export type Strip = StripInfo & { images: HTMLImageElement[] };
+
+/** The thumbnail sheets, loaded as images so the timeline can draw from them. */
+export function useStrip(project: ProjectDetail): Strip | null {
+  const info = useJson<StripInfo>(project.strip_url);
+  const [strip, setStrip] = useState<Strip | null>(null);
+  useEffect(() => {
+    if (!info || !project.strip_url) return;
+    const base = project.strip_url.replace(/strip\.json(\?.*)?$/, "");
+    let alive = true;
+    const images = info.sheets.map((name) => {
+      const img = new Image();
+      img.decoding = "async";
+      img.src = base + name;
+      return img;
+    });
+    Promise.all(images.map((img) => img.decode().catch(() => undefined))).then(() => alive && setStrip({ ...info, images }));
+    return () => {
+      alive = false;
+    };
+  }, [info, project.strip_url]);
+  return strip;
+}
+
+export type Words = { words: WindowWord[]; from: number; to: number };
+
+/** The transcript's words over the part of the video the clip's pieces use (plus a margin to trim into). */
+export function useWords(project: ProjectDetail, doc: Doc): Words | null {
+  const hasSpeech = project.has_transcript && !project.no_speech;
+  const items = mainTrack(doc).items;
+  const lo = Math.min(...items.map((i) => i.sourceIn));
+  const hi = Math.max(...items.map((i) => i.sourceOut));
+  const [words, setWords] = useState<Words | null>(null);
+  const covered = words && words.from <= lo && words.to >= hi;
+  useEffect(() => {
+    if (!hasSpeech || covered) return;
+    const from = Math.max(0, lo - 60);
+    const to = hi + 60;
+    let alive = true;
+    api
+      .words(project.id, from, to)
+      .then((w) => alive && setWords({ words: w.words, from, to }))
+      .catch(() => alive && setWords({ words: [], from, to }));
+    return () => {
+      alive = false;
+    };
+  }, [hasSpeech, covered, lo, hi, project.id]);
+  return hasSpeech ? words : { words: [], from: 0, to: Infinity };
+}
+
+/** Where each heard word starts and ends on the timeline (a word belongs to a piece when its middle is in it). */
+export function wordEdges(doc: Doc, words: WindowWord[]): number[] {
+  const out: number[] = [];
+  for (const it of mainTrack(doc).items) {
+    for (const w of words) {
+      const mid = (w.start + w.end) / 2;
+      if (mid < it.sourceIn || mid > it.sourceOut) continue;
+      out.push(it.start + (Math.max(w.start, it.sourceIn) - it.sourceIn) / it.speed, it.start + (Math.min(w.end, it.sourceOut) - it.sourceIn) / it.speed);
+    }
+  }
+  return out;
+}

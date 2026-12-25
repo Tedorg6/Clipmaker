@@ -15,7 +15,7 @@ uv run pytest -m "network or model"   # real downloads / real speech model; need
 cd frontend && npm run test:e2e # browser tests (Playwright) on the real app in a fresh data folder;
                                 # includes accessibility checks (axe) in light and dark, and phone sizes
 cd frontend && npm test         # interface unit tests (vitest): design tokens (no stray hex colors,
-                                # contrast in both themes), and later wheel physics and timeline math
+                                # contrast in both themes), wheel physics, timeline math and the editor store
 cd frontend && npm run build    # rebuild the interface; frontend/dist is committed so users never need Node
 cd frontend && npm run dev      # live-reload UI on :5173 (start the backend with CLIPMAKER_DEV=1);
                                 # http://127.0.0.1:5173/styleguide shows every token and component
@@ -172,6 +172,40 @@ The user said "just go" to every recommended answer, so these are decided:
 - **Routes:** `GET/PUT /api/clips/{id}/timeline` (`{version, document}`), `GET /api/clips/{id}/snapshots`,
   `POST /api/clips/{id}/snapshots/{sid}/restore`. Tables `assets`, `templates` and `exports` exist for
   later milestones.
+
+## Editor, "Studio" (brief section 5, milestone 6)
+
+- **Where:** `frontend/src/studio/`. `Studio.tsx` loads clip and timeline and lays out the bar, tool rail
+  (drawers), preview, inspector and timeline (phone: tool row; an open tool replaces the timeline).
+  The old editor (`screens/Editor.tsx`, `src/editor/`) is deleted; `geometry.ts` and `CaptionOverlay.tsx`
+  moved here.
+- **All timeline math is in `ops.ts`** (relayout, split, trim, move, transitions, snapping, what plays
+  when, ruler steps, drop position). Components never do their own time arithmetic. Unit tests:
+  `ops.test.ts`, `timeline-math.test.ts`, `store.test.ts` (`npx vitest run src/studio`).
+- **Store** (`store.ts`): zustand + immer + zundo, one store per opened clip. `edit(label, recipe, group)`
+  is the only way to change the document; edits with the same group (a drag, a slider) are one undo
+  step, `endGroup()` closes it. An edit that changes nothing is no step and needs no save. `peek()` shows
+  a choice on hover without saving. Immer drafts can't go through `structuredClone`: use `clone()`.
+- **Saving** (`autosave.ts`): PUT one second after the last change, with the version; 409 opens the
+  "changed in another window" dialog; failures retry (1 s up to 15 s). Every change is also copied to
+  localStorage; the next open brings it back ("back" if the server still has the same version, an offer
+  if not) and forgets a copy that matches the server. Leaving the page sends a keepalive save.
+- **Preview** (`preview/engine.ts`, `preview/gl.ts`): three `<video>` elements (current, next, spare)
+  follow the timeline; drift over 0.25 s seeks, smaller drift nudges playbackRate; a new seek replaces
+  one still running. WebGL2 draws framing, the blurred or colored background (quarter size, sigma 10,
+  -0.06 brightness, as the export) and xfade transitions with the same formulas as ffmpeg; a 2D canvas
+  is the fallback. Sound goes through WebAudio gains (volume, mute, crossfades). Framing plans that
+  follow faces come from the server (`framing.ts`, cached per piece); manual, middle and whole picture
+  are worked out locally exactly as the backend does. Captions come from `POST
+  /api/clips/{id}/timeline-captions` with the unsaved document. In development `window.__studio` is the
+  engine and `window.__store` the store.
+- **Parity checked by hand in M6:** preview frame versus exported frame SSIM 0.98 (one piece, fit) and
+  0.96 to 0.97 (two pieces with a crossfade, before, during and after it).
+- **Export** flushes the save, then `POST /api/clips/{id}/render`; features a later milestone adds are
+  refused with `cant_export` instead of rendering wrong. Each export keeps a restore point.
+- **Accessibility:** pieces are Tab stops (arrows move, Alt+arrows trim), trim handles are sliders, the
+  selection is announced with its start and end, icon buttons have labels, Escape closes a phone tool.
+- **Speed:** measured numbers are in the README (`How long it takes`).
 
 ## Rules (from the brief, section 16)
 

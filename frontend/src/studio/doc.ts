@@ -1,0 +1,58 @@
+// The timeline document as the editor holds it. The types come from the backend model (generated into
+// api/schema.ts); the server always sends every field, so here they are all required.
+import type { components } from "../api/schema";
+
+type S = components["schemas"];
+
+/** Every optional field present (the server fills in defaults), all the way down. */
+export type Full<T> = T extends (infer U)[] ? Full<U>[] : T extends object ? { [K in keyof T]-?: Full<Exclude<T[K], undefined>> } : T;
+
+export type Doc = Full<S["TimelineDoc"]>;
+export type Track = Doc["tracks"][number];
+export type VideoTrack = Extract<Track, { kind: "video" }>;
+export type CaptionsTrack = Extract<Track, { kind: "captions" }>;
+export type AudioTrack = Extract<Track, { kind: "audio" }>;
+export type OverlayTrack = Extract<Track, { kind: "overlay" }>;
+export type VideoItem = VideoTrack["items"][number];
+export type Layout = VideoItem["layout"];
+export type Transition = NonNullable<VideoItem["transitionOut"]>;
+export type CaptionStyleDoc = CaptionsTrack["style"];
+export type Background = Doc["canvas"]["background"];
+
+/** A complete document is a valid document as the API describes it (this fails to compile if they drift). */
+export const asApi = (d: Doc): S["TimelineDoc"] => d;
+
+export const SPEED_MIN = 0.25;
+export const SPEED_MAX = 4;
+export const MIN_ITEM = 0.2; // seconds: the shortest piece a trim or split leaves
+
+export const SHAPES = {
+  "9:16": [1080, 1920],
+  "1:1": [1080, 1080],
+  "4:5": [1080, 1350],
+  "16:9": [1920, 1080],
+} as const;
+export type Shape = keyof typeof SHAPES;
+
+export function shapeOf(doc: Doc): Shape {
+  const found = (Object.keys(SHAPES) as Shape[]).find((k) => SHAPES[k][0] === doc.canvas.width && SHAPES[k][1] === doc.canvas.height);
+  return found ?? "9:16";
+}
+
+export function mainTrack(doc: Doc): VideoTrack {
+  const t = doc.tracks.find((x): x is VideoTrack => x.kind === "video" && x.main);
+  if (!t) throw new Error("the document has no main video track");
+  return t;
+}
+
+export function captionsTrack(doc: Doc): CaptionsTrack | undefined {
+  return doc.tracks.find((x): x is CaptionsTrack => x.kind === "captions");
+}
+
+export function itemDuration(it: VideoItem): number {
+  return (it.sourceOut - it.sourceIn) / it.speed;
+}
+
+export function itemEnd(it: VideoItem): number {
+  return it.start + itemDuration(it);
+}

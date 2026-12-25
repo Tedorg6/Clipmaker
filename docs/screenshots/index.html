@@ -24,6 +24,8 @@
   p.note b { color: var(--paper); font-weight: 600; }
   .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 20px; align-items: start; }
   .pair.three { grid-template-columns: 1fr 1fr 1fr; }
+  .pair.four { grid-template-columns: 1fr 1fr; }
+  @media (min-width: 1500px) { .pair.four { grid-template-columns: 1fr 1fr 1fr 1fr; } }
   figure { margin: 0; }
   figcaption { font-size: 14px; color: var(--muted); margin-bottom: 6px; }
   img { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
@@ -54,7 +56,7 @@ const SCREENS = [
   ["progress", "Working on a video", "A strip of pictures from the video fills in as the work goes on: lit left to right while it listens, then amber brackets over the moments it found. One overall bar and an honest estimate.", "the thumbnail beside the title; the strip shows the video.", ["progress-found", "After, moments found"]],
   ["results", "Clips", "The best clip is shown larger with its reason and score. The rest are phone-shaped previews that play on hover or tap, one at a time, each with title, length, score meter, reason and Edit, Download and More. Milestone 4: “Find clips at this length” in the header. Turning the wheel says how many good clips there are at that length and which clips would be replaced (edited ones always stay); Find clips makes them from what was already heard.", "the “#1, #2” badges and the “Library” link above the title; the order and the top bar already say that. Milestone 4: the box around the length wheel; it read as one more card.", ["results-estimate", "After, another length"]],
   ["results-stopped", "Stopped before any clip was made", "Plain message with one button to carry on.", "nothing; it is already one sentence and one button."],
-  ["editor", "Editor", "New colours and fonts only. The new editor (Studio) replaces this screen in milestone 6.", "nothing yet."],
+  ["editor", "Editor", "Milestone 6: the old editor is replaced by the Studio. A top bar (title, undo and redo, Simple or Advanced, save status, Download, Export), a tool rail, the preview drawn the way the export makes it (framing, blurred background, transitions, captions), an inspector for whatever is selected, and a timeline with the video, captions and sound lanes. Split, trim, move, delete, crossfades and every setting are undoable and save themselves a moment later. On a phone the tools sit in a row under the timeline, and an open tool takes the timeline's place so the whole picture stays in view.", "the Split, Duplicate and Delete buttons at the top of the piece settings (the timeline's toolbar has them, and on a phone the tool row); the “0:22 long” line under Shape (the time under the preview says it); the “No words” text on the No captions style.", ["editor-piece", "After, a piece selected"], ["editor-captions", "After, captions"]],
   ["library", "Library", "Each video is a row with its clips as a filmstrip, with search and sort. Disk use moved to the bottom.", "the card box around each video; rows with lines between them read faster."],
   ["settings", "Settings", "Groups with what each is for written beside them. Switches instead of check boxes. A new About group lists the licenses of the fonts, icons and face finder. Milestone 4: a switch for the length wheel's tick sound (off unless you turn it on).", "the box around every group."],
   ["setup-check", "Setup check", "Clear status line and one row per part, each with its fix.", "the “← Settings” link above the heading; the top bar already shows Settings."],
@@ -66,7 +68,7 @@ function render() {
   const theme = document.querySelector("input[name=theme]:checked").value;
   const size = document.querySelector("input[name=size]:checked").value;
   main.innerHTML = "";
-  for (const [file, title, changed, removed, extra] of SCREENS) {
+  for (const [file, title, changed, removed, ...extras] of SCREENS) {
     const s = document.createElement("section");
     const before = size === "tablet" ? null : `before/${file}-${size}-${theme}.webp`;
     const after = `after/${file}-${size}-${theme}.webp`;
@@ -76,7 +78,7 @@ function render() {
       `</figure>`;
     s.innerHTML =
       `<h2>${title}</h2><p class="note">${changed}</p><p class="note"><b>Taken away in the review:</b> ${removed}</p>` +
-      `<div class="pair ${extra ? "three" : ""}">${fig("Before", before)}${fig("After", after)}${extra ? fig(extra[1], `after/${extra[0]}-${size}-${theme}.webp`) : ""}</div>`;
+      `<div class="pair ${["", "three", "four"][extras.length]}">${fig("Before", before)}${fig("After", after)}${extras.map((x) => fig(x[1], `after/${x[0]}-${size}-${theme}.webp`)).join("")}</div>`;
     main.appendChild(s);
   }
   const sg = document.createElement("section");

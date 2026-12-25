@@ -8,7 +8,7 @@ import Settings from "./screens/Settings";
 import SetupCheck from "./screens/SetupCheck";
 import FirstRun from "./screens/FirstRun";
 import ProjectScreen from "./screens/Project";
-import Editor from "./screens/Editor";
+import Studio from "./studio/Studio";
 
 // Development only: the build drops this (import.meta.env.DEV is false there), so users never get it.
 const Styleguide = import.meta.env.DEV ? lazy(() => import("./screens/Styleguide")) : null;
@@ -83,7 +83,6 @@ function Routes({ path }: { path: string }) {
   if (path === "/settings") return <Settings />;
   if (path === "/settings/check") return <SetupCheck />;
   if ((m = path.match(/^\/project\/(\d+)$/))) return <ProjectScreen key={m[1]} id={Number(m[1])} />;
-  if ((m = path.match(/^\/clip\/(\d+)$/))) return <Editor key={m[1]} id={Number(m[1])} />;
   if (Styleguide && path === "/styleguide")
     return (
       <Suspense fallback={<Spinner label="Loading" />}>
@@ -120,6 +119,24 @@ export default function App() {
     );
   }
   const needsSetup = setup && !setup.ready && !skipped && path !== "/settings/check";
+  const clip = path.match(/^\/clip\/(\d+)$/);
+  if (clip && !needsSetup) {
+    // The editor takes the whole window and has its own top bar.
+    return (
+      <>
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-amber-fill focus:px-4 focus:py-2 focus:text-amber-ink">
+          Skip to content
+        </a>
+        <ConnectionBanner />
+        <main id="main">
+          <ScreenErrorBoundary resetKey={path}>
+            <Studio key={clip[1]} id={Number(clip[1])} />
+          </ScreenErrorBoundary>
+        </main>
+        <Toasts />
+      </>
+    );
+  }
   return (
     <>
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-amber-fill focus:px-4 focus:py-2 focus:text-amber-ink">

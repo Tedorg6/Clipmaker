@@ -2,7 +2,6 @@
 // (backend/pipeline/captions.py). Sizes are in the clip's own pixels, scaled to the preview's size.
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import type { CaptionLayout, CaptionStyle } from "../api/client";
-import type { VideoClock } from "./clock";
 import { CAPTION_HIGHLIGHT_DEFAULT, CAPTION_TEXT_DEFAULT, VIDEO_BLACK } from "../content/colors";
 
 // Mirrors captions.PRESETS (the look; sizes come with the layout).
@@ -69,7 +68,7 @@ export default function CaptionOverlay({
   layout: CaptionLayout;
   style: CaptionStyle;
   width: number; // preview width in CSS pixels
-  clock: VideoClock;
+  clock: { time: number; subscribe: (fn: (time: number) => void) => () => void };
   layoutStart: number; // seconds into the video where the layout's time 0 is
   clipStart: number;
   clipEnd: number;
