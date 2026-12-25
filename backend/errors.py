@@ -126,6 +126,26 @@ CATALOGUE: dict[str, tuple[str, str, str, str]] = {
         "Open “Check my setup” to fix it.",
         "health", "Check my setup",
     ),
+    "edit_conflict": (
+        "This clip changed in another window.",
+        "Your latest change here wasn't saved. Reload to get the newest version, then make it again.",
+        "reload", "Reload",
+    ),
+    "timeline_invalid": (
+        "That change can't be saved.",
+        "The edit isn't possible as it is.",
+        "reload", "Reload",
+    ),
+    "too_new": (
+        "This clip was edited with a newer ClipMaker.",
+        "Update ClipMaker to open it. Nothing was changed.",
+        "back", "Go back",
+    ),
+    "cant_export": (
+        "This edit can't be exported yet.",
+        "It uses something this version can't make into a video file.",
+        "back", "Go back",
+    ),
     "unexpected": (
         "Something went wrong.",
         "This shouldn't happen. The details below help find the cause.",

@@ -102,7 +102,63 @@ MIGRATIONS: list[str] = [
         created_at REAL NOT NULL
     );
     """,
+    # 2 is for the editor. Each clip's edit becomes a timeline document; the old clip fields stay and are kept in step.
+    """
+    CREATE TABLE timelines (
+        clip_id INTEGER PRIMARY KEY REFERENCES clips(id) ON DELETE CASCADE,
+        schema_version INTEGER NOT NULL,
+        document TEXT NOT NULL,                -- JSON timeline document (backend/timeline/document.py)
+        version INTEGER NOT NULL DEFAULT 1,    -- goes up by one with every save, and a stale save is refused
+        updated_at REAL NOT NULL
+    );
+    CREATE TABLE snapshots (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        clip_id INTEGER NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
+        document TEXT NOT NULL,
+        reason TEXT NOT NULL DEFAULT 'autosave', -- autosave | export | before restore
+        created_at REAL NOT NULL
+    );
+    CREATE INDEX snapshots_clip ON snapshots(clip_id, created_at);
+    CREATE TABLE assets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER REFERENCES projects(id) ON DELETE CASCADE, -- empty: available in every project
+        kind TEXT NOT NULL,                    -- video | audio | image | font
+        name TEXT NOT NULL,
+        path TEXT NOT NULL,
+        size_bytes INTEGER NOT NULL DEFAULT 0,
+        sha256 TEXT NOT NULL DEFAULT '',
+        source TEXT NOT NULL DEFAULT 'import', -- import | clip
+        license_note TEXT NOT NULL DEFAULT '',
+        created_at REAL NOT NULL
+    );
+    CREATE INDEX assets_kind ON assets(kind);
+    CREATE TABLE templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        fragment TEXT NOT NULL,                -- JSON, the parts of a document a template sets
+        created_at REAL NOT NULL,
+        updated_at REAL NOT NULL
+    );
+    CREATE TABLE exports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        clip_id INTEGER NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
+        preset TEXT NOT NULL DEFAULT 'standard', -- draft | standard | high
+        status TEXT NOT NULL DEFAULT 'queued',   -- queued | running | done | failed | cancelled
+        progress REAL NOT NULL DEFAULT 0,
+        path TEXT,
+        size_bytes INTEGER,
+        duration REAL,
+        timings TEXT NOT NULL DEFAULT '{}',
+        error TEXT,
+        created_at REAL NOT NULL,
+        finished_at REAL
+    );
+    CREATE INDEX exports_clip ON exports(clip_id);
+    """,
 ]
+
+# Before these migrations run on an existing database, a copy is kept next to it under this name.
+BACKUPS = {2: "clipmaker-before-editor.db"}
 
 
 def connect(db_path: Path | None = None) -> sqlite3.Connection:
@@ -127,9 +183,12 @@ def db(db_path: Path | None = None) -> Iterator[sqlite3.Connection]:
 
 def migrate(db_path: Path | None = None) -> int:
     """Apply any migrations not yet applied. Returns the schema version."""
+    path = db_path or config.DB_PATH
     with db(db_path) as conn:
-        version = conn.execute("PRAGMA user_version").fetchone()[0]
+        version = start = conn.execute("PRAGMA user_version").fetchone()[0]
         for number, sql in enumerate(MIGRATIONS[version:], start=version + 1):
+            if start >= 1 and number in BACKUPS:  # a database with something in it
+                backup(conn, path.parent / BACKUPS[number])
             conn.execute("BEGIN")
             try:
                 for statement in _split_sql(sql):
@@ -141,6 +200,20 @@ def migrate(db_path: Path | None = None) -> int:
                 raise
             version = number
         return version
+
+
+def backup(conn: sqlite3.Connection, target: Path) -> None:
+    """A full copy of the database (safe while it's open). An earlier copy with the same name is kept."""
+    if target.exists():
+        return
+    tmp = target.with_name(target.name + ".part")
+    tmp.unlink(missing_ok=True)
+    dest = sqlite3.connect(tmp)
+    try:
+        conn.backup(dest)
+    finally:
+        dest.close()
+    tmp.replace(target)
 
 
 def _split_sql(sql: str) -> list[str]:

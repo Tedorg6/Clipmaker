@@ -140,6 +140,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clips/{clip_id}/snapshots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Snapshots */
+        get: operations["list_snapshots_api_clips__clip_id__snapshots_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/snapshots/{snapshot_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore Snapshot
+         * @description Go back to a restore point. What was there before becomes a restore point itself, so this can be undone.
+         */
+        post: operations["restore_snapshot_api_clips__clip_id__snapshots__snapshot_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Timeline */
+        get: operations["get_timeline_api_clips__clip_id__timeline_get"];
+        /**
+         * Save Timeline
+         * @description Save a new version. A version that doesn't match the stored one means another window saved first.
+         */
+        put: operations["save_timeline_api_clips__clip_id__timeline_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/timeline-captions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Timeline Captions
+         * @description The captions of an unsaved document, laid out on timeline time exactly as the export will draw them.
+         */
+        post: operations["timeline_captions_api_clips__clip_id__timeline_captions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -299,7 +377,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/projects/{project_id}/estimate": {
+    "/api/projects/{project_id}/estimate-length": {
         parameters: {
             query?: never;
             header?: never;
@@ -312,7 +390,7 @@ export interface paths {
          * Estimate Length
          * @description How many good moments the saved transcript has at a length. Free picking only: nothing is sent anywhere.
          */
-        post: operations["estimate_length_api_projects__project_id__estimate_post"];
+        post: operations["estimate_length_api_projects__project_id__estimate_length_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -439,6 +517,26 @@ export interface paths {
         };
         /** Download Zip */
         get: operations["download_zip_api_projects__project_id__zip_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/registry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Registry
+         * @description Transitions (and later looks, effects and text animations) the editor can offer.
+         */
+        get: operations["get_registry_api_registry_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -643,10 +741,119 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** Animation */
+        Animation: {
+            /**
+             * Duration
+             * @default 0.3
+             */
+            duration?: number;
+            /** Id */
+            id: string;
+        };
+        /** Animations */
+        Animations: {
+            in?: components["schemas"]["Animation"] | null;
+            out?: components["schemas"]["Animation"] | null;
+        };
         /** ApiKeyRequest */
         ApiKeyRequest: {
             /** Key */
             key: string;
+        };
+        /**
+         * AssetRef
+         * @description A file the timeline uses. "project": the video this clip came from. "library": something I
+         *     imported (the assets table). "builtin": shipped with the app (emoji, fonts, sounds, looks).
+         */
+        AssetRef: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "video" | "audio" | "image" | "font";
+            /** Libraryid */
+            libraryId?: number | null;
+            /** Name */
+            name?: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "project" | "library" | "builtin";
+        };
+        /** AudioItem */
+        AudioItem: {
+            /** Assetid */
+            assetId: string;
+            duck?: components["schemas"]["Duck"];
+            /**
+             * Fadein
+             * @default 0
+             */
+            fadeIn?: number;
+            /**
+             * Fadeout
+             * @default 0
+             */
+            fadeOut?: number;
+            /** Id */
+            id: string;
+            /** Sourcein */
+            sourceIn: number;
+            /** Sourceout */
+            sourceOut: number;
+            /** Start */
+            start: number;
+            /**
+             * Type
+             * @default audio
+             * @constant
+             */
+            type?: "audio";
+            /**
+             * Volumedb
+             * @default 0
+             */
+            volumeDb?: number;
+        };
+        /** AudioTrack */
+        AudioTrack: {
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden?: boolean;
+            /** Id */
+            id: string;
+            /** Items */
+            items?: components["schemas"]["AudioItem"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "audio";
+            /**
+             * Locked
+             * @default false
+             */
+            locked?: boolean;
+            /**
+             * Muted
+             * @default false
+             */
+            muted?: boolean;
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            /**
+             * Role
+             * @default music
+             * @enum {string}
+             */
+            role?: "music" | "effects" | "voice";
         };
         /**
          * AutoLength
@@ -658,6 +865,43 @@ export interface components {
              * @enum {string}
              */
             mode: "auto";
+        };
+        /**
+         * Background
+         * @description What fills the frame behind a picture that doesn't cover it (Fit layout).
+         */
+        Background: {
+            /** Assetid */
+            assetId?: string | null;
+            /**
+             * Color
+             * @default #000000
+             */
+            color?: string;
+            /**
+             * Color2
+             * @default #000000
+             */
+            color2?: string;
+            /**
+             * Type
+             * @default blur
+             * @enum {string}
+             */
+            type?: "blur" | "color" | "gradient" | "image";
+        };
+        /** Canvas */
+        Canvas: {
+            background?: components["schemas"]["Background"];
+            /**
+             * Fps
+             * @default 30
+             */
+            fps?: number;
+            /** Height */
+            height: number;
+            /** Width */
+            width: number;
         };
         /** CaptionGroup */
         CaptionGroup: {
@@ -772,6 +1016,78 @@ export interface components {
              * @default true
              */
             uppercase?: boolean;
+        };
+        /** CaptionStyleDoc */
+        CaptionStyleDoc: {
+            /**
+             * Highlightcolor
+             * @default #FFD60A
+             */
+            highlightColor?: string;
+            /**
+             * Position
+             * @default low
+             * @enum {string}
+             */
+            position?: "low" | "middle" | "high";
+            /**
+             * Preset
+             * @default bold
+             * @enum {string}
+             */
+            preset?: "bold" | "clean" | "box" | "pop" | "minimal" | "none";
+            /**
+             * Size
+             * @default 1
+             */
+            size?: number;
+            /**
+             * Textcolor
+             * @default #FFFFFF
+             */
+            textColor?: string;
+            /**
+             * Uppercase
+             * @default true
+             */
+            uppercase?: boolean;
+        };
+        /** CaptionsRequest */
+        CaptionsRequest: {
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+        };
+        /** CaptionsTrack */
+        CaptionsTrack: {
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden?: boolean;
+            /** Id */
+            id: string;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "captions";
+            /**
+             * Locked
+             * @default false
+             */
+            locked?: boolean;
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+            style?: components["schemas"]["CaptionStyleDoc"];
+            /** Wordedits */
+            wordEdits?: {
+                [key: string]: string;
+            };
         };
         /** Chapter */
         Chapter: {
@@ -948,6 +1264,29 @@ export interface components {
             /** Url */
             url: string;
         };
+        /**
+         * Crop
+         * @description Which part of the source fills the frame. "face" follows the speaker, "center" stays in the middle,
+         *     "manual" stays at x, y (the centre of the crop, as fractions of the source width and height).
+         */
+        Crop: {
+            /**
+             * Track
+             * @default face
+             * @enum {string}
+             */
+            track?: "face" | "center" | "manual";
+            /**
+             * X
+             * @default 0.5
+             */
+            x?: number;
+            /**
+             * Y
+             * @default 0.5
+             */
+            y?: number;
+        };
         /** CropKey */
         CropKey: {
             /** T */
@@ -995,6 +1334,33 @@ export interface components {
             layout: "track" | "fit" | "split";
             /** Start */
             start: number;
+        };
+        /** Duck */
+        Duck: {
+            /**
+             * Amountdb
+             * @default -12
+             */
+            amountDb?: number;
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled?: boolean;
+        };
+        /** EffectRef */
+        EffectRef: {
+            /** Id */
+            id: string;
+            /** Params */
+            params?: {
+                [key: string]: number | string | boolean;
+            };
+            /**
+             * Start
+             * @default 0
+             */
+            start?: number;
         };
         /** FramingPreviewRequest */
         FramingPreviewRequest: {
@@ -1087,6 +1453,28 @@ export interface components {
             /** Value */
             value: number;
         };
+        /** ImageItem */
+        ImageItem: {
+            animation?: components["schemas"]["Animations"];
+            /** Assetid */
+            assetId: string;
+            /** Duration */
+            duration: number;
+            /** Id */
+            id: string;
+            /** Keyframes */
+            keyframes?: {
+                [key: string]: components["schemas"]["Keyframe"][];
+            };
+            /** Start */
+            start: number;
+            transform?: components["schemas"]["Transform"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "image";
+        };
         /** InspectRequest */
         InspectRequest: {
             /** Url */
@@ -1132,6 +1520,33 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** Keyframe */
+        Keyframe: {
+            /**
+             * Ease
+             * @default linear
+             * @enum {string}
+             */
+            ease?: "linear" | "in" | "out" | "inOut" | "bounce";
+            /** T */
+            t: number;
+            /** V */
+            v: number;
+        };
+        /**
+         * Layout
+         * @description How the picture fills the frame. "auto" lets the app choose per shot (crop to the speaker, both
+         *     people stacked, or the whole picture over a blurred copy), which is what clips get at first.
+         */
+        Layout: {
+            crop?: components["schemas"]["Crop"];
+            /**
+             * Mode
+             * @default auto
+             * @enum {string}
+             */
+            mode?: "auto" | "full" | "fit" | "split";
+        };
         /** LengthEstimate */
         LengthEstimate: {
             /** Found */
@@ -1158,6 +1573,26 @@ export interface components {
             name: string;
             /** Text */
             text: string;
+        };
+        /** Look */
+        Look: {
+            /** Id */
+            id: string;
+            /**
+             * Strength
+             * @default 1
+             */
+            strength?: number;
+        };
+        /** Marker */
+        Marker: {
+            /**
+             * Note
+             * @default
+             */
+            note?: string;
+            /** T */
+            t: number;
         };
         /**
          * MediaInfo
@@ -1262,6 +1697,33 @@ export interface components {
             action_label: string;
             /** Text */
             text: string;
+        };
+        /** OverlayTrack */
+        OverlayTrack: {
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden?: boolean;
+            /** Id */
+            id: string;
+            /** Items */
+            items?: (components["schemas"]["TextItem"] | components["schemas"]["StickerItem"] | components["schemas"]["ImageItem"])[];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "overlay";
+            /**
+             * Locked
+             * @default false
+             */
+            locked?: boolean;
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
         };
         /** ProjectDetail */
         ProjectDetail: {
@@ -1383,6 +1845,27 @@ export interface components {
             /** Count */
             count?: "auto" | number | null;
         };
+        /** RegistryEntry */
+        RegistryEntry: {
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden?: boolean;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "transition" | "look" | "effect" | "animation";
+            /** Name */
+            name: string;
+            /** Settings */
+            settings?: components["schemas"]["Setting"][];
+            /** Xfade */
+            xfade?: string | null;
+        };
         /** RenameRequest */
         RenameRequest: {
             /** Title */
@@ -1402,6 +1885,28 @@ export interface components {
             start: number;
             /** Text */
             text: string;
+        };
+        /** Setting */
+        Setting: {
+            /** Choices */
+            choices?: string[];
+            /** Default */
+            default: number | string | boolean;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "number" | "color" | "choice" | "toggle";
+            /** Label */
+            label: string;
+            /** Max */
+            max?: number | null;
+            /** Min */
+            min?: number | null;
+            /** Step */
+            step?: number | null;
         };
         /** SettingsOut */
         SettingsOut: {
@@ -1508,6 +2013,42 @@ export interface components {
             /** Running */
             running: boolean;
         };
+        /** SnapshotOut */
+        SnapshotOut: {
+            /** Created At */
+            created_at: number;
+            /** Duration */
+            duration: number;
+            /** Id */
+            id: number;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * StickerItem
+         * @description An emoji. Always drawn as a picture, never as a font glyph (libass draws colour emoji as outlines).
+         */
+        StickerItem: {
+            animation?: components["schemas"]["Animations"];
+            /** Duration */
+            duration: number;
+            /** Emoji */
+            emoji: string;
+            /** Id */
+            id: string;
+            /** Keyframes */
+            keyframes?: {
+                [key: string]: components["schemas"]["Keyframe"][];
+            };
+            /** Start */
+            start: number;
+            transform?: components["schemas"]["Transform"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "sticker";
+        };
         /** StorageOut */
         StorageOut: {
             /** Clips Bytes */
@@ -1527,6 +2068,19 @@ export interface components {
             /** Working Bytes */
             working_bytes: number;
         };
+        /** Stroke */
+        Stroke: {
+            /**
+             * Color
+             * @default #000000
+             */
+            color?: string;
+            /**
+             * Width
+             * @default 0
+             */
+            width?: number;
+        };
         /**
          * TargetLength
          * @description Clips of about this many seconds (80 to 120 % of it).
@@ -1539,6 +2093,106 @@ export interface components {
             mode: "target";
             /** Seconds */
             seconds: number;
+        };
+        /** TextItem */
+        TextItem: {
+            animation?: components["schemas"]["Animations"];
+            /** Duration */
+            duration: number;
+            /** Id */
+            id: string;
+            /** Keyframes */
+            keyframes?: {
+                [key: string]: components["schemas"]["Keyframe"][];
+            };
+            /** Start */
+            start: number;
+            style?: components["schemas"]["TextStyle"];
+            /** Text */
+            text: string;
+            transform?: components["schemas"]["Transform"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "text";
+        };
+        /** TextStyle */
+        TextStyle: {
+            /**
+             * Align
+             * @default center
+             * @enum {string}
+             */
+            align?: "left" | "center" | "right";
+            /**
+             * Bold
+             * @default false
+             */
+            bold?: boolean;
+            /**
+             * Fill
+             * @default #FFFFFF
+             */
+            fill?: string;
+            /**
+             * Font
+             * @default Anton
+             */
+            font?: string;
+            /**
+             * Italic
+             * @default false
+             */
+            italic?: boolean;
+            /**
+             * Size
+             * @default 96
+             */
+            size?: number;
+            stroke?: components["schemas"]["Stroke"];
+        };
+        /** TimelineDoc */
+        TimelineDoc: {
+            /** Assets */
+            assets: {
+                [key: string]: components["schemas"]["AssetRef"];
+            };
+            canvas: components["schemas"]["Canvas"];
+            /**
+             * Duration
+             * @default 0
+             */
+            duration?: number;
+            /** Markers */
+            markers?: components["schemas"]["Marker"][];
+            /**
+             * Schemaversion
+             * @default 1
+             * @constant
+             */
+            schemaVersion?: 1;
+            /** Tracks */
+            tracks: (components["schemas"]["VideoTrack"] | components["schemas"]["OverlayTrack"] | components["schemas"]["CaptionsTrack"] | components["schemas"]["AudioTrack"])[];
+        };
+        /** TimelineOut */
+        TimelineOut: {
+            /** Clip Id */
+            clip_id: number;
+            document: components["schemas"]["TimelineDoc"];
+            /** Updated At */
+            updated_at: number;
+            /** Version */
+            version: number;
+        };
+        /** TimelineSave */
+        TimelineSave: {
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+            /** Version */
+            version: number;
         };
         /** Transcript */
         Transcript: {
@@ -1577,6 +2231,51 @@ export interface components {
             sentence_starts: number[];
             /** Words */
             words: components["schemas"]["WindowWord"][];
+        };
+        /** Transform */
+        Transform: {
+            /**
+             * Flipx
+             * @default false
+             */
+            flipX?: boolean;
+            /**
+             * Flipy
+             * @default false
+             */
+            flipY?: boolean;
+            /**
+             * Opacity
+             * @default 1
+             */
+            opacity?: number;
+            /**
+             * Rotation
+             * @default 0
+             */
+            rotation?: number;
+            /**
+             * Scale
+             * @default 1
+             */
+            scale?: number;
+            /**
+             * X
+             * @default 0.5
+             */
+            x?: number;
+            /**
+             * Y
+             * @default 0.5
+             */
+            y?: number;
+        };
+        /** Transition */
+        Transition: {
+            /** Duration */
+            duration: number;
+            /** Id */
+            id: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -1637,6 +2336,91 @@ export interface components {
              * @default
              */
             webpage_url: string;
+        };
+        /** VideoItem */
+        VideoItem: {
+            /** Adjust */
+            adjust?: {
+                [key: string]: number;
+            };
+            /** Assetid */
+            assetId: string;
+            /** Effects */
+            effects?: components["schemas"]["EffectRef"][];
+            /** Id */
+            id: string;
+            /**
+             * Keeppitch
+             * @default true
+             */
+            keepPitch?: boolean;
+            layout?: components["schemas"]["Layout"];
+            look?: components["schemas"]["Look"] | null;
+            /**
+             * Muted
+             * @default false
+             */
+            muted?: boolean;
+            /** Sourcein */
+            sourceIn: number;
+            /** Sourceout */
+            sourceOut: number;
+            /**
+             * Speed
+             * @default 1
+             */
+            speed?: number;
+            /** Start */
+            start: number;
+            transitionOut?: components["schemas"]["Transition"] | null;
+            /**
+             * Type
+             * @default video
+             * @constant
+             */
+            type?: "video";
+            /**
+             * Volumedb
+             * @default 0
+             */
+            volumeDb?: number;
+        };
+        /** VideoTrack */
+        VideoTrack: {
+            /**
+             * Hidden
+             * @default false
+             */
+            hidden?: boolean;
+            /** Id */
+            id: string;
+            /** Items */
+            items?: components["schemas"]["VideoItem"][];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            kind: "video";
+            /**
+             * Locked
+             * @default false
+             */
+            locked?: boolean;
+            /**
+             * Main
+             * @default false
+             */
+            main?: boolean;
+            /**
+             * Muted
+             * @default false
+             */
+            muted?: boolean;
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
         };
         /** WindowWord */
         WindowWord: {
@@ -1941,6 +2725,170 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClipOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_snapshots_api_clips__clip_id__snapshots_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SnapshotOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_snapshot_api_clips__clip_id__snapshots__snapshot_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+                snapshot_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_timeline_api_clips__clip_id__timeline_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_timeline_api_clips__clip_id__timeline_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimelineSave"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TimelineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    timeline_captions_api_clips__clip_id__timeline_captions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptionLayout"] | null;
                 };
             };
             /** @description Validation Error */
@@ -2316,7 +3264,7 @@ export interface operations {
             };
         };
     };
-    estimate_length_api_projects__project_id__estimate_post: {
+    estimate_length_api_projects__project_id__estimate_length_post: {
         parameters: {
             query?: never;
             header?: never;
@@ -2577,6 +3525,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_registry_api_registry_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistryEntry"][];
                 };
             };
         };

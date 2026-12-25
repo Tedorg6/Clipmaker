@@ -1,0 +1,51 @@
+{
+ "args": [
+  "-ss",
+  "10.000",
+  "-t",
+  "6.000",
+  "-i",
+  "talk.mp4",
+  "-filter_complex_script",
+  "graph.txt",
+  "-map",
+  "[vout]",
+  "-map",
+  "[aout]",
+  "-c:v",
+  "libx264",
+  "-preset",
+  "medium",
+  "-crf",
+  "20",
+  "-profile:v",
+  "high",
+  "-c:a",
+  "aac",
+  "-b:a",
+  "192k",
+  "-ar",
+  "48000",
+  "-ac",
+  "2",
+  "-pix_fmt",
+  "yuv420p",
+  "-t",
+  "6.000",
+  "-map_metadata",
+  "-1",
+  "-movflags",
+  "+faststart",
+  "clip.mp4"
+ ],
+ "graph": [
+  "[0:v:0]sendcmd=f=crop0.cmd,crop@move0=608:1080:396:0,scale=1080:1920:flags=lanczos,setsar=1[v0]",
+  "[0:a:0]asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a0]",
+  "[a0]aresample=48000[aout]",
+  "[v0]format=yuv420p[vout]"
+ ],
+ "duration": 6.0,
+ "files": {
+  "crop0.cmd": "0.000 [enter] crop@move0 x 396, [enter] crop@move0 y 0;\n0.033 [enter] crop@move0 x 406, [enter] crop@move0 y 0;\n0.067 [enter] crop@move0 x 416, [enter] crop@move0 y 0;\n0.100 [enter] crop@move0 x 426, [enter] crop@move0 y 0;\n0.133 [enter] crop@move0 x 436, [enter] crop@move0 y 0;\n0.167 [enter] crop@move0 x 446, [enter] crop@move0 y 0;\n0.200 [enter] crop@move0 x 456, [enter] crop@move0 y 0;\n0.233 [enter] crop@move0 x 466, [enter] crop@move0 y 0;\n0.267 [enter] crop@move0 x 476, [enter] crop@move0 y 0;\n0.300 [enter] crop@move0 x 486, [enter] crop@move0 y 0;\n0.333 [enter] crop@move0 x 496, [enter] crop@move0 y 0;\n0.367 [enter] crop@move0 x 506, [enter] crop@move0 y 0;\n0.400 [enter] crop@move0 x 516, [enter] crop@move0 y 0;\n0.433 [enter] crop@move0 x 526, [enter] crop@move0 y 0;\n0.467 [enter] crop@move0 x 536, [enter] crop@move0 y 0;\n0.500 [enter] crop@move0 x 546, [enter] crop@move0 y 0;\n0.533 [enter] crop@move0 x 556, [enter] crop@move0 y 0;\n0.567 [enter] crop@move0 x 566, [enter] crop@move0 y 0;\n0.600 [enter] crop@move0 x 576, [enter] crop@move0 y 0;\n0.633 [enter] crop@move0 x 586, [enter] crop@move0 y 0;\n0.667 [enter] crop@move0 x 596, [enter] crop@move0 y 0;\n0.700 [enter] crop@move0 x 606, [enter] crop@move0 y 0;\n0.733 [enter] crop@move0 x 616, [enter] crop@move0 y 0;\n0.767 [enter] crop@move0 x 626, [enter] crop@move0 y 0;\n0.800 [enter] crop@move0 x 636, [enter] crop@move0 y 0;\n0.833 [enter] crop@move0 x 646, [enter] crop@move0 y 0;\n0.867 [enter] crop@move0 x 656, [enter] crop@move0 y 0;\n0.900 [enter] crop@move0 x 666, [enter] crop@move0 y 0;\n0.933 [enter] crop@move0 x 676, [enter] crop@move0 y 0;\n0.967 [enter] crop@move0 x 686, [enter] crop@move0 y 0;\n1.000 [enter] crop@move0 x 696, [enter] crop@move0 y 0;\n1.033 [enter] crop@move0 x 706, [enter] crop@move0 y 0;\n1.067 [enter] crop@move0 x 716, [enter] crop@move0 y 0;\n1.100 [enter] crop@move0 x 726, [enter] crop@move0 y 0;\n1.133 [enter] crop@move0 x 736, [enter] crop@move0 y 0;\n1.167 [enter] crop@move0 x 746, [enter] crop@move0 y 0;\n1.200 [enter] crop@move0 x 756, [enter] crop@move0 y 0;\n1.233 [enter] crop@move0 x 766, [enter] crop@move0 y 0;\n1.267 [enter] crop@move0 x 776, [enter] crop@move0 y 0;\n1.300 [enter] crop@move0 x 786, [enter] crop@move0 y 0;\n1.333 [enter] crop@move0 x 796, [enter] crop@move0 y 0;\n1.367 [enter] crop@move0 x 806, [enter] crop@move0 y 0;\n1.400 [enter] crop@move0 x 816, [enter] crop@move0 y 0;\n1.433 [enter] crop@move0 x 826, [enter] crop@move0 y 0;\n1.467 [enter] crop@move0 x 836, [enter] crop@move0 y 0;\n1.500 [enter] crop@move0 x 846, [enter] crop@move0 y 0;\n1.533 [enter] crop@move0 x 856, [enter] crop@move0 y 0;\n1.567 [enter] crop@move0 x 866, [enter] crop@move0 y 0;\n1.600 [enter] crop@move0 x 876, [enter] crop@move0 y 0;\n1.633 [enter] crop@move0 x 886, [enter] crop@move0 y 0;\n1.667 [enter] crop@move0 x 896, [enter] crop@move0 y 0;\n1.700 [enter] crop@move0 x 906, [enter] crop@move0 y 0;\n1.733 [enter] crop@move0 x 916, [enter] crop@move0 y 0;\n1.767 [enter] crop@move0 x 926, [enter] crop@move0 y 0;\n1.800 [enter] crop@move0 x 936, [enter] crop@move0 y 0;\n1.833 [enter] crop@move0 x 946, [enter] crop@move0 y 0;\n1.867 [enter] crop@move0 x 956, [enter] crop@move0 y 0;\n1.900 [enter] crop@move0 x 966, [enter] crop@move0 y 0;\n1.933 [enter] crop@move0 x 976, [enter] crop@move0 y 0;\n1.967 [enter] crop@move0 x 986, [enter] crop@move0 y 0;\n2.000 [enter] crop@move0 x 996, [enter] crop@move0 y 0;\n"
+ }
+}

@@ -1,0 +1,481 @@
+"""The export compiler: a timeline document in, one ffmpeg command out.
+
+`compile_export` is a pure function. Everything it needs comes in as arguments: the document, what each
+file is (MediaInfo), where the face finder put the crop for each main-track clip (CropPlan), the
+transcript for the captions, and the encoder settings. It returns the arguments, the filter graph and
+the small files the command reads (graph.txt, captions.ass, crop*.cmd); the caller writes those into
+the job's temp folder and runs ffmpeg there. Golden-file tests in tests/test_compiler.py pin the output.
+
+Each main-track clip gets its own input, cut with input seeking (-ss/-t before -i, which is frame
+exact when re-encoding). Its picture is framed (crop, Fit over a blurred copy, or two people stacked),
+then sped up or slowed down. Clips are joined end to end, or with an xfade transition. Captions are
+burned in last, through an ASS file and libass with the bundled fonts. The sound of each clip is
+resampled to 48 kHz first, joined the same way (with 10 ms fades at plain cuts so they don't click),
+mixed with music and sound effects at full level (amix normalize=0) and finished with two-pass loudnorm.
+"""
+
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Optional
+
+from backend import config
+from backend.models import CaptionLayout, CaptionStyle, CropKey, CropPlan, CropSegment, MediaInfo, Transcript, Word
+from backend.timeline import registry
+from backend.timeline.document import AudioItem, AudioTrack, CaptionsTrack, OverlayTrack, TimelineDoc, VideoItem
+from backend.timeline.migrate import caption_style
+
+CUT_FADE = 0.01  # seconds of fade out and in at a plain cut, so the sound doesn't click
+
+
+class CompileError(ValueError):
+    """The document asks for something this export can't make (yet). The message is plain words."""
+
+
+@dataclass(frozen=True)
+class Encoder:
+    video: list[str]  # codec arguments, e.g. ["-c:v", "libx264", "-preset", "medium", "-crf", "20"]
+    audio_bitrate: str = config.AUDIO_BITRATE
+
+
+@dataclass(frozen=True)
+class Context:
+    """What the compiler needs to know about the world, so that it doesn't have to look."""
+
+    files: dict[str, Path]  # asset id -> file on disk
+    media: dict[str, MediaInfo]  # asset id -> what the file is (video and audio assets)
+    plans: dict[str, CropPlan]  # main-track item id -> where the face finder put the crop
+    transcript: Optional[Transcript]  # of the project's own video (asset "src"), for captions and ducking
+    caption_asset: str = "src"
+    fonts_dir: Path = config.FONTS_DIR
+    ffmpeg_major: int = 6
+    tonemap: Optional[str] = None  # the HDR-to-SDR filter chain, if this ffmpeg has one
+    has_eq: bool = True
+
+
+@dataclass
+class Command:
+    args: list[str]  # everything after `ffmpeg`, output path last
+    graph: str
+    files: dict[str, str] = field(default_factory=dict)  # name -> text, written next to the output first
+    duration: float = 0.0
+
+
+# --- small helpers ------------------------------------------------------------------------------------
+
+
+def _even(v: float) -> int:
+    return max(2, int(round(v / 2)) * 2)
+
+
+def _t(v: float) -> str:
+    return f"{v:.3f}"
+
+
+def filter_path(path: Path) -> str:
+    """Write a file path so ffmpeg's filter syntax reads it literally (Windows drive letters included)."""
+    value = path.resolve().as_posix()
+    for ch in ("\\", "'", ":"):  # level 1: the option value
+        value = value.replace(ch, "\\" + ch)
+    for ch in ("\\", "'", "[", "]", ",", ";"):  # level 2: the graph
+        value = value.replace(ch, "\\" + ch)
+    return value
+
+
+def ffmpeg_major(version: str) -> int:
+    m = re.match(r"n?(\d+)", version or "")
+    return int(m.group(1)) if m else 6
+
+
+def source_fps(media: MediaInfo) -> float:
+    """The frame rate a file's picture has after the prepare filters (the same rule old clips used)."""
+    if media.fps > config.MAX_FPS + 0.5:
+        return float(config.MAX_FPS)
+    if media.vfr:
+        return float(min(config.MAX_FPS, max(1, round(media.fps))))
+    return float(media.fps or 30.0)
+
+
+def prepare_filters(media: MediaInfo, tonemap: Optional[str]) -> list[str]:
+    """Filters every picture needs before framing: HDR to normal colours, square pixels, steady frame rate."""
+    pre: list[str] = []
+    if media.is_hdr and tonemap:
+        pre.append(tonemap)
+    rotated = media.rotation in (90, 270)
+    coded = (media.coded_height, media.coded_width) if rotated else (media.coded_width, media.coded_height)
+    if coded != (media.width, media.height):
+        pre.append(f"scale={media.width}:{media.height},setsar=1")
+    if media.fps > config.MAX_FPS + 0.5:
+        pre.append(f"fps={config.MAX_FPS}")
+    elif media.vfr:
+        pre.append(f"fps={min(config.MAX_FPS, max(1, round(media.fps)))}")
+    return pre
+
+
+def tempo_chain(speed: float) -> list[str]:
+    """atempo handles 0.5x to 2x cleanly; bigger changes are chained steps of at most 2x."""
+    out: list[str] = []
+    s = speed
+    while s > 2.0 + 1e-9:
+        out.append("atempo=2")
+        s /= 2.0
+    while s < 0.5 - 1e-9:
+        out.append("atempo=0.5")
+        s /= 0.5
+    if abs(s - 1.0) > 1e-6:
+        out.append(f"atempo={s:.6g}")
+    return out
+
+
+# --- framing (the same pictures clips have always had) -----------------------------------------------
+
+
+def _key_at(keys: list[CropKey], t: float) -> tuple[float, float]:
+    if t <= keys[0].t:
+        return keys[0].x, keys[0].y
+    for a, b in zip(keys, keys[1:]):
+        if a.t <= t <= b.t:
+            f = (t - a.t) / max(b.t - a.t, 1e-6)
+            return a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f
+    return keys[-1].x, keys[-1].y
+
+
+def _crop_cmds(keys: list[CropKey], cw: int, ch: int, plan: CropPlan, duration: float, fps: float, name: str) -> str:
+    """sendcmd lines that move the crop window smoothly between the planned positions."""
+    lines = []
+    step = 1.0 / max(1.0, min(fps, 30.0))
+    t = 0.0
+    last = None
+    while t <= duration + step:
+        x, y = _key_at(keys, t)
+        x = int(round(min(max(x - cw / 2, 0), plan.src_w - cw)))
+        y = int(round(min(max(y - ch / 2, 0), plan.src_h - ch)))
+        if (x, y) != last:
+            lines.append(f"{t:.3f} [enter] {name} x {x}, [enter] {name} y {y};")
+            last = (x, y)
+        t += step
+    return "\n".join(lines) + "\n"
+
+
+def _crop_half(plan: CropPlan, out_w: int, half_h: int) -> tuple[int, int]:
+    from backend.pipeline.framing import crop_size
+
+    return crop_size(plan.src_w, plan.src_h, out_w, half_h)
+
+
+def _fit_background(tag: str, out_w: int, out_h: int, doc: TimelineDoc, ctx: Context) -> tuple[list[str], str]:
+    """Chains that make the background behind a Fit picture, and the label it ends on."""
+    bg = doc.canvas.background
+    if bg.type == "blur":
+        bw, bh = _even(out_w / 4), _even(out_h / 4)
+        darken = ",eq=brightness=-0.06" if ctx.has_eq else ""
+        return [f"[bgin{tag}]scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},gblur=sigma=10,"
+                f"scale={out_w}:{out_h}{darken}[bg{tag}]"], "blur"
+    if bg.type == "color":
+        return [f"[bgin{tag}]scale={out_w}:{out_h},drawbox=c={bg.color}@1:t=fill[bg{tag}]"], "color"
+    raise CompileError("a gradient or picture background isn't available in this version yet")
+
+
+def _segment_chain(seg: CropSegment, plan: CropPlan, out_w: int, out_h: int, tag: str, fps: float, inp: str, out: str,
+                   files: dict[str, str], doc: TimelineDoc, ctx: Context) -> list[str]:
+    cw, ch = plan.crop_w, plan.crop_h
+    if seg.layout == "fit":
+        bg_chains, _ = _fit_background(tag, out_w, out_h, doc, ctx)
+        return [
+            f"{inp}split=2[bgin{tag}][fgin{tag}]",
+            *bg_chains,
+            f"[fgin{tag}]scale={out_w}:{out_h}:force_original_aspect_ratio=decrease:flags=lanczos[fg{tag}]",
+            f"[bg{tag}][fg{tag}]overlay=(W-w)/2:(H-h)/2,setsar=1{out}",
+        ]
+    if seg.layout == "split" and seg.keys and seg.keys_b:
+        half_h = _even(out_h / 2)
+        hcw, hch = _crop_half(plan, out_w, half_h)
+        parts = []
+        for side, keys in (("a", seg.keys), ("b", seg.keys_b)):
+            x, y = keys[0].x, keys[0].y
+            x0 = int(round(min(max(x - hcw / 2, 0), plan.src_w - hcw)))
+            y0 = int(round(min(max(y - hch / 2, 0), plan.src_h - hch)))
+            parts.append(f"[s{side}{tag}]crop={hcw}:{hch}:{x0}:{y0},scale={out_w}:{half_h}:flags=lanczos[h{side}{tag}]")
+        return [f"{inp}split=2[sa{tag}][sb{tag}]", *parts,
+                f"[ha{tag}][hb{tag}]vstack=inputs=2,scale={out_w}:{out_h},setsar=1{out}"]
+    keys = seg.keys or [CropKey(t=0, x=plan.src_w / 2, y=plan.src_h / 2)]
+    moving = len({(round(k.x), round(k.y)) for k in keys}) > 1
+    if moving:
+        name = f"crop@move{tag}"
+        cmd_name = f"crop{tag}.cmd"  # ffmpeg runs inside the temp folder, so the plain name is enough
+        files[cmd_name] = _crop_cmds(keys, cw, ch, plan, seg.end - seg.start, fps, name)
+        x0, y0 = _key_at(keys, 0)
+        x0 = int(round(min(max(x0 - cw / 2, 0), plan.src_w - cw)))
+        y0 = int(round(min(max(y0 - ch / 2, 0), plan.src_h - ch)))
+        return [f"{inp}sendcmd=f={cmd_name},{name}={cw}:{ch}:{x0}:{y0},"
+                f"scale={out_w}:{out_h}:flags=lanczos,setsar=1{out}"]
+    x, y = keys[0].x, keys[0].y
+    x0 = int(round(min(max(x - cw / 2, 0), plan.src_w - cw)))
+    y0 = int(round(min(max(y - ch / 2, 0), plan.src_h - ch)))
+    return [f"{inp}crop={cw}:{ch}:{x0}:{y0},scale={out_w}:{out_h}:flags=lanczos,setsar=1{out}"]
+
+
+def _framed(item_tag: str, src_label: str, plan: CropPlan, duration: float, fps: float, out: str,
+            files: dict[str, str], doc: TimelineDoc, ctx: Context) -> list[str]:
+    """One clip's picture, framed for the canvas. `duration` is in source seconds."""
+    out_w, out_h = doc.canvas.width, doc.canvas.height
+    segments = [s for s in plan.segments if s.end - s.start > 0.01] or [CropSegment(start=0, end=duration, layout="track")]
+    if len(segments) == 1:
+        return _segment_chain(segments[0], plan, out_w, out_h, item_tag, fps, src_label, out, files, doc, ctx)
+    chains = [f"{src_label}split={len(segments)}" + "".join(f"[seg{item_tag}_{i}]" for i in range(len(segments)))]
+    for i, seg in enumerate(segments):
+        end = duration if i == len(segments) - 1 else seg.end
+        tag = f"{item_tag}_{i}"
+        chains.append(f"[seg{tag}]trim=start={seg.start:.3f}:end={end:.3f},setpts=PTS-STARTPTS[segin{tag}]")
+        chains += _segment_chain(seg, plan, out_w, out_h, tag, fps, f"[segin{tag}]", f"[segout{tag}]", files, doc, ctx)
+    chains.append("".join(f"[segout{item_tag}_{i}]" for i in range(len(segments))) + f"concat=n={len(segments)}:v=1:a=0{out}")
+    return chains
+
+
+# --- captions -----------------------------------------------------------------------------------------
+
+
+def timeline_words(doc: TimelineDoc, transcript: Transcript, asset: str) -> tuple[Transcript, dict[int, int]]:
+    """The words heard in the export, on timeline time, and where each one sits in the real transcript.
+
+    A word belongs to a clip when its middle is inside the clip's part of the source. A word used by two
+    clips (the same moment twice) appears twice."""
+    words: list[Word] = []
+    origin: dict[int, int] = {}
+    for item in doc.main().items:
+        if item.asset_id != asset:
+            continue
+        for i, w in enumerate(transcript.words):
+            mid = (w.start + w.end) / 2
+            if mid > item.source_out:
+                break
+            if mid < item.source_in:
+                continue
+            s = item.start + (max(w.start, item.source_in) - item.source_in) / item.speed
+            e = item.start + (min(w.end, item.source_out) - item.source_in) / item.speed
+            origin[len(words)] = i
+            words.append(Word(text=w.text, start=round(s, 4), end=round(max(e, s), 4), prob=w.prob))
+    return Transcript(language=transcript.language, words=words), origin
+
+
+def caption_files(doc: TimelineDoc, ctx: Context) -> tuple[Optional[str], Optional[CaptionLayout]]:
+    """The ASS file for the captions track, or None when there are no captions to show."""
+    from backend.pipeline import captions
+
+    if ctx.transcript is None:
+        return None, None
+    lay, style = caption_layout(doc, ctx.transcript, ctx.caption_asset)
+    if lay is None or not lay.groups:
+        return None, None
+    return captions.build_ass(lay, style), lay
+
+
+def caption_layout(doc: TimelineDoc, transcript: Transcript, asset: str = "src") -> tuple[Optional[CaptionLayout], CaptionStyle]:
+    """Where every caption sits and when, on timeline time: the export draws this, the editor's preview too."""
+    from backend.pipeline import captions
+
+    track = doc.captions()
+    style = caption_style(track)
+    if track is None or style.preset == "none":
+        return None, style
+    words, origin = timeline_words(doc, transcript, asset)
+    edits = {str(n): track.word_edits[str(i)] for n, i in origin.items() if str(i) in track.word_edits}
+    return captions.layout(words, 0.0, doc.duration, doc.canvas.width, doc.canvas.height, style, edits), style
+
+
+# --- the command --------------------------------------------------------------------------------------
+
+
+def unsupported(doc: TimelineDoc) -> list[str]:
+    """Parts of the document that later milestones add to the export. Named, so the editor can say why."""
+    out: list[str] = []
+    for t in doc.tracks:
+        if isinstance(t, OverlayTrack) and t.items and not t.hidden:
+            out.append("text, stickers and pictures")
+        if isinstance(t, AudioTrack):
+            if any(i.duck.enabled for i in t.items):
+                out.append("music that gets quieter under speech")
+            if any(doc.assets[i.asset_id].source == "builtin" for i in t.items):
+                out.append("built-in sounds")
+    for it in doc.main().items:
+        if it.look or it.adjust or it.effects:
+            out.append("looks and effects")
+        if not it.keep_pitch and abs(it.speed - 1) > 1e-6:
+            out.append("speed changes that change the voice's pitch")
+        if it.transition_out and not registry.get(it.transition_out.id, "transition"):
+            out.append(f"the transition {it.transition_out.id!r}")
+    return sorted(set(out))
+
+
+def _needs_resample(doc: TimelineDoc, ctx: Context) -> bool:
+    """Whether clips must be brought to one frame rate (joining clips, speed changes, another rate)."""
+    items = doc.main().items
+    if len(items) > 1 or any(abs(i.speed - 1) > 1e-6 for i in items):
+        return True
+    return abs(source_fps(ctx.media[items[0].asset_id]) - doc.canvas.fps) > 0.01
+
+
+def loudnorm(measured: Optional[dict]) -> str:
+    if not measured:
+        return "aresample=48000"
+    return (f"{config.LOUDNORM}:measured_I={measured['input_i']}:measured_TP={measured['input_tp']}:"
+            f"measured_LRA={measured['input_lra']}:measured_thresh={measured['input_thresh']}:"
+            f"offset={measured['target_offset']}:linear=true:print_format=none,aresample=48000")
+
+
+def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str = "clip.mp4",
+                   measured: Optional[dict] = None, measure: bool = False) -> Command:
+    """The ffmpeg command that makes this document's video.
+
+    With `measure`, the command instead plays only the finished sound through loudnorm and prints how loud
+    it is (the first loudness pass); give that result back as `measured` for the real export."""
+    missing = unsupported(doc)
+    if missing:
+        raise CompileError("this version can't export " + ", ".join(missing) + " yet")
+    items = doc.main().items
+    duration = doc.duration
+    resample = _needs_resample(doc, ctx)
+    fps = doc.canvas.fps
+    inputs: list[str] = []
+    chains: list[str] = []
+    files: dict[str, str] = {}
+    n_in = 0
+
+    def add_input(asset: str, start: float, length: float) -> int:
+        nonlocal n_in
+        if asset not in ctx.files:
+            raise CompileError(f"the file for {asset!r} is missing")
+        inputs.extend(["-ss", _t(start), "-t", _t(length), "-i", str(ctx.files[asset])])
+        n_in += 1
+        return n_in - 1
+
+    video_labels: list[str] = []
+    audio_labels: list[str] = []
+    main_muted = doc.main().muted
+    for n, it in enumerate(items):
+        media = ctx.media.get(it.asset_id)
+        if media is None:
+            raise CompileError(f"the file for {it.asset_id!r} hasn't been read")
+        src_len = it.source_out - it.source_in
+        k = add_input(it.asset_id, it.source_in, src_len)
+        length = it.duration
+        tag = str(n)
+        if not measure:
+            pre = prepare_filters(media, ctx.tonemap)
+            label = f"[{k}:v:0]"
+            if pre:
+                chains.append(f"[{k}:v:0]{','.join(pre)}[pre{tag}]")
+                label = f"[pre{tag}]"
+            plan = ctx.plans.get(it.id)
+            if plan is None:
+                raise CompileError(f"the framing for {it.id!r} hasn't been worked out")
+            framed_out = f"[v{tag}]" if not resample else f"[f{tag}]"
+            chains += _framed(tag, label, plan, src_len, min(media.fps or 30.0, float(config.MAX_FPS)), framed_out, files, doc, ctx)
+            if resample:
+                speed = f"setpts=(PTS-STARTPTS)/{it.speed:.6g}," if abs(it.speed - 1) > 1e-6 else "setpts=PTS-STARTPTS,"
+                # Clone the last frame if the file runs short, then cut to the exact length: joins stay in time.
+                chains.append(f"[f{tag}]{speed}fps={fps:.6g},format=yuv420p,tpad=stop_mode=clone:stop=-1,"
+                              f"trim=end={length:.6f},setpts=PTS-STARTPTS[v{tag}]")
+            video_labels.append(f"[v{tag}]")
+
+        silent = main_muted or it.muted or not media.has_audio
+        if silent:
+            chains.append(f"anullsrc=r=48000:cl=stereo,atrim=end={length:.6f}[a{tag}]")
+        else:
+            parts = ["asetpts=PTS-STARTPTS", "aresample=48000", "aformat=sample_fmts=fltp:channel_layouts=stereo",
+                     *tempo_chain(it.speed)]
+            if abs(it.volume_db) > 1e-6:
+                parts.append(f"volume={it.volume_db:.2f}dB")
+            if len(items) > 1:
+                # Pad or cut the sound to the clip's exact length, so later clips stay in sync.
+                parts.append(f"apad=whole_dur={length:.6f},atrim=end={length:.6f}")
+                prev = items[n - 1] if n else None
+                if prev is not None and not prev.transition_out:
+                    parts.append(f"afade=t=in:d={CUT_FADE}")
+                if n < len(items) - 1 and not it.transition_out:
+                    parts.append(f"afade=t=out:st={max(0.0, length - CUT_FADE):.6f}:d={CUT_FADE}")
+            chains.append(f"[{k}:a:0]{','.join(parts)}[a{tag}]")
+        audio_labels.append(f"[a{tag}]")
+
+    # Join the clips: end to end, or overlapping by the transition's length.
+    def join(labels: list[str], kind: str) -> str:
+        cur = labels[0]
+        for n in range(1, len(labels)):
+            prev = items[n - 1]
+            out = f"[{kind}j{n}]"
+            if prev.transition_out:
+                entry = registry.get(prev.transition_out.id, "transition")
+                d = prev.transition_out.duration
+                if kind == "v":
+                    chains.append(f"{cur}{labels[n]}xfade=transition={entry.xfade}:duration={d:.6g}:offset={items[n].start:.6f}{out}")
+                else:
+                    chains.append(f"{cur}{labels[n]}acrossfade=d={d:.6g}:c1=tri:c2=tri{out}")
+            else:
+                chains.append(f"{cur}{labels[n]}concat=n=2:v={int(kind == 'v')}:a={int(kind == 'a')}{out}")
+            cur = out
+        return cur
+
+    voice = join(audio_labels, "a")
+
+    # Music and sound effects, placed at their start times and mixed at full level.
+    extra: list[str] = []
+    for t in doc.tracks:
+        if not isinstance(t, AudioTrack) or t.muted or t.hidden:
+            continue
+        for it in t.items:
+            extra.append(_audio_item(it, len(extra), add_input, chains, duration))
+    if extra:
+        chains.append(f"{voice}{''.join(extra)}amix=inputs={1 + len(extra)}:duration=first:normalize=0[mix]")
+        voice = "[mix]"
+
+    if measure:
+        chains.append(f"{voice}{config.LOUDNORM}:print_format=json[aout]")
+        graph = ";\n".join(chains)
+        files["graph.txt"] = graph + "\n"
+        args = [*inputs, *_graph_arg(ctx), "-map", "[aout]", "-f", "null", "-"]
+        return Command(args=args, graph=graph, files=files, duration=duration)
+    chains.append(f"{voice}{loudnorm(measured)}[aout]")
+
+    video = join(video_labels, "v")
+    ass, _ = caption_files(doc, ctx)
+    if ass is not None:
+        files["captions.ass"] = ass
+        chains.append(f"{video}ass=filename=captions.ass:fontsdir={filter_path(ctx.fonts_dir)}[capt]")
+        video = "[capt]"
+    chains.append(f"{video}format=yuv420p[vout]")
+
+    graph = ";\n".join(chains)
+    files["graph.txt"] = graph + "\n"
+    hdr = any(ctx.media[i.asset_id].is_hdr for i in items)
+    color = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"] if hdr else []
+    args = [*inputs, *_graph_arg(ctx), "-map", "[vout]", "-map", "[aout]", *encoder.video,
+            "-c:a", "aac", "-b:a", encoder.audio_bitrate, "-ar", "48000", "-ac", "2",
+            "-pix_fmt", "yuv420p", *color, "-t", _t(duration), "-map_metadata", "-1", "-movflags", "+faststart", output]
+    return Command(args=args, graph=graph, files=files, duration=duration)
+
+
+def _graph_arg(ctx: Context) -> list[str]:
+    """Load the graph from its file. ffmpeg 7 renamed the option; the old one still works there, with a warning."""
+    return ["-/filter_complex", "graph.txt"] if ctx.ffmpeg_major >= 7 else ["-filter_complex_script", "graph.txt"]
+
+
+def _audio_item(it: AudioItem, n: int, add_input, chains: list[str], total: float) -> str:
+    length = min(it.duration, max(0.0, total - it.start))
+    if length <= 0.01:
+        raise CompileError(f"the sound {it.id!r} starts after the video ends")
+    k = add_input(it.asset_id, it.source_in, length)
+    parts = ["asetpts=PTS-STARTPTS", "aresample=48000", "aformat=sample_fmts=fltp:channel_layouts=stereo"]
+    if abs(it.volume_db) > 1e-6:
+        parts.append(f"volume={it.volume_db:.2f}dB")
+    if it.fade_in > 0:
+        parts.append(f"afade=t=in:d={min(it.fade_in, length):.3f}")
+    if it.fade_out > 0:
+        d = min(it.fade_out, length)
+        parts.append(f"afade=t=out:st={length - d:.3f}:d={d:.3f}")
+    if it.start > 0:
+        ms = int(round(it.start * 1000))
+        parts.append(f"adelay={ms}:all=1")
+    chains.append(f"[{k}:a:0]{','.join(parts)}[x{n}]")
+    return f"[x{n}]"

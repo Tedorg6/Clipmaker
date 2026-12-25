@@ -15,6 +15,7 @@ from backend.models import (
 )
 from backend.pipeline import runner
 from backend.services import storage
+from backend.timeline import compiler, store
 
 router = APIRouter(prefix="/api/clips", tags=["clips"])
 
@@ -70,7 +71,15 @@ def edit_clip(clip_id: int, body: ClipEdit) -> ClipOut:
         fields["updated_at"] = db.now()
         cols = ", ".join(f"{k}=?" for k in fields)
         with db.db() as conn:
-            conn.execute(f"UPDATE clips SET {cols} WHERE id=?", (*fields.values(), clip_id))
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                conn.execute(f"UPDATE clips SET {cols} WHERE id=?", (*fields.values(), clip_id))
+                if fields.keys() & {"start", "end", "shape", "framing_mode", "manual_crop", "caption_style", "caption_words"}:
+                    store.apply_clip_edit(conn, clip_id)  # the timeline document follows the old editor's change
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
     with db.db() as conn:
         return clip_out(get_clip_row(conn, clip_id))
 
@@ -82,6 +91,20 @@ def render_clip(clip_id: int) -> ClipOut:
         project = get_project_row(conn, clip["project_id"])
     if storage.source_file(storage.project_dir(project)) is None:
         raise fail("source_missing")
+    with db.db() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        try:
+            doc, _, _ = store.load(conn, clip_id)
+            missing = compiler.unsupported(doc)
+            if not missing:
+                store.mark(conn, clip_id, doc, "export")  # a restore point for every export
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
+    if missing:
+        reason = "this version can't export " + ", ".join(missing) + " yet"
+        raise fail("cant_export", status=422, message=reason[:1].upper() + reason[1:] + ".")
     with db.db() as conn:
         conn.execute("UPDATE clips SET draft=NULL, status=CASE WHEN status='rendering' THEN status ELSE 'pending' END,"
                      " error=NULL WHERE id=?", (clip_id,))

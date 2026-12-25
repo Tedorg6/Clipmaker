@@ -41,6 +41,54 @@
     "title": "ActionResult",
     "type": "object"
    },
+   "Animation": {
+    "additionalProperties": false,
+    "properties": {
+     "duration": {
+      "default": 0.3,
+      "exclusiveMinimum": 0.0,
+      "maximum": 5.0,
+      "title": "Duration",
+      "type": "number"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "Animation",
+    "type": "object"
+   },
+   "Animations": {
+    "additionalProperties": false,
+    "properties": {
+     "in": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Animation"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "out": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Animation"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "title": "Animations",
+    "type": "object"
+   },
    "ApiKeyRequest": {
     "properties": {
      "key": {
@@ -56,6 +104,182 @@
     "title": "ApiKeyRequest",
     "type": "object"
    },
+   "AssetRef": {
+    "additionalProperties": false,
+    "description": "A file the timeline uses. \"project\": the video this clip came from. \"library\": something I\nimported (the assets table). \"builtin\": shipped with the app (emoji, fonts, sounds, looks).",
+    "properties": {
+     "kind": {
+      "enum": [
+       "video",
+       "audio",
+       "image",
+       "font"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "libraryId": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Libraryid"
+     },
+     "name": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Name"
+     },
+     "source": {
+      "enum": [
+       "project",
+       "library",
+       "builtin"
+      ],
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "kind",
+     "source"
+    ],
+    "title": "AssetRef",
+    "type": "object"
+   },
+   "AudioItem": {
+    "additionalProperties": false,
+    "properties": {
+     "assetId": {
+      "title": "Assetid",
+      "type": "string"
+     },
+     "duck": {
+      "$ref": "#/components/schemas/Duck"
+     },
+     "fadeIn": {
+      "default": 0.0,
+      "maximum": 10.0,
+      "minimum": 0.0,
+      "title": "Fadein",
+      "type": "number"
+     },
+     "fadeOut": {
+      "default": 0.0,
+      "maximum": 10.0,
+      "minimum": 0.0,
+      "title": "Fadeout",
+      "type": "number"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "sourceIn": {
+      "minimum": 0.0,
+      "title": "Sourcein",
+      "type": "number"
+     },
+     "sourceOut": {
+      "title": "Sourceout",
+      "type": "number"
+     },
+     "start": {
+      "minimum": 0.0,
+      "title": "Start",
+      "type": "number"
+     },
+     "type": {
+      "const": "audio",
+      "default": "audio",
+      "title": "Type",
+      "type": "string"
+     },
+     "volumeDb": {
+      "default": 0.0,
+      "maximum": 12.0,
+      "minimum": -60.0,
+      "title": "Volumedb",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "assetId",
+     "start",
+     "sourceIn",
+     "sourceOut"
+    ],
+    "title": "AudioItem",
+    "type": "object"
+   },
+   "AudioTrack": {
+    "additionalProperties": false,
+    "properties": {
+     "hidden": {
+      "default": false,
+      "title": "Hidden",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/AudioItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "kind": {
+      "const": "audio",
+      "default": "audio",
+      "title": "Kind",
+      "type": "string"
+     },
+     "locked": {
+      "default": false,
+      "title": "Locked",
+      "type": "boolean"
+     },
+     "muted": {
+      "default": false,
+      "title": "Muted",
+      "type": "boolean"
+     },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     },
+     "role": {
+      "default": "music",
+      "enum": [
+       "music",
+       "effects",
+       "voice"
+      ],
+      "title": "Role",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "AudioTrack",
+    "type": "object"
+   },
    "AutoLength": {
     "description": "Clip length chosen per moment (20 to 60 seconds).",
     "properties": {
@@ -67,6 +291,81 @@
      }
     },
     "title": "AutoLength",
+    "type": "object"
+   },
+   "Background": {
+    "additionalProperties": false,
+    "description": "What fills the frame behind a picture that doesn't cover it (Fit layout).",
+    "properties": {
+     "assetId": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Assetid"
+     },
+     "color": {
+      "default": "#000000",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "title": "Color",
+      "type": "string"
+     },
+     "color2": {
+      "default": "#000000",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "title": "Color2",
+      "type": "string"
+     },
+     "type": {
+      "default": "blur",
+      "enum": [
+       "blur",
+       "color",
+       "gradient",
+       "image"
+      ],
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "title": "Background",
+    "type": "object"
+   },
+   "Canvas": {
+    "additionalProperties": false,
+    "properties": {
+     "background": {
+      "$ref": "#/components/schemas/Background"
+     },
+     "fps": {
+      "default": 30.0,
+      "maximum": 60.0,
+      "minimum": 10.0,
+      "title": "Fps",
+      "type": "number"
+     },
+     "height": {
+      "maximum": 4096.0,
+      "minimum": 240.0,
+      "title": "Height",
+      "type": "integer"
+     },
+     "width": {
+      "maximum": 4096.0,
+      "minimum": 240.0,
+      "title": "Width",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "width",
+     "height"
+    ],
+    "title": "Canvas",
     "type": "object"
    },
    "CaptionGroup": {
@@ -311,6 +610,119 @@
      }
     },
     "title": "CaptionStyle",
+    "type": "object"
+   },
+   "CaptionStyleDoc": {
+    "additionalProperties": false,
+    "properties": {
+     "highlightColor": {
+      "default": "#FFD60A",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "title": "Highlightcolor",
+      "type": "string"
+     },
+     "position": {
+      "default": "low",
+      "enum": [
+       "low",
+       "middle",
+       "high"
+      ],
+      "title": "Position",
+      "type": "string"
+     },
+     "preset": {
+      "default": "bold",
+      "enum": [
+       "bold",
+       "clean",
+       "box",
+       "pop",
+       "minimal",
+       "none"
+      ],
+      "title": "Preset",
+      "type": "string"
+     },
+     "size": {
+      "default": 1.0,
+      "maximum": 1.6,
+      "minimum": 0.6,
+      "title": "Size",
+      "type": "number"
+     },
+     "textColor": {
+      "default": "#FFFFFF",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "title": "Textcolor",
+      "type": "string"
+     },
+     "uppercase": {
+      "default": true,
+      "title": "Uppercase",
+      "type": "boolean"
+     }
+    },
+    "title": "CaptionStyleDoc",
+    "type": "object"
+   },
+   "CaptionsRequest": {
+    "properties": {
+     "document": {
+      "additionalProperties": true,
+      "title": "Document",
+      "type": "object"
+     }
+    },
+    "required": [
+     "document"
+    ],
+    "title": "CaptionsRequest",
+    "type": "object"
+   },
+   "CaptionsTrack": {
+    "additionalProperties": false,
+    "properties": {
+     "hidden": {
+      "default": false,
+      "title": "Hidden",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "const": "captions",
+      "default": "captions",
+      "title": "Kind",
+      "type": "string"
+     },
+     "locked": {
+      "default": false,
+      "title": "Locked",
+      "type": "boolean"
+     },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     },
+     "style": {
+      "$ref": "#/components/schemas/CaptionStyleDoc"
+     },
+     "wordEdits": {
+      "additionalProperties": {
+       "type": "string"
+      },
+      "title": "Wordedits",
+      "type": "object"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "CaptionsTrack",
     "type": "object"
    },
    "Chapter": {
@@ -851,6 +1263,38 @@
     "title": "CreateProjectRequest",
     "type": "object"
    },
+   "Crop": {
+    "additionalProperties": false,
+    "description": "Which part of the source fills the frame. \"face\" follows the speaker, \"center\" stays in the middle,\n\"manual\" stays at x, y (the centre of the crop, as fractions of the source width and height).",
+    "properties": {
+     "track": {
+      "default": "face",
+      "enum": [
+       "face",
+       "center",
+       "manual"
+      ],
+      "title": "Track",
+      "type": "string"
+     },
+     "x": {
+      "default": 0.5,
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "X",
+      "type": "number"
+     },
+     "y": {
+      "default": 0.5,
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Y",
+      "type": "number"
+     }
+    },
+    "title": "Crop",
+    "type": "object"
+   },
    "CropKey": {
     "properties": {
      "t": {
@@ -964,6 +1408,62 @@
      "keys_b"
     ],
     "title": "CropSegment",
+    "type": "object"
+   },
+   "Duck": {
+    "additionalProperties": false,
+    "properties": {
+     "amountDb": {
+      "default": -12,
+      "maximum": 0.0,
+      "minimum": -40.0,
+      "title": "Amountdb",
+      "type": "number"
+     },
+     "enabled": {
+      "default": false,
+      "title": "Enabled",
+      "type": "boolean"
+     }
+    },
+    "title": "Duck",
+    "type": "object"
+   },
+   "EffectRef": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "params": {
+      "additionalProperties": {
+       "anyOf": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        },
+        {
+         "type": "boolean"
+        }
+       ]
+      },
+      "title": "Params",
+      "type": "object"
+     },
+     "start": {
+      "default": 0.0,
+      "minimum": 0.0,
+      "title": "Start",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "EffectRef",
     "type": "object"
    },
    "FramingPreviewRequest": {
@@ -1179,6 +1679,68 @@
     "title": "HeatPoint",
     "type": "object"
    },
+   "ImageItem": {
+    "additionalProperties": false,
+    "properties": {
+     "animation": {
+      "$ref": "#/components/schemas/Animations"
+     },
+     "assetId": {
+      "title": "Assetid",
+      "type": "string"
+     },
+     "duration": {
+      "exclusiveMinimum": 0.001,
+      "title": "Duration",
+      "type": "number"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "keyframes": {
+      "additionalProperties": {
+       "items": {
+        "$ref": "#/components/schemas/Keyframe"
+       },
+       "type": "array"
+      },
+      "propertyNames": {
+       "enum": [
+        "x",
+        "y",
+        "scale",
+        "rotation",
+        "opacity"
+       ]
+      },
+      "title": "Keyframes",
+      "type": "object"
+     },
+     "start": {
+      "minimum": 0.0,
+      "title": "Start",
+      "type": "number"
+     },
+     "transform": {
+      "$ref": "#/components/schemas/Transform"
+     },
+     "type": {
+      "const": "image",
+      "default": "image",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "start",
+     "duration",
+     "assetId"
+    ],
+    "title": "ImageItem",
+    "type": "object"
+   },
    "InspectRequest": {
     "properties": {
      "url": {
@@ -1318,6 +1880,60 @@
     "title": "KeyTestResult",
     "type": "object"
    },
+   "Keyframe": {
+    "additionalProperties": false,
+    "properties": {
+     "ease": {
+      "default": "linear",
+      "enum": [
+       "linear",
+       "in",
+       "out",
+       "inOut",
+       "bounce"
+      ],
+      "title": "Ease",
+      "type": "string"
+     },
+     "t": {
+      "minimum": 0.0,
+      "title": "T",
+      "type": "number"
+     },
+     "v": {
+      "title": "V",
+      "type": "number"
+     }
+    },
+    "required": [
+     "t",
+     "v"
+    ],
+    "title": "Keyframe",
+    "type": "object"
+   },
+   "Layout": {
+    "additionalProperties": false,
+    "description": "How the picture fills the frame. \"auto\" lets the app choose per shot (crop to the speaker, both\npeople stacked, or the whole picture over a blurred copy), which is what clips get at first.",
+    "properties": {
+     "crop": {
+      "$ref": "#/components/schemas/Crop"
+     },
+     "mode": {
+      "default": "auto",
+      "enum": [
+       "auto",
+       "full",
+       "fit",
+       "split"
+      ],
+      "title": "Mode",
+      "type": "string"
+     }
+    },
+    "title": "Layout",
+    "type": "object"
+   },
    "LengthEstimate": {
     "properties": {
      "found": {
@@ -1403,6 +2019,48 @@
      "text"
     ],
     "title": "LicenseOut",
+    "type": "object"
+   },
+   "Look": {
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "strength": {
+      "default": 1.0,
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Strength",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "Look",
+    "type": "object"
+   },
+   "Marker": {
+    "additionalProperties": false,
+    "properties": {
+     "note": {
+      "default": "",
+      "maxLength": 200,
+      "title": "Note",
+      "type": "string"
+     },
+     "t": {
+      "minimum": 0.0,
+      "title": "T",
+      "type": "number"
+     }
+    },
+    "required": [
+     "t"
+    ],
+    "title": "Marker",
     "type": "object"
    },
    "MediaInfo": {
@@ -1553,6 +2211,66 @@
      "action_label"
     ],
     "title": "Notice",
+    "type": "object"
+   },
+   "OverlayTrack": {
+    "additionalProperties": false,
+    "properties": {
+     "hidden": {
+      "default": false,
+      "title": "Hidden",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "items": {
+      "items": {
+       "discriminator": {
+        "mapping": {
+         "image": "#/components/schemas/ImageItem",
+         "sticker": "#/components/schemas/StickerItem",
+         "text": "#/components/schemas/TextItem"
+        },
+        "propertyName": "type"
+       },
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/TextItem"
+        },
+        {
+         "$ref": "#/components/schemas/StickerItem"
+        },
+        {
+         "$ref": "#/components/schemas/ImageItem"
+        }
+       ]
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "kind": {
+      "const": "overlay",
+      "default": "overlay",
+      "title": "Kind",
+      "type": "string"
+     },
+     "locked": {
+      "default": false,
+      "title": "Locked",
+      "type": "boolean"
+     },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "OverlayTrack",
     "type": "object"
    },
    "ProjectDetail": {
@@ -1940,6 +2658,58 @@
     "title": "RefindRequest",
     "type": "object"
    },
+   "RegistryEntry": {
+    "properties": {
+     "hidden": {
+      "default": false,
+      "title": "Hidden",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "transition",
+       "look",
+       "effect",
+       "animation"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "settings": {
+      "items": {
+       "$ref": "#/components/schemas/Setting"
+      },
+      "title": "Settings",
+      "type": "array"
+     },
+     "xfade": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Xfade"
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "name"
+    ],
+    "title": "RegistryEntry",
+    "type": "object"
+   },
    "RenameRequest": {
     "properties": {
      "title": {
@@ -1991,6 +2761,90 @@
      "last_word"
     ],
     "title": "Sentence",
+    "type": "object"
+   },
+   "Setting": {
+    "properties": {
+     "choices": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Choices",
+      "type": "array"
+     },
+     "default": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "string"
+       },
+       {
+        "type": "boolean"
+       }
+      ],
+      "title": "Default"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "number",
+       "color",
+       "choice",
+       "toggle"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "max": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Max"
+     },
+     "min": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Min"
+     },
+     "step": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Step"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "kind",
+     "default"
+    ],
+    "title": "Setting",
     "type": "object"
    },
    "SettingsOut": {
@@ -2319,6 +3173,99 @@
     "title": "SetupStatus",
     "type": "object"
    },
+   "SnapshotOut": {
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "duration": {
+      "title": "Duration",
+      "type": "number"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "reason": {
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "reason",
+     "created_at",
+     "duration"
+    ],
+    "title": "SnapshotOut",
+    "type": "object"
+   },
+   "StickerItem": {
+    "additionalProperties": false,
+    "description": "An emoji. Always drawn as a picture, never as a font glyph (libass draws colour emoji as outlines).",
+    "properties": {
+     "animation": {
+      "$ref": "#/components/schemas/Animations"
+     },
+     "duration": {
+      "exclusiveMinimum": 0.001,
+      "title": "Duration",
+      "type": "number"
+     },
+     "emoji": {
+      "maxLength": 16,
+      "minLength": 1,
+      "title": "Emoji",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "keyframes": {
+      "additionalProperties": {
+       "items": {
+        "$ref": "#/components/schemas/Keyframe"
+       },
+       "type": "array"
+      },
+      "propertyNames": {
+       "enum": [
+        "x",
+        "y",
+        "scale",
+        "rotation",
+        "opacity"
+       ]
+      },
+      "title": "Keyframes",
+      "type": "object"
+     },
+     "start": {
+      "minimum": 0.0,
+      "title": "Start",
+      "type": "number"
+     },
+     "transform": {
+      "$ref": "#/components/schemas/Transform"
+     },
+     "type": {
+      "const": "sticker",
+      "default": "sticker",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "start",
+     "duration",
+     "emoji"
+    ],
+    "title": "StickerItem",
+    "type": "object"
+   },
    "StorageOut": {
     "properties": {
      "clips_bytes": {
@@ -2367,6 +3314,26 @@
     "title": "StorageOut",
     "type": "object"
    },
+   "Stroke": {
+    "additionalProperties": false,
+    "properties": {
+     "color": {
+      "default": "#000000",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "title": "Color",
+      "type": "string"
+     },
+     "width": {
+      "default": 0.0,
+      "maximum": 40.0,
+      "minimum": 0.0,
+      "title": "Width",
+      "type": "number"
+     }
+    },
+    "title": "Stroke",
+    "type": "object"
+   },
    "TargetLength": {
     "description": "Clips of about this many seconds (80 to 120 % of it).",
     "properties": {
@@ -2385,6 +3352,236 @@
      "seconds"
     ],
     "title": "TargetLength",
+    "type": "object"
+   },
+   "TextItem": {
+    "additionalProperties": false,
+    "properties": {
+     "animation": {
+      "$ref": "#/components/schemas/Animations"
+     },
+     "duration": {
+      "exclusiveMinimum": 0.001,
+      "title": "Duration",
+      "type": "number"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "keyframes": {
+      "additionalProperties": {
+       "items": {
+        "$ref": "#/components/schemas/Keyframe"
+       },
+       "type": "array"
+      },
+      "propertyNames": {
+       "enum": [
+        "x",
+        "y",
+        "scale",
+        "rotation",
+        "opacity"
+       ]
+      },
+      "title": "Keyframes",
+      "type": "object"
+     },
+     "start": {
+      "minimum": 0.0,
+      "title": "Start",
+      "type": "number"
+     },
+     "style": {
+      "$ref": "#/components/schemas/TextStyle"
+     },
+     "text": {
+      "maxLength": 500,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     },
+     "transform": {
+      "$ref": "#/components/schemas/Transform"
+     },
+     "type": {
+      "const": "text",
+      "default": "text",
+      "title": "Type",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "start",
+     "duration",
+     "text"
+    ],
+    "title": "TextItem",
+    "type": "object"
+   },
+   "TextStyle": {
+    "additionalProperties": false,
+    "properties": {
+     "align": {
+      "default": "center",
+      "enum": [
+       "left",
+       "center",
+       "right"
+      ],
+      "title": "Align",
+      "type": "string"
+     },
+     "bold": {
+      "default": false,
+      "title": "Bold",
+      "type": "boolean"
+     },
+     "fill": {
+      "default": "#FFFFFF",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "title": "Fill",
+      "type": "string"
+     },
+     "font": {
+      "default": "Anton",
+      "title": "Font",
+      "type": "string"
+     },
+     "italic": {
+      "default": false,
+      "title": "Italic",
+      "type": "boolean"
+     },
+     "size": {
+      "default": 96,
+      "maximum": 600.0,
+      "minimum": 8.0,
+      "title": "Size",
+      "type": "number"
+     },
+     "stroke": {
+      "$ref": "#/components/schemas/Stroke"
+     }
+    },
+    "title": "TextStyle",
+    "type": "object"
+   },
+   "TimelineDoc": {
+    "additionalProperties": false,
+    "properties": {
+     "assets": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/AssetRef"
+      },
+      "title": "Assets",
+      "type": "object"
+     },
+     "canvas": {
+      "$ref": "#/components/schemas/Canvas"
+     },
+     "duration": {
+      "default": 0.0,
+      "title": "Duration",
+      "type": "number"
+     },
+     "markers": {
+      "items": {
+       "$ref": "#/components/schemas/Marker"
+      },
+      "title": "Markers",
+      "type": "array"
+     },
+     "schemaVersion": {
+      "const": 1,
+      "default": 1,
+      "title": "Schemaversion",
+      "type": "integer"
+     },
+     "tracks": {
+      "items": {
+       "discriminator": {
+        "mapping": {
+         "audio": "#/components/schemas/AudioTrack",
+         "captions": "#/components/schemas/CaptionsTrack",
+         "overlay": "#/components/schemas/OverlayTrack",
+         "video": "#/components/schemas/VideoTrack"
+        },
+        "propertyName": "kind"
+       },
+       "oneOf": [
+        {
+         "$ref": "#/components/schemas/VideoTrack"
+        },
+        {
+         "$ref": "#/components/schemas/OverlayTrack"
+        },
+        {
+         "$ref": "#/components/schemas/CaptionsTrack"
+        },
+        {
+         "$ref": "#/components/schemas/AudioTrack"
+        }
+       ]
+      },
+      "title": "Tracks",
+      "type": "array"
+     }
+    },
+    "required": [
+     "canvas",
+     "assets",
+     "tracks"
+    ],
+    "title": "TimelineDoc",
+    "type": "object"
+   },
+   "TimelineOut": {
+    "properties": {
+     "clip_id": {
+      "title": "Clip Id",
+      "type": "integer"
+     },
+     "document": {
+      "$ref": "#/components/schemas/TimelineDoc"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "number"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "clip_id",
+     "version",
+     "updated_at",
+     "document"
+    ],
+    "title": "TimelineOut",
+    "type": "object"
+   },
+   "TimelineSave": {
+    "properties": {
+     "document": {
+      "additionalProperties": true,
+      "title": "Document",
+      "type": "object"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "version",
+     "document"
+    ],
+    "title": "TimelineSave",
     "type": "object"
    },
    "Transcript": {
@@ -2470,6 +3667,73 @@
      "sentence_ends"
     ],
     "title": "TranscriptWindow",
+    "type": "object"
+   },
+   "Transform": {
+    "additionalProperties": false,
+    "properties": {
+     "flipX": {
+      "default": false,
+      "title": "Flipx",
+      "type": "boolean"
+     },
+     "flipY": {
+      "default": false,
+      "title": "Flipy",
+      "type": "boolean"
+     },
+     "opacity": {
+      "default": 1.0,
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Opacity",
+      "type": "number"
+     },
+     "rotation": {
+      "default": 0.0,
+      "title": "Rotation",
+      "type": "number"
+     },
+     "scale": {
+      "default": 1.0,
+      "exclusiveMinimum": 0.0,
+      "maximum": 20.0,
+      "title": "Scale",
+      "type": "number"
+     },
+     "x": {
+      "default": 0.5,
+      "title": "X",
+      "type": "number"
+     },
+     "y": {
+      "default": 0.5,
+      "title": "Y",
+      "type": "number"
+     }
+    },
+    "title": "Transform",
+    "type": "object"
+   },
+   "Transition": {
+    "additionalProperties": false,
+    "properties": {
+     "duration": {
+      "exclusiveMinimum": 0.0,
+      "maximum": 2.0,
+      "title": "Duration",
+      "type": "number"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "duration"
+    ],
+    "title": "Transition",
     "type": "object"
    },
    "ValidationError": {
@@ -2582,6 +3846,161 @@
      "is_live"
     ],
     "title": "VideoInfo",
+    "type": "object"
+   },
+   "VideoItem": {
+    "additionalProperties": false,
+    "properties": {
+     "adjust": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Adjust",
+      "type": "object"
+     },
+     "assetId": {
+      "title": "Assetid",
+      "type": "string"
+     },
+     "effects": {
+      "items": {
+       "$ref": "#/components/schemas/EffectRef"
+      },
+      "title": "Effects",
+      "type": "array"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "keepPitch": {
+      "default": true,
+      "title": "Keeppitch",
+      "type": "boolean"
+     },
+     "layout": {
+      "$ref": "#/components/schemas/Layout"
+     },
+     "look": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Look"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "muted": {
+      "default": false,
+      "title": "Muted",
+      "type": "boolean"
+     },
+     "sourceIn": {
+      "minimum": 0.0,
+      "title": "Sourcein",
+      "type": "number"
+     },
+     "sourceOut": {
+      "title": "Sourceout",
+      "type": "number"
+     },
+     "speed": {
+      "default": 1.0,
+      "maximum": 4.0,
+      "minimum": 0.25,
+      "title": "Speed",
+      "type": "number"
+     },
+     "start": {
+      "minimum": 0.0,
+      "title": "Start",
+      "type": "number"
+     },
+     "transitionOut": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Transition"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "type": {
+      "const": "video",
+      "default": "video",
+      "title": "Type",
+      "type": "string"
+     },
+     "volumeDb": {
+      "default": 0.0,
+      "maximum": 12.0,
+      "minimum": -60.0,
+      "title": "Volumedb",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "assetId",
+     "start",
+     "sourceIn",
+     "sourceOut"
+    ],
+    "title": "VideoItem",
+    "type": "object"
+   },
+   "VideoTrack": {
+    "additionalProperties": false,
+    "properties": {
+     "hidden": {
+      "default": false,
+      "title": "Hidden",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/VideoItem"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "kind": {
+      "const": "video",
+      "default": "video",
+      "title": "Kind",
+      "type": "string"
+     },
+     "locked": {
+      "default": false,
+      "title": "Locked",
+      "type": "boolean"
+     },
+     "main": {
+      "default": false,
+      "title": "Main",
+      "type": "boolean"
+     },
+     "muted": {
+      "default": false,
+      "title": "Muted",
+      "type": "boolean"
+     },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "VideoTrack",
     "type": "object"
    },
    "WindowWord": {
@@ -3042,6 +4461,258 @@
     "summary": "Render Clip",
     "tags": [
      "clips"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/snapshots": {
+   "get": {
+    "operationId": "list_snapshots_api_clips__clip_id__snapshots_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/SnapshotOut"
+         },
+         "title": "Response List Snapshots Api Clips  Clip Id  Snapshots Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Snapshots",
+    "tags": [
+     "timeline"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/snapshots/{snapshot_id}/restore": {
+   "post": {
+    "description": "Go back to a restore point. What was there before becomes a restore point itself, so this can be undone.",
+    "operationId": "restore_snapshot_api_clips__clip_id__snapshots__snapshot_id__restore_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "snapshot_id",
+      "required": true,
+      "schema": {
+       "title": "Snapshot Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TimelineOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Restore Snapshot",
+    "tags": [
+     "timeline"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/timeline": {
+   "get": {
+    "operationId": "get_timeline_api_clips__clip_id__timeline_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TimelineOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Timeline",
+    "tags": [
+     "timeline"
+    ]
+   },
+   "put": {
+    "description": "Save a new version. A version that doesn't match the stored one means another window saved first.",
+    "operationId": "save_timeline_api_clips__clip_id__timeline_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TimelineSave"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TimelineOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save Timeline",
+    "tags": [
+     "timeline"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/timeline-captions": {
+   "post": {
+    "description": "The captions of an unsaved document, laid out on timeline time exactly as the export will draw them.",
+    "operationId": "timeline_captions_api_clips__clip_id__timeline_captions_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CaptionsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "anyOf": [
+          {
+           "$ref": "#/components/schemas/CaptionLayout"
+          },
+          {
+           "type": "null"
+          }
+         ],
+         "title": "Response Timeline Captions Api Clips  Clip Id  Timeline Captions Post"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Timeline Captions",
+    "tags": [
+     "timeline"
     ]
    }
   },
@@ -3536,10 +5207,10 @@
     ]
    }
   },
-  "/api/projects/{project_id}/estimate": {
+  "/api/projects/{project_id}/estimate-length": {
    "post": {
     "description": "How many good moments the saved transcript has at a length. Free picking only: nothing is sent anywhere.",
-    "operationId": "estimate_length_api_projects__project_id__estimate_post",
+    "operationId": "estimate_length_api_projects__project_id__estimate_length_post",
     "parameters": [
      {
       "in": "path",
@@ -3930,6 +5601,32 @@
     "summary": "Download Zip",
     "tags": [
      "projects"
+    ]
+   }
+  },
+  "/api/registry": {
+   "get": {
+    "description": "Transitions (and later looks, effects and text animations) the editor can offer.",
+    "operationId": "get_registry_api_registry_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/RegistryEntry"
+         },
+         "title": "Response Get Registry Api Registry Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Registry",
+    "tags": [
+     "timeline"
     ]
    }
   },

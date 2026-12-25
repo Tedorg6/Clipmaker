@@ -17,9 +17,9 @@ from typing import Callable, Optional
 from backend import config, db
 from backend.errors import Cancelled, ClipMakerError, friendly
 from backend.models import (
-    CaptionStyle, Candidate, ClipOptions, CropPlan, MediaInfo, Signals, Transcript, VideoInfo,
+    Candidate, ClipOptions, CropPlan, MediaInfo, Signals, Transcript, VideoInfo,
 )
-from backend.services import proc, storage
+from backend.services import ffmpeg, proc, storage
 
 log = logging.getLogger("clipmaker.runner")
 
@@ -736,38 +736,42 @@ def _render_pending(pid, pdir, media, transcript, cancel, rep: Optional[Reporter
 def make_clip(clip_id: int, pdir: Path, media: MediaInfo, transcript: Transcript,
               cancel: proc.CancelToken, progress: Callable[[float, bool], None] = lambda f, framing: None) -> None:
     """Frame, caption and render one clip. A failure marks only this clip as failed."""
-    from backend.pipeline import captions, framing, render
+    from backend.pipeline import captions, framing, probe, render
+    from backend.timeline import compiler, migrate, store
 
     with db.db() as conn:
         clip = dict(conn.execute("SELECT * FROM clips WHERE id=?", (clip_id,)).fetchone())
+        doc, _, _ = store.load(conn, clip_id)  # a clip from before the editor gets its document here
     src = storage.source_file(pdir)
     try:
         if src is None:
             raise ClipMakerError("source_missing", "the original video is gone")
-        style = CaptionStyle(**db.loads(clip["caption_style"], {}))
-        edits = db.loads(clip.get("caption_words"), {}) or {}
-        out_w, out_h = config.SHAPES[clip["shape"]]
+        out_w, out_h = doc.canvas.width, doc.canvas.height
         progress(0.02, True)
         sig = load_signals(pdir)
-        plan: CropPlan = framing.plan_crop(
-            src, media, clip["start"], clip["end"], out_w, out_h,
-            mode=clip["framing_mode"], manual=db.loads(clip.get("manual_crop")), cancel=cancel,
-            preview=pdir / "preview" / "preview.mp4", scene_cuts=sig.scene_cuts if sig else None,
-        )
-        progress(0.25, False)
+        items = doc.main().items
+        plans: dict[str, CropPlan] = {}
+        for n, it in enumerate(items):
+            mode, manual = migrate.framing_of(it.layout)
+            plans[it.id] = framing.plan_crop(
+                src, media, it.source_in, it.source_out, out_w, out_h, mode=mode, manual=manual, cancel=cancel,
+                preview=pdir / "preview" / "preview.mp4", scene_cuts=sig.scene_cuts if sig else None,
+            )
+            progress(0.02 + 0.23 * (n + 1) / len(items), n + 1 < len(items))
         temp = pdir / "temp" / f"clip{clip_id}"
         shutil.rmtree(temp, ignore_errors=True)
         temp.mkdir(parents=True, exist_ok=True)
-        layout = captions.layout(transcript, clip["start"], clip["end"], out_w, out_h, style, edits)
-        ass_text = captions.build_ass(layout, style)
-        (temp / "captions.ass").write_text(ass_text, encoding="utf-8", newline="\n")
-        srt_text = captions.build_srt(transcript, clip["start"], clip["end"], edits)
+        ctx = compiler.Context(files={"src": src}, media={"src": media}, plans=plans, transcript=transcript,
+                               ffmpeg_major=compiler.ffmpeg_major(ffmpeg.tools().version), tonemap=probe.tonemap_filter(),
+                               has_eq=ffmpeg.has_filter("eq"))
+        # Plain subtitles of what is heard, on the clip's own time (also across cuts).
+        words, origin = compiler.timeline_words(doc, transcript, "src")
+        capt = doc.captions()
+        edits = {str(n): capt.word_edits[str(i)] for n, i in origin.items() if capt and str(i) in capt.word_edits}
+        srt_text = captions.build_srt(words, 0.0, doc.duration, edits)
         out_name = storage.clip_filename(clip["rank"], clip["title"] or f"Clip {clip['rank']}")
-        result = render.render_clip(
-            src, media, temp, clip["start"], clip["end"], out_w, out_h, plan,
-            has_captions=style.preset != "none" and bool(layout.groups), cancel=cancel,
-            on_progress=lambda f: progress(0.25 + 0.75 * f, False),
-        )
+        result = render.render_timeline(doc, ctx, temp, cancel=cancel, on_progress=lambda f: progress(0.25 + 0.75 * f, False))
+        plan = plans[items[0].id]
         clips_dir = pdir / "clips"
         final = clips_dir / out_name
         old = clip.get("output_path")

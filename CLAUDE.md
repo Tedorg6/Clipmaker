@@ -49,8 +49,8 @@ Environment variables: `CLIPMAKER_DATA` (data folder, default `./data`), `CLIPMA
 - **Captions** are laid out once in Python (`pipeline/captions.py`); the editor preview asks the API for
   the same layout and draws it with the same font files, so preview and render match.
 - **Clip boundaries** always start and end on sentence edges. Never join separate parts of a video into
-  one clip and never reorder speech: a clip is one continuous stretch, so nobody appears to say
-  something they didn't.
+  one clip and never reorder speech: a clip the app picks is one continuous stretch, so nobody appears
+  to say something they didn't. Only the user's own edits in the editor make cuts inside a clip.
 
 ## Update 2: a fresh look, a full editor, and a length wheel
 
@@ -138,6 +138,40 @@ The user said "just go" to every recommended answer, so these are decided:
   Longest wheels, the second pushed along). `RefindPanel` is the Results header version (estimate 250 ms after the wheel
   stops, only the newest answer counts). The tick sound is a localStorage switch (`wheel/tick.ts`), off
   by default, in Settings > Appearance.
+
+## Timeline (brief section 6, milestone 5)
+
+- **One document per clip** is the truth for editor, preview and export: `backend/timeline/document.py`
+  (Pydantic, camelCase JSON, `schemaVersion`). Canvas, assets (`src` is always the project's own video),
+  tracks (one main video track, overlay, one captions track, audio), markers. Times are timeline seconds
+  except `sourceIn`/`sourceOut`. The main track is magnetic: items sit end to end, and a transition
+  overlaps the two clips by its length (the next item starts that much earlier), so timeline time is
+  export time. `problems()` lists everything impossible in plain words. TS types are generated from it.
+- **Changing the shape** means bumping `SCHEMA_VERSION` and adding a step to `upgrade.UPGRADES`; a newer
+  document is refused (`TooNew`), never guessed at.
+- **Storage** (`timeline/store.py`): table `timelines` (one row per clip, `version` +1 on every save; a
+  save from an older version gets 409 `edit_conflict`) and `snapshots` (an automatic restore point at
+  most every 5 minutes, holding the state before the change; restoring first saves "before restore").
+  An old clip gets its document the first time anything asks (`migrate.from_clip`). Saving a document
+  also writes the old clip fields (`migrate.clip_fields`); the old editor's PATCH is carried into the
+  document (`store.apply_clip_edit`). Database migration 2 copies the database to
+  `clipmaker-before-editor.db` first.
+- **Export** (`timeline/compiler.py`): `compile_export(doc, Context, Encoder)` is pure and returns args,
+  graph and the files ffmpeg reads (graph.txt via `-filter_complex_script`, or `-/filter_complex` on
+  ffmpeg 7+; captions.ass; crop*.cmd). Each main item is its own input (`-ss`/`-t`), framed with the same
+  filters old clips used, then speed, `fps`, exact length (`tpad` + `trim`), joined with `concat` or
+  `xfade` (offset = the next item's start). Sound: 48 kHz first, 10 ms fades at plain cuts, `atempo`
+  steps of at most 2x, `amix normalize=0`, two-pass loudnorm (`measure=True` is the first pass).
+  Anything a later milestone adds raises `CompileError` naming it. Golden files in `tests/golden/`
+  (`UPDATE_GOLDEN=1` to rewrite, then read the diff). `pipeline/render.render_timeline` runs it with the
+  hardware-encoder fallback; `runner.make_clip` works out the framing per main item and renders.
+- **The old renderer is gone** from the app; a frozen copy in `tests/legacy_render.py` is the reference
+  for `tests/test_timeline_render.py` (SSIM old versus timeline, must average above 0.98; it is 1.0).
+- **Registry** (`timeline/registry.py`, `GET /api/registry`): transitions so far (xfade names); looks,
+  effects and animations join in milestone 8 with preview code and the parity test.
+- **Routes:** `GET/PUT /api/clips/{id}/timeline` (`{version, document}`), `GET /api/clips/{id}/snapshots`,
+  `POST /api/clips/{id}/snapshots/{sid}/restore`. Tables `assets`, `templates` and `exports` exist for
+  later milestones.
 
 ## Rules (from the brief, section 16)
 
