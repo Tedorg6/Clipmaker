@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { api, toFriendly, uploadFile, type ClipOptions, type FriendlyError, type ProjectSummary, type VideoInfo } from "../api/client";
-import OptionsRow, { DEFAULT_OPTIONS } from "../components/OptionsRow";
+import OptionsRow, { DEFAULT_OPTIONS, clipLengthOf } from "../components/OptionsRow";
+import LengthPicker from "../wheel/LengthPicker";
 import { Button, ErrorPanel, Field, Input, Notice, ProgressBar, Skeleton, Spinner, Thumb, toast } from "../ui";
 import { aiEstimate, formatDuration, formatLongDuration, formatMoney, looksLikeLink, parseTime } from "../format";
 import { Link, navigate } from "../router";
@@ -25,13 +26,15 @@ export default function Home() {
   const inputRef = useRef<HTMLInputElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const checkSeq = useRef(0);
+  const touched = useRef(false);
 
   useEffect(() => {
     inputRef.current?.focus();
     api
       .settings()
       .then((s) => {
-        setOptions({ ...DEFAULT_OPTIONS, ...s.default_options });
+        // The saved choices, unless a choice was already made here while they loaded.
+        if (!touched.current) setOptions({ ...DEFAULT_OPTIONS, ...s.default_options });
         const m = s.ai_models.find((x) => x.key === s.ai_model);
         if (s.picking_mode === "ai" && s.has_api_key && m) setAiModel({ per_hour: Number(m.per_hour), per_10_min: Number(m.per_10_min) });
       })
@@ -40,9 +43,10 @@ export default function Home() {
   }, []);
 
   const changeOptions = (o: ClipOptions) => {
+    touched.current = true;
     setOptions(o);
-    const { length, count, shape, caption_style } = o;
-    api.saveSettings({ default_options: { length, count, shape, caption_style } }).catch(() => undefined);
+    const { length, clip_length, count, shape, caption_style } = o;
+    api.saveSettings({ default_options: { length, clip_length, count, shape, caption_style } }).catch(() => undefined);
   };
 
   // One request per link: the check while typing and the check when pressing Make clips share it.
@@ -209,7 +213,8 @@ export default function Home() {
         </div>
       )}
       <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6 sm:pt-16">
-        <div className="max-w-3xl">
+        <div className="grid grid-cols-1 gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,48rem)_auto] lg:grid-rows-[auto_1fr] lg:justify-between">
+          <div className="lg:col-start-1">
           <h1 className="font-display text-3xl font-semibold sm:text-4xl" style={{ fontStretch: "88%" }}>
             Turn a long video into clips
           </h1>
@@ -341,10 +346,16 @@ export default function Home() {
             {error && <ErrorPanel error={error} onAction={onAction} />}
           </div>
 
-          <div className="mt-5">
-            <OptionsRow value={options} onChange={changeOptions} />
           </div>
-          <p className="mt-5 text-sm text-muted">Use videos you own or have permission to use.</p>
+
+          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:pt-2">
+            <LengthPicker value={clipLengthOf(options)} onChange={(l) => changeOptions({ ...options, clip_length: l })} />
+          </div>
+
+          <div className="lg:col-start-1 lg:row-start-2">
+            <OptionsRow value={options} onChange={changeOptions} showLength={false} />
+            <p className="mt-5 text-sm text-muted">Use videos you own or have permission to use.</p>
+          </div>
         </div>
 
         <section aria-labelledby="recent-title" className="mt-16">

@@ -29,6 +29,8 @@ import {
 } from "../ui";
 import { CAPTION_HIGHLIGHT_DEFAULT, CAPTION_HIGHLIGHTS } from "../content/colors";
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from "../theme";
+import LengthPicker from "../wheel/LengthPicker";
+import type { ClipLength } from "../wheel/physics";
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -69,6 +71,8 @@ export default function Styleguide() {
   const [tab, setTab] = useState("text");
   const [dialog, setDialog] = useState(false);
   const [name, setName] = useState("");
+  const [length, setLength] = useState<ClipLength>({ mode: "target", seconds: 30 });
+  const [range, setRange] = useState<ClipLength>({ mode: "range", min: 20, max: 45 });
 
   return (
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6">
@@ -276,6 +280,13 @@ export default function Styleguide() {
         >
           Its clips and edits are deleted too. This can't be undone.
         </Dialog>
+      </Section>
+
+      <Section title="Length wheel">
+        <div className="flex flex-wrap gap-x-12 gap-y-8">
+          <LengthPicker value={length} onChange={setLength} />
+          <LengthPicker value={range} onChange={setRange} title="As a range" />
+        </div>
       </Section>
 
       <Section title="Progress and loading">

@@ -10,6 +10,23 @@ from backend import config
 from backend.models import Candidate, Transcript
 
 
+def length_bounds(options) -> tuple[float, float]:
+    """Shortest and longest clip, in seconds, for the chosen length (the wheel, or an older project's choice)."""
+    cl = options.clip_length
+    if cl is None:
+        return config.LENGTHS.get(options.length, config.LENGTHS["auto"])
+    if cl.mode == "auto":
+        return config.LENGTHS["auto"]
+    if cl.mode == "target":
+        lo_f, hi_f = config.TARGET_SPREAD
+        return cl.seconds * lo_f, cl.seconds * hi_f
+    lo, hi = float(cl.min), float(cl.max)
+    if hi - lo < 0.2 * lo:  # (nearly) equal ends: leave a little room so clips can end on whole sentences
+        mid = (lo + hi) / 2
+        lo, hi = mid * 0.9, mid * 1.1
+    return lo, hi
+
+
 def target_count(count: Union[str, int], seconds: float, lo: float, hi: float) -> int:
     """How many clips to make. "auto" is about one per four minutes, between 3 and 12."""
     if count != "auto":

@@ -32,6 +32,8 @@ STEP_LABELS = {
     "framing": "Framing the shots",
     "render": "Making your clips",
 }
+# Jobs that work on the whole project (one at a time, shown on the project's page).
+PROJECT_JOBS = ("process", "more", "refind")
 # Share of the progress bar for each stage.
 WEIGHTS = {"fetch": 0.15, "prepare": 0.08, "transcribe": 0.42, "select": 0.05, "clips": 0.30}
 
@@ -44,7 +46,7 @@ def enqueue(project_id: int, kind: str, clip_id: Optional[int] = None, params: O
             "INSERT INTO jobs(project_id, clip_id, kind, status, params, created_at) VALUES(?,?,?,?,?,?)",
             (project_id, clip_id, kind, "queued", db.dumps(params or {}), db.now()),
         )
-        if kind in ("process", "more"):
+        if kind in PROJECT_JOBS:
             conn.execute(
                 "UPDATE projects SET status='queued', error=NULL, updated_at=? WHERE id=?",
                 (db.now(), project_id),
@@ -94,7 +96,7 @@ def mark_interrupted() -> None:
         rows = conn.execute("SELECT id, project_id, kind, clip_id FROM jobs WHERE status='running'").fetchall()
         for r in rows:
             conn.execute("UPDATE jobs SET status='interrupted', finished_at=? WHERE id=?", (db.now(), r["id"]))
-            if r["kind"] in ("process", "more"):
+            if r["kind"] in PROJECT_JOBS:
                 conn.execute(
                     "UPDATE projects SET status='interrupted', error=?, updated_at=? WHERE id=?",
                     (err, db.now(), r["project_id"]),
@@ -216,6 +218,8 @@ def run_job(job: dict) -> None:
             process_project(job, cancel)
         elif kind == "more":
             find_more(job, cancel)
+        elif kind == "refind":
+            refind(job, cancel)
         elif kind == "render":
             render_one(job, cancel)
         else:
@@ -223,20 +227,20 @@ def run_job(job: dict) -> None:
         _finish(job, "done")
     except Cancelled:
         _finish(job, "cancelled")
-        if kind in ("process", "more"):
+        if kind in PROJECT_JOBS:
             _set_project(job["project_id"], status="cancelled", error=friendly("cancelled").model_dump())
         if kind == "render" and job.get("clip_id"):
             _reset_clip_after_cancel(job["clip_id"])
     except ClipMakerError as exc:
         log.warning("job %s failed: %s", job["id"], exc)
         _finish(job, "failed", exc.friendly.model_dump())
-        if kind in ("process", "more"):
+        if kind in PROJECT_JOBS:
             _set_project(job["project_id"], status="failed", error=exc.friendly.model_dump())
     except Exception as exc:  # anything unexpected still becomes a friendly message
         log.exception("job %s crashed", job["id"])
         err = friendly("unexpected", details="".join(traceback.format_exception(exc))).model_dump()
         _finish(job, "failed", err)
-        if kind in ("process", "more"):
+        if kind in PROJECT_JOBS:
             _set_project(job["project_id"], status="failed", error=err)
     finally:
         try:
@@ -444,6 +448,96 @@ def process_project(job: dict, cancel: proc.CancelToken) -> None:
     _finish_project(pid)
 
 
+def _clip_rows(pid: int) -> tuple[list[dict], list[dict]]:
+    """A project's clips, split into those the person edited and the rest. Edited means: a saved edit (a
+    new version, or one waiting to be made: only edits queue a render job), an unsaved draft, or a clip
+    being made right now. Re-find keeps the edited ones and replaces the rest."""
+    with db.db() as conn:
+        rows = [dict(r) for r in conn.execute("SELECT * FROM clips WHERE project_id=?", (pid,))]
+        rendered = {r[0] for r in conn.execute("SELECT DISTINCT clip_id FROM jobs WHERE project_id=? AND kind='render'", (pid,))}
+    edited = [r for r in rows if (r.get("version") or 0) > 1 or r.get("draft") or r.get("status") == "rendering" or r["id"] in rendered]
+    ids = {r["id"] for r in edited}
+    return edited, [r for r in rows if r["id"] not in ids]
+
+
+def _candidates_at(pdir: Path, media: MediaInfo, transcript: Transcript, options: ClipOptions, exclude: list[Candidate], cap: int) -> list[Candidate]:
+    """Free picking only (no AI, nothing sent anywhere), from the saved transcript and measurements."""
+    from backend.pipeline import boundaries, select_free
+
+    sig = load_signals(pdir)
+    if sig is None:
+        return []
+    lo, hi = boundaries.length_bounds(options)
+    start, end = _range(options, media.duration)
+    if transcript.no_speech:
+        candidates = select_free.select_visual(sig, media.duration, lo, hi, start, end)
+    else:
+        candidates = [boundaries.snap(c, transcript, lo, hi, start, end) for c in select_free.select_free(transcript, sig, lo, hi, start, end)]
+    candidates = [c for c in candidates if c is not None]
+    return boundaries.choose(candidates, cap, existing=exclude, min_score=config.MIN_GOOD_SCORE)
+
+
+def estimate_length(project: dict, options: ClipOptions) -> dict:
+    """How many good moments there are at this length, and what Re-find would replace and keep."""
+    from backend.pipeline import boundaries
+
+    pdir = storage.project_dir(project)
+    media = load_media(pdir)
+    transcript = load_transcript(pdir)
+    if media is None or transcript is None:
+        raise ClipMakerError("source_missing", "project analysis files are missing")
+    kept, gone = _clip_rows(project["id"])
+    lo, hi = boundaries.length_bounds(options)
+    start, end = _range(options, media.duration)
+    target = boundaries.target_count(options.count, end - start, lo, hi)
+    found = _candidates_at(pdir, media, transcript, options, [Candidate(start=r["start"], end=r["end"]) for r in kept], cap=max(15, target))
+    return {"found": len(found), "will_make": min(len(found), target), "replaces": len(gone), "keeps": len(kept),
+            "min_seconds": round(lo, 1), "max_seconds": round(hi, 1)}
+
+
+def refind(job: dict, cancel: proc.CancelToken) -> None:
+    """Find clips again at a new length from the saved transcript. Clips the person edited stay; the others
+    are replaced, but only once new moments are found (if none are, nothing changes)."""
+    project = _project(job["project_id"])
+    pid = project["id"]
+    pdir = storage.project_dir(project)
+    media = load_media(pdir)
+    transcript = load_transcript(pdir)
+    if media is None or transcript is None:
+        raise ClipMakerError("source_missing", "project analysis files are missing")
+    options = ClipOptions(**db.loads(project["options"], {}))
+    settings = db.all_settings()
+    rep = Reporter(job["id"], pid, {"select": 0.15, "clips": 0.85}, max(media.duration, 1))
+    _set_project(pid, status="working", error=None)
+    rep.stage("select")
+    kept, gone = _clip_rows(pid)
+    exclude = [Candidate(start=r["start"], end=r["end"]) for r in kept]
+    candidates = _select(pid, pdir, media, transcript, options, settings, cancel, rep, exclude=exclude, want=None)
+    if not candidates:
+        _add_notice(pid, "I found no strong moments at this length, so your clips are unchanged.")
+    else:
+        with db.db() as conn:
+            for r in gone:
+                conn.execute("DELETE FROM clips WHERE id=?", (r["id"],))
+        for r in gone:
+            for key in ("output_path", "srt_path"):
+                if r.get(key):
+                    Path(r[key]).unlink(missing_ok=True)
+            if r.get("output_path"):
+                Path(r["output_path"]).with_suffix(".jpg").unlink(missing_ok=True)
+        _create_clips(pid, candidates, options, transcript, start_rank=len(kept) + len(gone) + 1)
+        # Best first again, the edited clips included.
+        with db.db() as conn:
+            ids = [r["id"] for r in conn.execute("SELECT id FROM clips WHERE project_id=? ORDER BY score DESC, start", (pid,))]
+            for rank, cid in enumerate(ids, start=1):
+                conn.execute("UPDATE clips SET rank=? WHERE id=?", (rank, cid))
+    rep.finish_stage(media_seconds=0)
+    rep.stage("clips", step=STEP_LABELS["framing"])
+    _render_pending(pid, pdir, media, transcript, cancel, rep)
+    rep.finish_stage(media_seconds=0)
+    _finish_project(pid)
+
+
 def _finish_project(pid: int) -> None:
     with db.db() as conn:
         failed = conn.execute("SELECT COUNT(*) FROM clips WHERE project_id=? AND status='failed'", (pid,)).fetchone()[0]
@@ -547,7 +641,7 @@ def _select(pid, pdir, media, transcript, options, settings, cancel, rep, exclud
         )
         _save(pdir / "signals.json", sig)
     rep.update(0.5, "Picking the best moments")
-    lo, hi = config.LENGTHS[options.length]
+    lo, hi = boundaries.length_bounds(options)
     start, end = _range(options, media.duration)
     target = want or boundaries.target_count(options.count, end - start, lo, hi)
 
@@ -577,7 +671,9 @@ def _select_ai(pid, transcript, sig, options, settings, target, exclude, cancel)
         return []
     model_key = settings.get("ai_model") or config.AI_DEFAULT_MODEL
     model = config.AI_MODELS.get(model_key, config.AI_MODELS[config.AI_DEFAULT_MODEL])["id"]
-    lo, hi = config.LENGTHS[options.length]
+    from backend.pipeline import boundaries
+
+    lo, hi = boundaries.length_bounds(options)
     start, end = _range(options, transcript.duration)
     try:
         result = select_ai.select_ai(transcript, sig, lo, hi, target, model=model, api_key=key, start=start, end=end,

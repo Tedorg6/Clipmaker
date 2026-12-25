@@ -22,12 +22,16 @@ the same file; it starts in seconds.
 
 1. Paste a video link and press **Make clips**, or drop a video file on the page (mp4, mov, mkv,
    webm). A file works just as well as a link, so use one when a link fails.
-2. **Options** sets clip length, number of clips, shape and caption style. You can skip it.
-   **Only use part of the video** picks a time range.
+2. Turn the **Clip length** wheel beside the link box to choose how long clips are (Auto, or about
+   10 seconds to 3 minutes; **Between** gives a range). Scroll on it, drag it, click a length or
+   type one. The row under the link box sets the number of clips, shape and caption style. You can
+   skip all of it. **Only use part of the video** picks a time range.
 3. You can leave while it works and come back from the **Library**. **Cancel** stops everything;
    **Carry on** continues later.
 4. Press **Download** on a clip, or **Download all** for a zip. **Find more clips** is quick: it
-   doesn't listen to the video again.
+   doesn't listen to the video again. So is **Find clips at this length**: turn the wheel at the top
+   of the clips to see how many good clips there are at another length, then make them. Clips you
+   edited always stay.
 
 Press **Edit** on a clip to change it. The phone preview shows changes straight away.
 **Trim:** drag the handles, use −0.1 s / +0.1 s, or click a word to start or end there.

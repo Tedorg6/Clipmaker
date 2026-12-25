@@ -21,7 +21,7 @@ from backend.api.common import (
 )
 from backend.errors import ClipMakerError
 from backend.models import (
-    ActionResult, ClipOptions, CreateProjectRequest, InspectRequest, InspectResult, MoreRequest,
+    ActionResult, ClipOptions, CreateProjectRequest, InspectRequest, InspectResult, LengthEstimate, LengthRequest, MoreRequest, RefindRequest,
     ProjectDetail, ProjectSummary, RenameRequest, Transcript, TranscriptWindow, VideoInfo, WindowWord,
 )
 from backend.pipeline import fetch, runner
@@ -213,13 +213,61 @@ def resume_project(project_id: int) -> ProjectDetail:
     with db.db() as conn:
         row = get_project_row(conn, project_id)
         busy = conn.execute(
-            "SELECT COUNT(*) FROM jobs WHERE project_id=? AND kind IN ('process','more') AND status IN ('queued','running')",
+            "SELECT COUNT(*) FROM jobs WHERE project_id=? AND kind IN ('process','more','refind') AND status IN ('queued','running')",
             (project_id,),
         ).fetchone()[0]
     if not busy:
         if row["source_type"] == "file" and storage.source_file(storage.project_dir(row)) is None:
             raise fail("source_missing")
         runner.enqueue(project_id, "process")
+    with db.db() as conn:
+        return project_detail(conn, get_project_row(conn, project_id))
+
+
+def _busy(conn, project_id: int) -> bool:
+    return conn.execute(
+        "SELECT COUNT(*) FROM jobs WHERE project_id=? AND kind IN ('process','more','refind') AND status IN ('queued','running')",
+        (project_id,),
+    ).fetchone()[0] > 0
+
+
+@router.post("/projects/{project_id}/estimate-length", response_model=LengthEstimate)
+def estimate_length(project_id: int, body: LengthRequest) -> LengthEstimate:
+    """How many good moments the saved transcript has at a length. Free picking only: nothing is sent anywhere."""
+    with db.db() as conn:
+        row = get_project_row(conn, project_id)
+    if not (storage.project_dir(row) / "transcript.json").exists():
+        raise fail("unexpected", message="This video hasn't been listened to yet.")
+    options = ClipOptions(**db.loads(row["options"], {})).model_copy(update={"clip_length": body.clip_length})
+    try:
+        return LengthEstimate(**runner.estimate_length(row, options))
+    except ClipMakerError as exc:
+        raise fail_with(exc.friendly)
+
+
+@router.post("/projects/{project_id}/refind", response_model=ProjectDetail)
+def refind_clips(project_id: int, body: RefindRequest) -> ProjectDetail:
+    """Find clips again at a new length from the saved transcript (no new listening)."""
+    with db.db() as conn:
+        row = get_project_row(conn, project_id)
+        busy = _busy(conn, project_id)
+    pdir = storage.project_dir(row)
+    if not (pdir / "transcript.json").exists():
+        raise fail("unexpected", message="This video hasn't been listened to yet.")
+    if storage.source_file(pdir) is None:
+        raise fail("source_missing")
+    if busy:
+        raise fail("unexpected", status=409, message="ClipMaker is still working on this video. Wait until it's done, then try again.")
+    if db.all_settings().get("picking_mode") == "ai" and not body.ai_cost_ok:
+        raise fail("unexpected", status=409, message="In AI mode this costs money. Confirm the cost first.")
+    options = ClipOptions(**db.loads(row["options"], {}))
+    update: dict = {"clip_length": body.clip_length}
+    if body.count is not None:
+        update["count"] = body.count
+    options = options.model_copy(update=update)
+    with db.db() as conn:
+        conn.execute("UPDATE projects SET options=?, updated_at=? WHERE id=?", (options.model_dump_json(), db.now(), project_id))
+    runner.enqueue(project_id, "refind")
     with db.db() as conn:
         return project_detail(conn, get_project_row(conn, project_id))
 

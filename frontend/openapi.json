@@ -56,6 +56,19 @@
     "title": "ApiKeyRequest",
     "type": "object"
    },
+   "AutoLength": {
+    "description": "Clip length chosen per moment (20 to 60 seconds).",
+    "properties": {
+     "mode": {
+      "const": "auto",
+      "default": "auto",
+      "title": "Mode",
+      "type": "string"
+     }
+    },
+    "title": "AutoLength",
+    "type": "object"
+   },
    "CaptionGroup": {
     "properties": {
      "end": {
@@ -499,6 +512,35 @@
       ],
       "title": "Caption Style",
       "type": "string"
+     },
+     "clip_length": {
+      "anyOf": [
+       {
+        "discriminator": {
+         "mapping": {
+          "auto": "#/components/schemas/AutoLength",
+          "range": "#/components/schemas/RangeLength",
+          "target": "#/components/schemas/TargetLength"
+         },
+         "propertyName": "mode"
+        },
+        "oneOf": [
+         {
+          "$ref": "#/components/schemas/AutoLength"
+         },
+         {
+          "$ref": "#/components/schemas/TargetLength"
+         },
+         {
+          "$ref": "#/components/schemas/RangeLength"
+         }
+        ]
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Clip Length"
      },
      "count": {
       "anyOf": [
@@ -1276,6 +1318,75 @@
     "title": "KeyTestResult",
     "type": "object"
    },
+   "LengthEstimate": {
+    "properties": {
+     "found": {
+      "title": "Found",
+      "type": "integer"
+     },
+     "keeps": {
+      "title": "Keeps",
+      "type": "integer"
+     },
+     "max_seconds": {
+      "title": "Max Seconds",
+      "type": "number"
+     },
+     "min_seconds": {
+      "title": "Min Seconds",
+      "type": "number"
+     },
+     "replaces": {
+      "title": "Replaces",
+      "type": "integer"
+     },
+     "will_make": {
+      "title": "Will Make",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "found",
+     "will_make",
+     "replaces",
+     "keeps",
+     "min_seconds",
+     "max_seconds"
+    ],
+    "title": "LengthEstimate",
+    "type": "object"
+   },
+   "LengthRequest": {
+    "properties": {
+     "clip_length": {
+      "discriminator": {
+       "mapping": {
+        "auto": "#/components/schemas/AutoLength",
+        "range": "#/components/schemas/RangeLength",
+        "target": "#/components/schemas/TargetLength"
+       },
+       "propertyName": "mode"
+      },
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/AutoLength"
+       },
+       {
+        "$ref": "#/components/schemas/TargetLength"
+       },
+       {
+        "$ref": "#/components/schemas/RangeLength"
+       }
+      ],
+      "title": "Clip Length"
+     }
+    },
+    "required": [
+     "clip_length"
+    ],
+    "title": "LengthRequest",
+    "type": "object"
+   },
    "LicenseOut": {
     "properties": {
      "name": {
@@ -1753,6 +1864,82 @@
     "title": "ProjectSummary",
     "type": "object"
    },
+   "RangeLength": {
+    "description": "Clips between two lengths.",
+    "properties": {
+     "max": {
+      "title": "Max",
+      "type": "integer"
+     },
+     "min": {
+      "title": "Min",
+      "type": "integer"
+     },
+     "mode": {
+      "const": "range",
+      "default": "range",
+      "title": "Mode",
+      "type": "string"
+     }
+    },
+    "required": [
+     "min",
+     "max"
+    ],
+    "title": "RangeLength",
+    "type": "object"
+   },
+   "RefindRequest": {
+    "properties": {
+     "ai_cost_ok": {
+      "default": false,
+      "title": "Ai Cost Ok",
+      "type": "boolean"
+     },
+     "clip_length": {
+      "discriminator": {
+       "mapping": {
+        "auto": "#/components/schemas/AutoLength",
+        "range": "#/components/schemas/RangeLength",
+        "target": "#/components/schemas/TargetLength"
+       },
+       "propertyName": "mode"
+      },
+      "oneOf": [
+       {
+        "$ref": "#/components/schemas/AutoLength"
+       },
+       {
+        "$ref": "#/components/schemas/TargetLength"
+       },
+       {
+        "$ref": "#/components/schemas/RangeLength"
+       }
+      ],
+      "title": "Clip Length"
+     },
+     "count": {
+      "anyOf": [
+       {
+        "const": "auto",
+        "type": "string"
+       },
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Count"
+     }
+    },
+    "required": [
+     "clip_length"
+    ],
+    "title": "RefindRequest",
+    "type": "object"
+   },
    "RenameRequest": {
     "properties": {
      "title": {
@@ -2178,6 +2365,26 @@
      "projects_dir"
     ],
     "title": "StorageOut",
+    "type": "object"
+   },
+   "TargetLength": {
+    "description": "Clips of about this many seconds (80 to 120 % of it).",
+    "properties": {
+     "mode": {
+      "const": "target",
+      "default": "target",
+      "title": "Mode",
+      "type": "string"
+     },
+     "seconds": {
+      "title": "Seconds",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "seconds"
+    ],
+    "title": "TargetLength",
     "type": "object"
    },
    "Transcript": {
@@ -3329,6 +3536,59 @@
     ]
    }
   },
+  "/api/projects/{project_id}/estimate": {
+   "post": {
+    "description": "How many good moments the saved transcript has at a length. Free picking only: nothing is sent anywhere.",
+    "operationId": "estimate_length_api_projects__project_id__estimate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LengthRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LengthEstimate"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Estimate Length",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
   "/api/projects/{project_id}/events": {
    "get": {
     "description": "Server-sent events: a fresh project snapshot whenever something changes.",
@@ -3417,6 +3677,59 @@
      }
     },
     "summary": "More Clips",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
+  "/api/projects/{project_id}/refind": {
+   "post": {
+    "description": "Find clips again at a new length from the saved transcript (no new listening).",
+    "operationId": "refind_clips_api_projects__project_id__refind_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RefindRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProjectDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Refind Clips",
     "tags": [
      "projects"
     ]

@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from typing import Literal, Optional, Union
+from typing import Annotated, Literal, Optional, Union
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 Length = Literal["auto", "short", "medium", "long"]
 Shape = Literal["9:16", "1:1", "4:5", "16:9"]
@@ -109,7 +109,57 @@ class CaptionStyle(BaseModel):
     uppercase: bool = True
 
 
+def _on_wheel(v: int) -> int:
+    from backend import config
+
+    if v not in config.WHEEL_SECONDS:
+        raise ValueError(f"{v} seconds is not one of the lengths on the wheel")
+    return v
+
+
+class AutoLength(BaseModel):
+    """Clip length chosen per moment (20 to 60 seconds)."""
+
+    mode: Literal["auto"] = "auto"
+
+
+class TargetLength(BaseModel):
+    """Clips of about this many seconds (80 to 120 % of it)."""
+
+    mode: Literal["target"] = "target"
+    seconds: int
+
+    @field_validator("seconds")
+    @classmethod
+    def _check(cls, v: int) -> int:
+        return _on_wheel(v)
+
+
+class RangeLength(BaseModel):
+    """Clips between two lengths."""
+
+    mode: Literal["range"] = "range"
+    min: int
+    max: int
+
+    @field_validator("min", "max")
+    @classmethod
+    def _check(cls, v: int) -> int:
+        return _on_wheel(v)
+
+    @model_validator(mode="after")
+    def _ordered(self) -> "RangeLength":
+        if self.max < self.min:
+            raise ValueError("the longest length can't be shorter than the shortest")
+        return self
+
+
+ClipLength = Annotated[Union[AutoLength, TargetLength, RangeLength], Field(discriminator="mode")]
+
+
 class ClipOptions(BaseModel):
+    # The length wheel's choice. Older projects only have `length` (auto, short, medium, long).
+    clip_length: Optional[ClipLength] = None
     length: Length = "auto"
     count: Count = "auto"
     shape: Shape = "9:16"
@@ -211,6 +261,26 @@ class RenameRequest(BaseModel):
 
 class MoreRequest(BaseModel):
     count: int = Field(5, ge=1, le=15)
+
+
+class LengthRequest(BaseModel):
+    clip_length: ClipLength
+
+
+class RefindRequest(BaseModel):
+    clip_length: ClipLength
+    count: Optional[Count] = None
+    # In AI mode, finding clips again costs money: the page shows the cost and sends this once it's accepted.
+    ai_cost_ok: bool = False
+
+
+class LengthEstimate(Out):
+    found: int  # good moments at this length, up to 15
+    will_make: int  # how many Re-find would make with the video's clip count
+    replaces: int  # clips that weren't edited, which Re-find replaces
+    keeps: int  # edited clips, which stay
+    min_seconds: float
+    max_seconds: float
 
 
 class JobOut(Out):

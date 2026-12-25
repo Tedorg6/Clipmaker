@@ -3,6 +3,7 @@ import { api, toFriendly, type ClipOut, type FriendlyError, type ProjectDetail }
 import ClipCard from "../components/ClipCard";
 import ProgressStrip from "../components/ProgressStrip";
 import { Check, Circle, Download, Plus } from "lucide-react";
+import RefindPanel from "../components/RefindPanel";
 import { AnchorButton, Button, Panel, Dialog, EmptyState, ErrorPanel, LinkButton, Notice, ProgressBar, Segmented, Spinner, toast } from "../ui";
 import { formatDuration, formatEta } from "../format";
 import { useProject } from "../hooks/useProject";
@@ -237,7 +238,8 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <div className="grid grid-cols-1 gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_auto]">
+        <div className="flex min-w-0 flex-col items-start gap-5">
         <div className="min-w-0">
           <h1 className="font-display line-clamp-2 text-2xl font-semibold sm:text-3xl">{project.title || "Your clips"}</h1>
           <p className="tabular mt-1 text-base text-muted">
@@ -255,6 +257,12 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
             Find more clips
           </Button>
         </div>
+        </div>
+        {project.has_transcript && (
+          <div>
+            <RefindPanel project={project} working={working} />
+          </div>
+        )}
       </div>
 
       {working && (

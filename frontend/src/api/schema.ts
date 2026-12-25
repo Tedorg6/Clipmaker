@@ -299,6 +299,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Estimate Length
+         * @description How many good moments the saved transcript has at a length. Free picking only: nothing is sent anywhere.
+         */
+        post: operations["estimate_length_api_projects__project_id__estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/events": {
         parameters: {
             query?: never;
@@ -330,6 +350,26 @@ export interface paths {
         put?: never;
         /** More Clips */
         post: operations["more_clips_api_projects__project_id__more_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/refind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refind Clips
+         * @description Find clips again at a new length from the saved transcript (no new listening).
+         */
+        post: operations["refind_clips_api_projects__project_id__refind_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -608,6 +648,17 @@ export interface components {
             /** Key */
             key: string;
         };
+        /**
+         * AutoLength
+         * @description Clip length chosen per moment (20 to 60 seconds).
+         */
+        AutoLength: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "auto";
+        };
         /** CaptionGroup */
         CaptionGroup: {
             /** End */
@@ -794,6 +845,8 @@ export interface components {
              * @enum {string}
              */
             caption_style?: "bold" | "clean" | "box" | "pop" | "minimal" | "none";
+            /** Clip Length */
+            clip_length?: (components["schemas"]["AutoLength"] | components["schemas"]["TargetLength"] | components["schemas"]["RangeLength"]) | null;
             /**
              * Count
              * @default auto
@@ -1079,6 +1132,26 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** LengthEstimate */
+        LengthEstimate: {
+            /** Found */
+            found: number;
+            /** Keeps */
+            keeps: number;
+            /** Max Seconds */
+            max_seconds: number;
+            /** Min Seconds */
+            min_seconds: number;
+            /** Replaces */
+            replaces: number;
+            /** Will Make */
+            will_make: number;
+        };
+        /** LengthRequest */
+        LengthRequest: {
+            /** Clip Length */
+            clip_length: components["schemas"]["AutoLength"] | components["schemas"]["TargetLength"] | components["schemas"]["RangeLength"];
+        };
         /** LicenseOut */
         LicenseOut: {
             /** Name */
@@ -1283,6 +1356,33 @@ export interface components {
             /** Updated At */
             updated_at: number;
         };
+        /**
+         * RangeLength
+         * @description Clips between two lengths.
+         */
+        RangeLength: {
+            /** Max */
+            max: number;
+            /** Min */
+            min: number;
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "range";
+        };
+        /** RefindRequest */
+        RefindRequest: {
+            /**
+             * Ai Cost Ok
+             * @default false
+             */
+            ai_cost_ok?: boolean;
+            /** Clip Length */
+            clip_length: components["schemas"]["AutoLength"] | components["schemas"]["TargetLength"] | components["schemas"]["RangeLength"];
+            /** Count */
+            count?: "auto" | number | null;
+        };
         /** RenameRequest */
         RenameRequest: {
             /** Title */
@@ -1426,6 +1526,19 @@ export interface components {
             total_bytes: number;
             /** Working Bytes */
             working_bytes: number;
+        };
+        /**
+         * TargetLength
+         * @description Clips of about this many seconds (80 to 120 % of it).
+         */
+        TargetLength: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            mode: "target";
+            /** Seconds */
+            seconds: number;
         };
         /** Transcript */
         Transcript: {
@@ -2203,6 +2316,41 @@ export interface operations {
             };
         };
     };
+    estimate_length_api_projects__project_id__estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LengthRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LengthEstimate"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     project_events_api_projects__project_id__events_get: {
         parameters: {
             query?: never;
@@ -2246,6 +2394,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["MoreRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refind_clips_api_projects__project_id__refind_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefindRequest"];
             };
         };
         responses: {

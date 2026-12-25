@@ -130,7 +130,7 @@ def project_summary(conn: sqlite3.Connection, row: dict, size: Optional[int] = N
 
 def latest_job(conn: sqlite3.Connection, project_id: int) -> Optional[dict]:
     row = conn.execute(
-        "SELECT * FROM jobs WHERE project_id=? AND kind IN ('process','more') ORDER BY id DESC LIMIT 1",
+        "SELECT * FROM jobs WHERE project_id=? AND kind IN ('process','more','refind') ORDER BY id DESC LIMIT 1",
         (project_id,),
     ).fetchone()
     return dict(row) if row else None

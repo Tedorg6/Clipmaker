@@ -118,6 +118,27 @@ The user said "just go" to every recommended answer, so these are decided:
   in both themes, remove one unnecessary element per screen, save to `docs/screenshots/after/`, and
   keep `docs/screenshots/index.html` (before and after side by side) up to date.
 
+## Length wheel (brief section 4)
+
+- **Stored choice:** `ClipOptions.clip_length` is `{mode:auto} | {mode:target,seconds} | {mode:range,min,max}`,
+  seconds only from `config.WHEEL_SECONDS` (10 to 60 in fives, 75, 90, 120, 150, 180). Older projects
+  only have `length` (auto/short/medium/long) and keep working. `boundaries.length_bounds(options)` is
+  the one place that turns either into shortest and longest clip (a target allows 80 to 120 %); never
+  read `config.LENGTHS` directly. The interface mirrors it in `src/wheel/physics.ts` (`lengthBounds`,
+  `lengthSentence`) and `clipLengthOf()` in `OptionsRow.tsx` reads either form.
+- **Estimate and Re-find:** `POST /api/projects/{id}/estimate-length` (free picking on the saved transcript,
+  nothing sent anywhere, 6 to 250 ms) and `POST /api/projects/{id}/refind` (job kind `refind`, in
+  `runner.PROJECT_JOBS`). Re-find keeps edited clips (`runner._clip_rows`: a new version, a render job,
+  a draft, or rendering now) and replaces the rest only if new moments are found. In AI mode the request
+  must carry `ai_cost_ok`, which the page sends after showing the cost.
+- **The wheel** (`src/wheel/`): `physics.ts` is plain TS with unit tests (spring snap, fling, rubber band,
+  wheel and trackpad steps, keys, typing). `LengthWheel` is one cylinder (role=slider, 44 px rows, five
+  values showing, seven recycled rows, sprocket holes down both edges that
+  move with it); longer values are below the band. `LengthPicker` adds a small "Set a range" link (Shortest and
+  Longest wheels, the second pushed along). `RefindPanel` is the Results header version (estimate 250 ms after the wheel
+  stops, only the newest answer counts). The tick sound is a localStorage switch (`wheel/tick.ts`), off
+  by default, in Settings > Appearance.
+
 ## Rules (from the brief, section 16)
 
 - Working software over impressive code. No placeholders, fake data, TODO stubs or buttons that do

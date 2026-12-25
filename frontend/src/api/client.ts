@@ -28,6 +28,8 @@ export type CleanupResult = S["CleanupResult"];
 export type TranscriptWindow = S["TranscriptWindow"];
 export type WindowWord = S["WindowWord"];
 export type AboutOut = S["AboutOut"];
+export type LengthEstimate = S["LengthEstimate"];
+export type ClipLengthChoice = S["LengthRequest"]["clip_length"];
 export type Shape = ClipOut["shape"];
 export type FramingMode = ClipOut["framing_mode"];
 
@@ -57,9 +59,10 @@ export function toFriendly(err: unknown): FriendlyError {
   return { code: "unexpected", title: "Something went wrong.", message: "", action: "retry", action_label: "Try again", details: text };
 }
 
-async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+async function request<T>(method: string, url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
   const res = await fetch(url, {
     method,
+    signal,
     headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
@@ -94,6 +97,10 @@ export const api = {
   cancel: (id: number) => request<ActionResult>("POST", `/api/projects/${id}/cancel`),
   resume: (id: number) => request<ProjectDetail>("POST", `/api/projects/${id}/resume`),
   more: (id: number, count = 5) => request<ProjectDetail>("POST", `/api/projects/${id}/more`, { count }),
+  estimateLength: (id: number, clip_length: ClipLengthChoice, signal?: AbortSignal) =>
+    request<LengthEstimate>("POST", `/api/projects/${id}/estimate-length`, { clip_length }, signal),
+  refind: (id: number, clip_length: ClipLengthChoice, ai_cost_ok = false) =>
+    request<ProjectDetail>("POST", `/api/projects/${id}/refind`, { clip_length, ai_cost_ok }),
   transcript: (id: number) => request<Transcript>("GET", `/api/projects/${id}/transcript`),
   zipUrl: (id: number, ids?: number[]) => `/api/projects/${id}/zip${ids && ids.length ? `?ids=${ids.join(",")}` : ""}`,
   clip: (id: number) => request<ClipOut>("GET", `/api/clips/${id}`),

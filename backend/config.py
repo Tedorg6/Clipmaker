@@ -68,6 +68,9 @@ LENGTHS: dict[str, tuple[float, float]] = {
     "medium": (30.0, 60.0),
     "long": (60.0, 90.0),
 }
+# The length wheel: Auto, then 10 to 60 seconds in 5-second steps, then 75, 90, 120, 150 and 180.
+WHEEL_SECONDS: list[int] = [*range(10, 61, 5), 75, 90, 120, 150, 180]
+TARGET_SPREAD = (0.8, 1.2)  # a target length allows 80 to 120 % of it
 COUNTS = ["auto", 3, 5, 10, 15]
 SHAPES: dict[str, tuple[int, int]] = {
     "9:16": (1080, 1920),

@@ -1,6 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import type { ClipOptions } from "../api/client";
-import { CAPTION_LABELS, LENGTH_LABELS, SHAPE_LABELS } from "../format";
+import { CAPTION_LABELS, SHAPE_LABELS } from "../format";
+import { lengthSentence, valueParts, type ClipLength } from "../wheel/physics";
 import { Menu, type MenuItem } from "../ui";
 
 export const DEFAULT_OPTIONS: ClipOptions = { length: "auto", count: "auto", shape: "9:16", caption_style: "bold", language: "auto" };
@@ -28,6 +29,36 @@ function Choice({ name, value, items }: { name: string; value: string; items: Me
   );
 }
 
+// A few common lengths for the compact menu (the wheel on the start page has them all).
+const LENGTH_PRESETS: ClipLength[] = [{ mode: "auto" }, ...[15, 30, 45, 60, 90].map((seconds) => ({ mode: "target" as const, seconds }))];
+const OLD_LENGTHS: Record<string, ClipLength> = {
+  auto: { mode: "auto" },
+  short: { mode: "range", min: 15, max: 30 },
+  medium: { mode: "range", min: 30, max: 60 },
+  long: { mode: "range", min: 60, max: 90 },
+};
+
+/** The length choice of some options; older settings only have auto, short, medium or long. */
+export function clipLengthOf(o: ClipOptions): ClipLength {
+  return (o.clip_length as ClipLength | null | undefined) ?? OLD_LENGTHS[o.length ?? "auto"] ?? { mode: "auto" };
+}
+
+function sameLength(a: ClipLength, b: ClipLength): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** "Auto", "About 30 s", "20–45 s". */
+export function lengthShort(l: ClipLength): string {
+  const f = (s: number) => {
+    const p = valueParts(s);
+    return `${p.number} ${p.unit}`;
+  };
+  if (l.mode === "auto") return "Auto";
+  if (l.mode === "target") return `About ${f(l.seconds)}`;
+  if (l.min === l.max) return `About ${f(l.min)}`;
+  return l.max < 120 ? `${l.min}–${l.max} sec` : `${f(l.min)} to ${f(l.max)}`;
+}
+
 /** The choices for new clips, as a compact row: shape, number of clips, captions (and length). */
 export default function OptionsRow({
   value,
@@ -41,7 +72,7 @@ export default function OptionsRow({
   const shape = value.shape ?? "9:16";
   const count = String(value.count ?? "auto");
   const captions = value.caption_style ?? "bold";
-  const length = value.length ?? "auto";
+  const length = clipLengthOf(value);
   return (
     <div role="group" aria-label="Clip options" className="flex flex-wrap gap-2">
       <Choice
@@ -74,11 +105,11 @@ export default function OptionsRow({
       {showLength && (
         <Choice
           name="Length"
-          value={LENGTH_LABELS[length].replace(/ \(.+\)$/, "")}
-          items={Object.entries(LENGTH_LABELS).map(([v, l]) => ({
-            label: l,
-            checked: v === length,
-            onSelect: () => onChange({ ...value, length: v as NonNullable<ClipOptions["length"]> }),
+          value={lengthShort(length)}
+          items={[...LENGTH_PRESETS, ...(LENGTH_PRESETS.some((p) => sameLength(p, length)) ? [] : [length])].map((l) => ({
+            label: lengthSentence(l).replace(/^Clips /, "").replace(/^\w/, (c) => c.toUpperCase()),
+            checked: sameLength(l, length),
+            onSelect: () => onChange({ ...value, clip_length: l }),
           }))}
         />
       )}

@@ -73,7 +73,7 @@ def main() -> None:
     if os.environ.get("CLIPMAKER_WORKER_WATCH_STDIN", "1") == "1":
         threading.Thread(target=_watch_parent, args=(_take_stdin(),), name="parent-watch", daemon=True).start()
     lanes = [
-        threading.Thread(target=_lane, args=(("process", "more"),), name="projects", daemon=True),
+        threading.Thread(target=_lane, args=(("process", "more", "refind"),), name="projects", daemon=True),
         threading.Thread(target=_lane, args=(("render",),), name="single-clips", daemon=True),
     ]
     for t in lanes:

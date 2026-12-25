@@ -62,13 +62,6 @@ export const SHAPE_LABELS: Record<string, string> = {
   "16:9": "Wide (16:9)",
 };
 
-export const LENGTH_LABELS: Record<string, string> = {
-  auto: "Auto (20–60 s)",
-  short: "Short (15–30 s)",
-  medium: "Medium (30–60 s)",
-  long: "Long (60–90 s)",
-};
-
 export const CAPTION_LABELS: Record<string, string> = {
   bold: "Bold",
   clean: "Clean",

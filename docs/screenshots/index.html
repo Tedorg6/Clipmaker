@@ -48,15 +48,15 @@
 <script>
 // Each screen: its file name, a title, what changed, and the one thing taken away in the review.
 const SCREENS = [
-  ["home", "Start page", "Left-aligned headline, the paste box, and the choices as one compact row that shows their values. Recent videos are a filmstrip.", "the bordered box around “Only use part of the video”; it is now a check box under the paste box."],
+  ["home", "Start page", "Left-aligned headline, the paste box, and the choices as one compact row that shows their values. Recent videos are a filmstrip. Milestone 4: the length wheel sits beside the paste box (below it on phones), with a sentence that says what the length means; “Set a range” shows two wheels, Shortest and Longest, with sprocket holes running down both edges as they spin.", "the bordered box around “Only use part of the video”; it is now a check box under the paste box. Milestone 4: the Length choice in the row, which the wheel replaces.", ["home-range", "After, as a range"]],
   ["home-link-error", "Start page with a link problem", "The three-part message (what happened, why, what to do) sits right under the paste box.", "nothing more than on the start page."],
   ["first-run", "First start", "Same steps, new type and colours.", "the “Waiting” line under downloads that haven't started; the size beside them already says so."],
-  ["progress", "Working on a video", "A strip of pictures from the video fills in as the work goes on: lit left to right while it listens, then amber brackets over the moments it found. One overall bar and an honest estimate.", "the thumbnail beside the title; the strip shows the video.", "progress-found"],
-  ["results", "Clips", "The best clip is shown larger with its reason and score. The rest are phone-shaped previews that play on hover or tap, one at a time, each with title, length, score meter, reason and Edit, Download and More.", "the “#1, #2” badges and the “Library” link above the title; the order and the top bar already say that."],
+  ["progress", "Working on a video", "A strip of pictures from the video fills in as the work goes on: lit left to right while it listens, then amber brackets over the moments it found. One overall bar and an honest estimate.", "the thumbnail beside the title; the strip shows the video.", ["progress-found", "After, moments found"]],
+  ["results", "Clips", "The best clip is shown larger with its reason and score. The rest are phone-shaped previews that play on hover or tap, one at a time, each with title, length, score meter, reason and Edit, Download and More. Milestone 4: “Find clips at this length” in the header. Turning the wheel says how many good clips there are at that length and which clips would be replaced (edited ones always stay); Find clips makes them from what was already heard.", "the “#1, #2” badges and the “Library” link above the title; the order and the top bar already say that. Milestone 4: the box around the length wheel; it read as one more card.", ["results-estimate", "After, another length"]],
   ["results-stopped", "Stopped before any clip was made", "Plain message with one button to carry on.", "nothing; it is already one sentence and one button."],
   ["editor", "Editor", "New colours and fonts only. The new editor (Studio) replaces this screen in milestone 6.", "nothing yet."],
   ["library", "Library", "Each video is a row with its clips as a filmstrip, with search and sort. Disk use moved to the bottom.", "the card box around each video; rows with lines between them read faster."],
-  ["settings", "Settings", "Groups with what each is for written beside them. Switches instead of check boxes. A new About group lists the licenses of the fonts, icons and face finder.", "the box around every group."],
+  ["settings", "Settings", "Groups with what each is for written beside them. Switches instead of check boxes. A new About group lists the licenses of the fonts, icons and face finder. Milestone 4: a switch for the length wheel's tick sound (off unless you turn it on).", "the box around every group."],
   ["setup-check", "Setup check", "Clear status line and one row per part, each with its fix.", "the “← Settings” link above the heading; the top bar already shows Settings."],
   ["missing-page", "Page that doesn't exist", "Left-aligned message with a button.", "nothing; it was already minimal."],
   ["missing-clip", "Clip that doesn't exist", "Left-aligned message with a button.", "nothing; it was already minimal."],
@@ -76,11 +76,11 @@ function render() {
       `</figure>`;
     s.innerHTML =
       `<h2>${title}</h2><p class="note">${changed}</p><p class="note"><b>Taken away in the review:</b> ${removed}</p>` +
-      `<div class="pair ${extra ? "three" : ""}">${fig("Before", before)}${fig("After", after)}${extra ? fig("After, moments found", `after/${extra}-${size}-${theme}.webp`) : ""}</div>`;
+      `<div class="pair ${extra ? "three" : ""}">${fig("Before", before)}${fig("After", after)}${extra ? fig(extra[1], `after/${extra[0]}-${size}-${theme}.webp`) : ""}</div>`;
     main.appendChild(s);
   }
   const sg = document.createElement("section");
-  sg.innerHTML = `<h2>Style guide</h2><p class="note">Every colour, type size and part of the interface, in both themes. New in update 2, so there is no before.</p>` +
+  sg.innerHTML = `<h2>Style guide</h2><p class="note">Every colour, type size and part of the interface, in both themes, now with the length wheel. New in update 2, so there is no before.</p>` +
     `<div class="pair"><figure class="${size === "phone" ? "phone" : ""}"><figcaption>After</figcaption><img src="after/styleguide-${size}-${theme}.webp" alt="Style guide" loading="lazy"></figure></div>`;
   main.appendChild(sg);
 }

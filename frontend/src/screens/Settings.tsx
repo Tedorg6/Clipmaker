@@ -6,6 +6,7 @@ import { Button, Dialog, ErrorPanel, Field, Input, LinkButton, Segmented, Select
 import { formatMoney } from "../format";
 import { Link } from "../router";
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from "../theme";
+import { setWheelSound, tick, wheelSoundOn } from "../wheel/tick";
 
 const LANGUAGES: [string, string][] = [
   ["auto", "Detect automatically"], ["en", "English"], ["es", "Spanish"], ["fr", "French"], ["de", "German"],
@@ -32,6 +33,7 @@ function Group({ title, children, description, id }: { title: string; descriptio
 
 export default function Settings() {
   const theme = useThemeChoice();
+  const [wheelSound, setWheelSoundState] = useState(wheelSoundOn);
   const [s, setS] = useState<SettingsOut | null>(null);
   const [error, setError] = useState<FriendlyError | null>(null);
   const [key, setKey] = useState("");
@@ -283,6 +285,16 @@ export default function Settings() {
             onChange={async (on) => {
               if (on && "Notification" in window && Notification.permission === "default") await Notification.requestPermission();
               void save({ notify_when_done: on });
+            }}
+          />
+          <Toggle
+            label="Tick when the length wheel turns"
+            hint="A quiet click for each length you pass. Phones also give a tiny buzz."
+            checked={wheelSound}
+            onChange={(on) => {
+              setWheelSound(on);
+              setWheelSoundState(on);
+              if (on) tick();
             }}
           />
         </Group>
