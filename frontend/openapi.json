@@ -1,6 +1,27 @@
 {
  "components": {
   "schemas": {
+   "AboutOut": {
+    "properties": {
+     "licenses": {
+      "items": {
+       "$ref": "#/components/schemas/LicenseOut"
+      },
+      "title": "Licenses",
+      "type": "array"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "version",
+     "licenses"
+    ],
+    "title": "AboutOut",
+    "type": "object"
+   },
    "ActionResult": {
     "properties": {
      "message": {
@@ -1255,6 +1276,24 @@
     "title": "KeyTestResult",
     "type": "object"
    },
+   "LicenseOut": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "text"
+    ],
+    "title": "LicenseOut",
+    "type": "object"
+   },
    "MediaInfo": {
     "description": "What ffprobe tells us about a video file.",
     "properties": {
@@ -1414,6 +1453,13 @@
      "clip_count": {
       "title": "Clip Count",
       "type": "integer"
+     },
+     "clip_posters": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Clip Posters",
+      "type": "array"
      },
      "clips": {
       "items": {
@@ -1594,6 +1640,7 @@
      "size_bytes",
      "created_at",
      "updated_at",
+     "clip_posters",
      "options",
      "error",
      "notices",
@@ -1620,6 +1667,13 @@
      "clip_count": {
       "title": "Clip Count",
       "type": "integer"
+     },
+     "clip_posters": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Clip Posters",
+      "type": "array"
      },
      "created_at": {
       "title": "Created At",
@@ -1693,7 +1747,8 @@
      "clip_count",
      "size_bytes",
      "created_at",
-     "updated_at"
+     "updated_at",
+     "clip_posters"
     ],
     "title": "ProjectSummary",
     "type": "object"
@@ -2387,6 +2442,28 @@
  },
  "openapi": "3.1.0",
  "paths": {
+  "/api/about": {
+   "get": {
+    "description": "The version, and the licenses of the fonts, icons and other parts that ship with ClipMaker.",
+    "operationId": "about_api_about_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AboutOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "About",
+    "tags": [
+     "settings"
+    ]
+   }
+  },
   "/api/clips/{clip_id}": {
    "delete": {
     "operationId": "delete_clip_api_clips__clip_id__delete",

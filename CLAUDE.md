@@ -94,7 +94,16 @@ The user said "just go" to every recommended answer, so these are decided:
 - **Components** in `src/ui/` (import from `"../ui"`): Button (primary, secondary, quiet, danger),
   IconButton with tooltip and shortcut, Field, Input, TextArea, Select, Segmented, Slider with a typed
   value (double-click resets), Toggle, ColorPicker, Tabs, Menu, Dialog, Toast, Tooltip, ProgressBar,
-  Spinner, Skeleton, EmptyState, ErrorPanel, Notice, Panel. Icons from lucide-react.
+  Spinner, Skeleton, EmptyState, ErrorPanel, Notice, Panel. Icons from lucide-react. Going somewhere
+  is a link: `LinkButton` (pages inside the app) or `AnchorButton` (downloads, files); doing something
+  is a `Button`. Menu items with `checked` make a list of choices (menuitemradio).
+- **Screens:** pages sit in `max-w-6xl px-4 sm:px-6` (Settings and Progress narrower), headings left
+  aligned in Bricolage. Choices for new clips are one compact row of menus that show their values
+  (`components/OptionsRow.tsx`). Progress shows `components/ProgressStrip.tsx` (pictures from the
+  video, lit while listening, amber brackets over found moments). Results: best clip large on top
+  (`ClipCard feature`), the rest in a phone-shaped grid; one preview plays at a time. The Library
+  lists videos as rows with their clip posters (`clip_posters` in the project summary). Settings
+  groups explain themselves on the left. `/api/about` lists the bundled licenses for Settings.
 - **States:** every control has hover, pressed, focus-visible and disabled looks. Focus ring: 2 px amber
   outline with a 2 px gap (global `:focus-visible`). Phones get 44 px targets (`pointer-coarse:`).
 - **Motion:** 120 to 200 ms ease-out. Nothing plays by itself except progress, the playhead and the

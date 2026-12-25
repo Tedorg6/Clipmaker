@@ -27,6 +27,7 @@ export type KeyTestResult = S["KeyTestResult"];
 export type CleanupResult = S["CleanupResult"];
 export type TranscriptWindow = S["TranscriptWindow"];
 export type WindowWord = S["WindowWord"];
+export type AboutOut = S["AboutOut"];
 export type Shape = ClipOut["shape"];
 export type FramingMode = ClipOut["framing_mode"];
 
@@ -105,6 +106,7 @@ export const api = {
   deleteClip: (id: number) => request<ActionResult>("DELETE", `/api/clips/${id}`),
   captionLayout: (id: number, body: S["CaptionLayoutRequest"]) => request<CaptionLayout>("POST", `/api/clips/${id}/caption-layout`, body),
   settings: () => request<SettingsOut>("GET", "/api/settings"),
+  about: () => request<AboutOut>("GET", "/api/about"),
   saveSettings: (s: SettingsUpdate) => request<SettingsOut>("PUT", "/api/settings", s),
   saveKey: (key: string) => request<SettingsOut>("PUT", "/api/settings/api-key", { key }),
   deleteKey: () => request<SettingsOut>("DELETE", "/api/settings/api-key"),

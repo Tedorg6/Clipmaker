@@ -2,7 +2,7 @@
 // Everything is previewed in the browser; the clip is rendered again only when "Save clip" is pressed.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { api, toFriendly, type CaptionLayout, type ClipOut, type CropPlan, type FriendlyError, type ProjectDetail, type WindowWord } from "../api/client";
-import { Button, EmptyState, ErrorPanel, Notice, ProgressBar, Spinner, toast } from "../ui";
+import { Button, EmptyState, ErrorPanel, LinkButton, Notice, ProgressBar, Spinner, toast } from "../ui";
 import CaptionsTab from "../editor/CaptionsTab";
 import { VideoClock } from "../editor/clock";
 import { draftFromClip, draftFromSaved, sameDraft, toEdit, type Draft } from "../editor/draft";
@@ -49,8 +49,8 @@ export default function Editor({ id }: { id: number }) {
 
   if (gone) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16">
-        <EmptyState page title="This clip doesn't exist anymore." action={<Link href="/library" className="rounded-md bg-amber-fill px-4 py-2.5 font-semibold text-amber-ink">Go to the library</Link>}>
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <EmptyState page title="This clip doesn't exist anymore." action={<LinkButton href="/library">Go to the library</LinkButton>}>
           It may have been deleted.
         </EmptyState>
       </div>
@@ -66,19 +66,19 @@ function EditorLoaded({ initialClip }: { initialClip: ClipOut }) {
   const { project, gone } = useProject(initialClip.project_id);
   if (gone) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16">
-        <EmptyState page title="This video isn't in your library anymore." action={<Link href="/" className="rounded-md bg-amber-fill px-4 py-2.5 font-semibold text-amber-ink">Start a new one</Link>} />
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <EmptyState page title="This video isn't in your library anymore." action={<LinkButton href="/">Start a new one</LinkButton>} />
       </div>
     );
   }
   if (!project) return <div className="mx-auto max-w-3xl px-4 py-16"><Spinner label="Opening the editor" /></div>;
   if (!project.preview_url || !project.media) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16">
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         <EmptyState
           page
           title="The preview of this video is missing."
-          action={<Link href={`/project/${project.id}`} className="rounded-md bg-amber-fill px-4 py-2.5 font-semibold text-amber-ink">Back to the clips</Link>}
+          action={<LinkButton href={`/project/${project.id}`}>Back to the clips</LinkButton>}
         >
           The editor needs it to show the clip. Opening the video again from the library makes it again.
         </EmptyState>

@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, toFriendly, type ClipOut, type FriendlyError, type ProjectDetail } from "../api/client";
 import ClipCard from "../components/ClipCard";
-import { Button, Panel, Dialog, EmptyState, ErrorPanel, Notice, ProgressBar, Spinner, Thumb, toast } from "../ui";
+import ProgressStrip from "../components/ProgressStrip";
+import { Check, Circle, Download, Plus } from "lucide-react";
+import { AnchorButton, Button, Panel, Dialog, EmptyState, ErrorPanel, LinkButton, Notice, ProgressBar, Segmented, Spinner, toast } from "../ui";
 import { formatDuration, formatEta } from "../format";
 import { useProject } from "../hooks/useProject";
-import { Link, navigate } from "../router";
+import { navigate } from "../router";
 
 const STEPS = ["Getting the video", "Listening to it", "Finding the best moments", "Framing the shots", "Making your clips"];
 
@@ -41,8 +43,8 @@ export default function ProjectScreen({ id }: { id: number }) {
 
   if (gone) {
     return (
-      <div className="mx-auto max-w-xl px-4 py-16">
-        <EmptyState page title="This video isn't in your library anymore." action={<Link href="/" className="rounded-md bg-amber-fill px-4 py-2.5 font-semibold text-amber-ink">Start a new one</Link>} />
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <EmptyState page title="This video isn't in your library anymore." action={<LinkButton href="/">Start a new one</LinkButton>} />
       </div>
     );
   }
@@ -89,6 +91,7 @@ function Progress({ project, onAction, actionError }: { project: ProjectDetail; 
   const job = project.job;
   const working = isWorking(project);
   const current = job?.stage && STEPS.includes(job.stage) ? STEPS.indexOf(job.stage) : project.status === "queued" ? -1 : 0;
+  const percent = Math.round((job?.progress ?? 0) * 100);
 
   const cancel = async () => {
     setCancelling(true);
@@ -102,65 +105,56 @@ function Progress({ project, onAction, actionError }: { project: ProjectDetail; 
   };
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-10">
-      <div className="flex gap-4">
-        <Thumb src={project.thumbnail_url} alt="" className="h-20 w-36 shrink-0 rounded-lg" />
-        <div className="min-w-0">
-          <h1 className="line-clamp-2 text-2xl font-bold tracking-tight">{project.title || "Your video"}</h1>
-          <p className="mt-1 text-muted">
-            {project.channel && `${project.channel} · `}
-            {project.duration ? formatDuration(project.duration) : project.source_type === "file" ? "Uploaded file" : ""}
-          </p>
-        </div>
-      </div>
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6">
+      <h1 className="font-display line-clamp-2 text-2xl font-semibold sm:text-3xl">{project.title || "Your video"}</h1>
+      <p className="tabular mt-1 text-base text-muted">
+        {project.channel && `${project.channel} · `}
+        {project.duration ? formatDuration(project.duration) : project.source_type === "file" ? "Uploaded file" : ""}
+      </p>
 
       {working && (
-        <Panel className="mt-8">
+        <section aria-label="Progress" className="mt-8 rounded-lg bg-panel p-5 sm:p-6">
           <div aria-live="polite">
             <div className="flex items-baseline justify-between gap-4">
-              <p className="text-lg font-semibold">{project.status === "queued" && current < 0 ? "Waiting for the video before this one" : job?.stage || "Starting"}</p>
-              <p className="text-muted">{Math.round((job?.progress ?? 0) * 100)}%</p>
+              <p className="text-xl font-semibold">{project.status === "queued" && current < 0 ? "Waiting for the video before this one" : job?.stage || "Starting"}</p>
+              <p className="tabular text-xl font-semibold">{percent}%</p>
+            </div>
+            <div className="mt-5">
+              <ProgressStrip project={project} />
             </div>
             <div className="mt-4">
               <ProgressBar value={job?.progress ?? 0} label="Overall progress" />
             </div>
-            <p className="mt-3 text-muted">{formatEta(job?.eta_seconds)}</p>
-            {job?.message && <p className="mt-1 text-sm text-muted">{job.message}</p>}
+            <p className="mt-3 text-base">
+              {formatEta(job?.eta_seconds)}
+              {job?.message && <span className="text-muted"> · {job.message}</span>}
+            </p>
           </div>
-          <ol className="mt-6 space-y-3">
+          <ol className="mt-5 flex flex-wrap gap-x-5 gap-y-2 text-sm">
             {STEPS.map((step, i) => {
               const state = i < current ? "done" : i === current ? "now" : "later";
               return (
-                <li key={step} className="flex items-center gap-3">
-                  <span
-                    aria-hidden
-                    className={`flex h-7 w-7 items-center justify-center rounded-full text-sm ${
-                      state === "done" ? "bg-ok/15 text-ok" : state === "now" ? "bg-amber-fill text-amber-ink" : "bg-raised text-muted"
-                    }`}
-                  >
-                    {state === "done" ? "✓" : state === "now" ? <Spinner small /> : i + 1}
-                  </span>
-                  <span className={state === "later" ? "text-muted" : "font-medium"}>
-                    {step}
-                    <span className="sr-only">{state === "done" ? " (done)" : state === "now" ? " (in progress)" : ""}</span>
-                  </span>
+                <li key={step} className={`flex items-center gap-1.5 ${state === "later" ? "text-muted" : state === "now" ? "font-semibold text-paper" : "text-paper"}`}>
+                  {state === "done" ? <Check aria-hidden size={16} className="text-ok" /> : state === "now" ? <Spinner small /> : <Circle aria-hidden size={10} className="mx-[3px]" />}
+                  {step}
+                  <span className="sr-only">{state === "done" ? " (done)" : state === "now" ? " (in progress)" : ""}</span>
                 </li>
               );
             })}
           </ol>
-          <div className="mt-6 flex justify-between gap-3 border-t border-line pt-5">
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
             <p className="text-sm text-muted">You can leave this page. Come back any time from the Library.</p>
             <Button onClick={cancel} busy={cancelling}>
               Cancel
             </Button>
           </div>
-        </Panel>
+        </section>
       )}
 
       {!working && project.status === "cancelled" && (
         <Panel className="mt-8">
           <p className="text-lg font-semibold">Stopped.</p>
-          <p className="mt-1 text-muted">You cancelled this. Everything finished so far is kept, so carrying on picks up where it stopped.</p>
+          <p className="mt-1 text-base text-muted">You cancelled this. Everything finished so far is kept, so carrying on picks up where it stopped.</p>
           <div className="mt-4">
             <Button variant="primary" onClick={() => onAction("resume")}>
               Carry on
@@ -175,7 +169,9 @@ function Progress({ project, onAction, actionError }: { project: ProjectDetail; 
       )}
       {!working && !project.error && project.status === "done" && project.clips.length === 0 && (
         <div className="mt-8">
-          <EmptyState title="No clips were made." action={<Button onClick={() => onAction("change_options")}>Try different options</Button>} />
+          <EmptyState title="No clips were made." action={<Button onClick={() => onAction("change_options")}>Try different options</Button>}>
+            Nothing in this video passed the quality bar. Different options, or a different part of the video, may find something.
+          </EmptyState>
         </div>
       )}
       {actionError && (
@@ -190,7 +186,8 @@ function Progress({ project, onAction, actionError }: { project: ProjectDetail; 
 function Results({ project, onAction, actionError }: { project: ProjectDetail; onAction: (a: string) => void; actionError: FriendlyError | null }) {
   const [sort, setSort] = useState<"best" | "time">("best");
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [toDelete, setToDelete] = useState<number[] | null>(null);
+  const confirmDelete = toDelete !== null;
   const [busy, setBusy] = useState(false);
   const working = isWorking(project);
   const job = project.job;
@@ -224,9 +221,9 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
   const deleteSelected = async () => {
     setBusy(true);
     try {
-      for (const id of selected) await api.deleteClip(id);
-      setSelected(new Set());
-      setConfirmDelete(false);
+      for (const id of toDelete ?? []) await api.deleteClip(id);
+      setSelected((s) => new Set([...s].filter((id) => !(toDelete ?? []).includes(id))));
+      setToDelete(null);
     } catch (e) {
       toast(toFriendly(e).title);
     } finally {
@@ -234,36 +231,36 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
     }
   };
 
+  const best = sort === "best" ? clips.find((c) => c.status === "done") : undefined;
+  const rest = best ? clips.filter((c) => c !== best) : clips;
+  const askDelete = (c: ClipOut) => setToDelete([c.id]);
+
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
         <div className="min-w-0">
-          <p className="text-sm text-muted">
-            <Link href="/library" className="underline underline-offset-4">
-              Library
-            </Link>
-          </p>
-          <h1 className="mt-1 line-clamp-2 text-3xl font-bold tracking-tight">{project.title || "Your clips"}</h1>
-          <p className="mt-1 text-muted">
+          <h1 className="font-display line-clamp-2 text-2xl font-semibold sm:text-3xl">{project.title || "Your clips"}</h1>
+          <p className="tabular mt-1 text-base text-muted">
             {done.length} clip{done.length === 1 ? "" : "s"} ready{working ? ", more on the way" : ""}
+            {project.duration > 0 && ` · from a ${formatDuration(project.duration)} video`}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {done.length > 0 && (
-            <a href={api.zipUrl(project.id)} className="inline-flex items-center rounded-md bg-amber-fill px-4 py-2.5 font-semibold text-amber-ink hover:bg-amber-fill-pressed">
+            <AnchorButton href={api.zipUrl(project.id)} variant="primary" icon={Download}>
               Download all
-            </a>
+            </AnchorButton>
           )}
-          <Button onClick={findMore} busy={busy && !confirmDelete} disabled={working || !project.has_source}>
+          <Button onClick={findMore} busy={busy && !confirmDelete} disabled={working || !project.has_source} icon={Plus}>
             Find more clips
           </Button>
         </div>
       </div>
 
       {working && (
-        <div className="mt-6 rounded-lg border border-line bg-panel p-4" aria-live="polite">
+        <div className="mt-6 rounded-lg bg-panel p-4" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="font-medium">
+            <p className="text-base font-semibold">
               {job?.stage || "Working"} {job?.message && <span className="font-normal text-muted">· {job.message}</span>}
             </p>
             <div className="flex items-center gap-3">
@@ -279,88 +276,95 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
         </div>
       )}
 
-      <div className="mt-6 space-y-3">
-        {project.notices.map((n) => (
-          <Notice key={n.text}>
-            {n.text}
-            {n.action !== "none" && n.action_label && (
-              <>
-                {" "}
-                <button type="button" className="font-semibold underline" onClick={() => onAction(n.action)}>
-                  {n.action_label}
-                </button>
-              </>
-            )}
-          </Notice>
-        ))}
-        {!working && project.error && project.error.code !== "cancelled" && <ErrorPanel error={project.error} onAction={onAction} />}
-        {!working && project.status === "cancelled" && (
-          <Notice>
-            You stopped this before every clip was made.{" "}
-            <button type="button" className="font-semibold underline" onClick={() => onAction("resume")}>
-              Finish the rest
-            </button>
-          </Notice>
-        )}
-        {actionError && <ErrorPanel error={actionError} />}
-      </div>
-
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
-        <div role="radiogroup" aria-label="Sort clips" className="flex gap-2">
-          {(
-            [
-              ["best", "Best first"],
-              ["time", "In video order"],
-            ] as const
-          ).map(([v, label]) => (
-            <button
-              key={v}
-              type="button"
-              role="radio"
-              aria-checked={sort === v}
-              onClick={() => setSort(v)}
-              className={`rounded-md px-3 py-1.5 text-sm ${sort === v ? "bg-raised font-semibold" : "text-muted hover:text-paper"}`}
-            >
-              {label}
-            </button>
+      {(project.notices.length > 0 || (!working && project.error && project.error.code !== "cancelled") || (!working && project.status === "cancelled") || actionError) && (
+        <div className="mt-6 space-y-3">
+          {project.notices.map((n) => (
+            <Notice key={n.text}>
+              {n.text}
+              {n.action !== "none" && n.action_label && (
+                <>
+                  {" "}
+                  <button type="button" className="font-semibold underline underline-offset-4" onClick={() => onAction(n.action)}>
+                    {n.action_label}
+                  </button>
+                </>
+              )}
+            </Notice>
           ))}
+          {!working && project.error && project.error.code !== "cancelled" && <ErrorPanel error={project.error} onAction={onAction} />}
+          {!working && project.status === "cancelled" && (
+            <Notice>
+              You stopped this before every clip was made.{" "}
+              <button type="button" className="font-semibold underline underline-offset-4" onClick={() => onAction("resume")}>
+                Finish the rest
+              </button>
+            </Notice>
+          )}
+          {actionError && <ErrorPanel error={actionError} />}
         </div>
-        {selected.size > 0 && (
-          <div className="flex items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2">
-            <span className="text-sm font-medium">{selected.size} selected</span>
-            <a href={api.zipUrl(project.id, [...selected])} className="rounded-md bg-amber-fill px-3 py-1.5 text-sm font-semibold text-amber-ink">
-              Download
-            </a>
-            <Button size="sm" variant="quiet" onClick={() => setConfirmDelete(true)}>
-              Delete
-            </Button>
-            <Button size="sm" variant="quiet" onClick={() => setSelected(new Set())}>
-              Clear
-            </Button>
-          </div>
-        )}
-      </div>
+      )}
 
-      <div className="mt-5 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {clips.map((c) => (
-          <ClipCard key={c.id} clip={c} selected={selected.has(c.id)} onSelect={(on) => select(c, on)} />
-        ))}
-      </div>
+      {best && (
+        <section aria-label="Best clip" className="mt-8 rounded-lg bg-panel p-4 sm:p-6">
+          <ClipCard feature clip={best} selected={selected.has(best.id)} onSelect={(on) => select(best, on)} onDelete={() => askDelete(best)} />
+        </section>
+      )}
+
+      {rest.length > 0 && (
+        <section aria-labelledby="all-clips" className="mt-10">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 id="all-clips" className="font-display text-xl font-semibold">
+              {best ? "More clips" : "All clips"}
+            </h2>
+            <div className="flex flex-wrap items-center gap-3">
+              {selected.size > 0 && (
+                <div className="flex items-center gap-1 rounded-md bg-panel py-1 pl-3 pr-1">
+                  <span className="tabular mr-1 text-sm font-semibold">{selected.size} selected</span>
+                  <AnchorButton href={api.zipUrl(project.id, [...selected])} size="sm" variant="primary">
+                    Download
+                  </AnchorButton>
+                  <Button size="sm" variant="quiet" onClick={() => setToDelete([...selected])}>
+                    Delete
+                  </Button>
+                  <Button size="sm" variant="quiet" onClick={() => setSelected(new Set())}>
+                    Clear
+                  </Button>
+                </div>
+              )}
+              <Segmented
+                label="Sort clips"
+                hideLabel
+                value={sort}
+                options={[
+                  { value: "best", label: "Best first" },
+                  { value: "time", label: "In video order" },
+                ]}
+                onChange={setSort}
+              />
+            </div>
+          </div>
+          <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+            {rest.map((c) => (
+              <ClipCard key={c.id} clip={c} selected={selected.has(c.id)} onSelect={(on) => select(c, on)} onDelete={() => askDelete(c)} />
+            ))}
+          </div>
+        </section>
+      )}
 
       <Dialog
         open={confirmDelete}
-        title={`Delete ${selected.size} clip${selected.size === 1 ? "" : "s"}?`}
-        onClose={() => setConfirmDelete(false)}
+        title={toDelete?.length === 1 ? "Delete this clip?" : `Delete ${toDelete?.length ?? 0} clips?`}
+        onClose={() => setToDelete(null)}
         actions={
           <>
-            <Button onClick={() => setConfirmDelete(false)}>Keep them</Button>
+            <Button onClick={() => setToDelete(null)}>{toDelete?.length === 1 ? "Keep it" : "Keep them"}</Button>
             <Button variant="danger" busy={busy} onClick={deleteSelected}>
               Delete
             </Button>
           </>
         }
       >
-        <p>The selected clips will be removed from this project. The original video stays, so you can find more clips later.</p>
+        <p>{toDelete?.length === 1 ? "The clip" : "The selected clips"} will be removed from this project. The original video stays, so you can find more clips later.</p>
       </Dialog>
     </div>
   );

@@ -93,3 +93,12 @@ def test_interface_is_served(client):
     assert client.get("/library").status_code == 200
     assert client.get("/fonts/Inter-Bold.ttf").status_code == 200
     assert client.get("/api/nope").status_code == 404
+
+
+def test_about_lists_version_and_licenses(client):
+    about = client.get("/api/about").json()
+    assert about["version"]
+    names = [l["name"] for l in about["licenses"]]
+    for part in ("Bricolage", "Atkinson", "Lucide", "YuNet"):
+        assert any(part in n for n in names), names
+    assert all(len(l["text"]) > 200 for l in about["licenses"])

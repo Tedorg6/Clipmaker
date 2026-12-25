@@ -100,6 +100,21 @@ def _thumb_url(row: dict, pdir: Path) -> Optional[str]:
     return None
 
 
+def _clip_posters(conn: sqlite3.Connection, project_id: int, limit: int = 8) -> list[str]:
+    """Poster images of the first finished clips, best first (the Library shows them as a strip)."""
+    out = []
+    for r in conn.execute(
+        "SELECT output_path, version FROM clips WHERE project_id=? AND status='done' AND output_path IS NOT NULL ORDER BY rank",
+        (project_id,),
+    ):
+        poster = Path(r["output_path"]).with_suffix(".jpg")
+        if poster.exists():
+            out.append(media_url(project_id, f"clips/{poster.name}", r["version"]))
+            if len(out) == limit:
+                break
+    return out
+
+
 def project_summary(conn: sqlite3.Connection, row: dict, size: Optional[int] = None) -> ProjectSummary:
     pdir = storage.project_dir(row)
     count = conn.execute("SELECT COUNT(*) FROM clips WHERE project_id=? AND status='done'", (row["id"],)).fetchone()[0]
@@ -109,6 +124,7 @@ def project_summary(conn: sqlite3.Connection, row: dict, size: Optional[int] = N
         status=row["status"], stage=row["stage"], clip_count=count,
         size_bytes=size if size is not None else storage.dir_size(pdir),
         created_at=row["created_at"], updated_at=row["updated_at"],
+        clip_posters=_clip_posters(conn, row["id"]),
     )
 
 

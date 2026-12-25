@@ -82,6 +82,12 @@ def test_upload_to_finished_clips(client, tmp_path, fake_listening):
     for (a0, a1), (b0, b1) in zip(spans, spans[1:]):
         assert max(0.0, a1 - b0) <= 0.3 * min(a1 - a0, b1 - b0) + 0.01
 
+    # The Library shows each finished clip's poster, best first, and they are served.
+    summary = next(x for x in client.get("/api/projects").json() if x["id"] == project["id"])
+    by_rank = sorted(clips, key=lambda c: c["rank"])
+    assert summary["clip_posters"] == [c["poster_url"] for c in by_rank]
+    assert all(client.get(u).status_code == 200 for u in summary["clip_posters"])
+
     # Download all as a zip.
     r = client.get(f"/api/projects/{project['id']}/zip")
     assert r.status_code == 200

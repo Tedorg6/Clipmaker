@@ -60,8 +60,8 @@ export function Notice({ children, tone = "info" }: { children: ReactNode; tone?
 export function EmptyState({ title, children, action, page = false }: { title: string; children?: ReactNode; action?: ReactNode; page?: boolean }) {
   const Heading = page ? "h1" : "h2";
   return (
-    <div className="flex flex-col items-start rounded-lg border border-dashed border-line px-6 py-10 sm:px-8">
-      <Heading className="font-display text-lg font-semibold">{title}</Heading>
+    <div className={`flex flex-col items-start rounded-lg border border-dashed border-line px-6 py-10 sm:px-8 ${page ? "max-w-2xl" : ""}`}>
+      <Heading className={`font-display font-semibold ${page ? "text-2xl" : "text-lg"}`}>{title}</Heading>
       {children && <div className="mt-1.5 max-w-prose text-base text-muted">{children}</div>}
       {action && <div className="mt-5">{action}</div>}
     </div>

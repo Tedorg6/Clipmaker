@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { api, toFriendly, uploadFile, type ClipOptions, type FriendlyError, type ProjectSummary, type VideoInfo } from "../api/client";
 import OptionsRow, { DEFAULT_OPTIONS } from "../components/OptionsRow";
-import { Button, ErrorPanel, ProgressBar, Spinner, Thumb, toast } from "../ui";
+import { Button, ErrorPanel, Field, Input, Notice, ProgressBar, Skeleton, Spinner, Thumb, toast } from "../ui";
 import { aiEstimate, formatDuration, formatLongDuration, formatMoney, looksLikeLink, parseTime } from "../format";
 import { Link, navigate } from "../router";
 
@@ -201,161 +201,182 @@ export default function Home() {
       onDrop={onDrop}
     >
       {dragging && (
-        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-bay/85 p-6">
-          <div className="rounded-lg border-4 border-dashed border-amber px-10 py-16 text-center text-2xl font-semibold">
-            Drop the video to start
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-scrim p-6">
+          <div className="rounded-lg border-2 border-dashed border-amber bg-panel px-10 py-14 text-center">
+            <p className="font-display text-2xl font-semibold">Drop the video to start</p>
+            <p className="mt-2 text-base text-muted">mp4, mov, mkv or webm</p>
           </div>
         </div>
       )}
-      <div className="mx-auto max-w-3xl px-4 pt-12 sm:pt-20">
-        <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">Turn a video into short clips</h1>
-        <p className="mt-3 text-lg text-muted">Paste a link. ClipMaker finds the best moments and makes them ready to post.</p>
+      <div className="mx-auto max-w-6xl px-4 pt-10 sm:px-6 sm:pt-16">
+        <div className="max-w-3xl">
+          <h1 className="font-display text-3xl font-semibold sm:text-4xl" style={{ fontStretch: "88%" }}>
+            Turn a long video into clips
+          </h1>
+          <p className="mt-3 text-lg text-muted">Paste a link. ClipMaker finds the best moments and makes them ready to post.</p>
 
-        {upload ? (
-          <div className="mt-8 rounded-lg border border-line bg-panel p-6" aria-live="polite">
-            <p className="font-semibold">Uploading {upload.name}</p>
-            <div className="mt-4">
-              <ProgressBar value={upload.progress} label="Upload progress" />
-            </div>
-            <div className="mt-3 flex items-center justify-between text-sm text-muted">
-              <span>{Math.round(upload.progress * 100)}%</span>
-              <Button size="sm" variant="quiet" onClick={() => upload.abort()}>
-                Cancel
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <form onSubmit={submit} noValidate className="mt-8">
-            <label htmlFor="link" className="sr-only">
-              Paste a video link
-            </label>
-            <div className="flex flex-col gap-3 rounded-lg border-2 border-line bg-panel p-2 focus-within:border-amber focus-within:ring-4 focus-within:ring-amber/30 sm:flex-row">
-              <input
-                id="link"
-                ref={inputRef}
-                type="url"
-                inputMode="url"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="Paste a video link"
-                value={url}
-                onChange={(e) => setUrl(e.target.value)}
-                onPaste={(e) => {
-                  const text = e.clipboardData.getData("text");
-                  if (looksLikeLink(text)) {
-                    e.preventDefault();
-                    setUrl(text.trim());
-                  }
-                }}
-                aria-invalid={error ? true : undefined}
-                aria-describedby="link-help"
-                className="min-w-0 flex-1 rounded-lg bg-transparent px-4 py-3 text-lg outline-none placeholder:text-muted"
-              />
-              <Button type="submit" variant="primary" size="lg" busy={creating} className="shrink-0">
-                Make clips
-              </Button>
-            </div>
-            <p id="link-help" className="mt-3 text-center text-muted">
-              or{" "}
-              <button type="button" className="font-medium text-paper underline underline-offset-4" onClick={() => fileRef.current?.click()}>
-                drop a video file here
-              </button>
-            </p>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="video/mp4,video/quicktime,video/x-matroska,video/webm,.mp4,.mov,.mkv,.webm,.m4v"
-              className="hidden"
-              aria-label="Choose a video file"
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                if (f) startUpload(f);
-                e.target.value = "";
-              }}
-            />
-          </form>
-        )}
-
-        <div className="mt-6 space-y-4" aria-live="polite">
-          {checking && (
-            <div className="flex items-center gap-4 rounded-lg border border-line bg-panel p-4">
-              <div className="cm-skeleton h-20 w-36 rounded-md" />
-              <Spinner label="Looking up the video…" />
-            </div>
-          )}
-          {info && !checking && (
-            <div className="flex gap-4 rounded-lg border border-line bg-panel p-4">
-              <Thumb src={info.thumbnail} alt="" className="h-20 w-36 shrink-0 rounded-md sm:h-24 sm:w-44" />
-              <div className="min-w-0">
-                <p className="line-clamp-2 font-semibold">{info.title}</p>
-                {(info.channel || info.duration > 0) && (
-                  <p className="mt-1 text-sm text-muted">{[info.channel, info.duration > 0 ? formatDuration(info.duration) : ""].filter(Boolean).join(" · ")}</p>
-                )}
-                <p className="mt-2 text-sm text-ok">Found it. Press Make clips to start.</p>
-                {aiModel && info.duration > 0 && (
-                  <p className="mt-1 text-sm text-muted">AI picking for this video costs {formatMoney(aiEstimate(aiModel, info.duration))}.</p>
-                )}
+          {upload ? (
+            <div className="mt-8 rounded-lg bg-panel p-5" aria-live="polite">
+              <p className="text-base font-semibold">Uploading {upload.name}</p>
+              <div className="mt-4">
+                <ProgressBar value={upload.progress} label="Upload progress" />
+              </div>
+              <div className="mt-3 flex items-center justify-between text-sm text-muted">
+                <span className="tabular">{Math.round(upload.progress * 100)}%</span>
+                <Button size="sm" variant="quiet" onClick={() => upload.abort()}>
+                  Cancel
+                </Button>
               </div>
             </div>
+          ) : (
+            <form onSubmit={submit} noValidate className="mt-8">
+              <label htmlFor="link" className="sr-only">
+                Paste a video link
+              </label>
+              <div className="flex flex-col gap-2 rounded-lg border border-control-edge bg-panel p-2 transition-colors duration-150 focus-within:border-amber focus-within:ring-2 focus-within:ring-amber focus-within:ring-offset-2 focus-within:ring-offset-bay sm:flex-row sm:items-center">
+                <input
+                  id="link"
+                  ref={inputRef}
+                  type="url"
+                  inputMode="url"
+                  autoComplete="off"
+                  spellCheck={false}
+                  placeholder="Paste a video link"
+                  value={url}
+                  onChange={(e) => setUrl(e.target.value)}
+                  onPaste={(e) => {
+                    const text = e.clipboardData.getData("text");
+                    if (looksLikeLink(text)) {
+                      e.preventDefault();
+                      setUrl(text.trim());
+                    }
+                  }}
+                  aria-invalid={error ? true : undefined}
+                  aria-describedby="link-help"
+                  className="h-12 min-w-0 flex-1 rounded-md bg-transparent px-3 text-lg text-paper outline-none placeholder:text-muted"
+                />
+                <Button type="submit" variant="primary" size="lg" busy={creating}>
+                  Make clips
+                </Button>
+              </div>
+              <div id="link-help" className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-base text-muted">
+                <span>
+                  or{" "}
+                  <button type="button" className="font-semibold text-paper underline underline-offset-4 hover:text-amber-text" onClick={() => fileRef.current?.click()}>
+                    choose a video file
+                  </button>{" "}
+                  (or drop it here)
+                </span>
+                <label className="inline-flex items-center gap-2">
+                  <input type="checkbox" className="h-4 w-4" checked={useRange} onChange={(e) => setUseRange(e.target.checked)} />
+                  <span>Only use part of the video</span>
+                </label>
+              </div>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="video/mp4,video/quicktime,video/x-matroska,video/webm,.mp4,.mov,.mkv,.webm,.m4v"
+                className="hidden"
+                aria-label="Choose a video file"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) startUpload(f);
+                  e.target.value = "";
+                }}
+              />
+            </form>
           )}
-          {info && info.duration > LONG_VIDEO && (
-            <div className="rounded-lg border border-amber/60 bg-amber-fill/10 px-4 py-3">
-              This video is {formatLongDuration(info.duration)} long, so it will take a while. You can choose just a part of it below.
+
+          {useRange && (
+            <div className="mt-4 flex flex-wrap items-end gap-3 rounded-lg bg-panel p-4">
+              <Field label="From">
+                {(p) => <Input {...p} value={rangeStart} onChange={(e) => setRangeStart(e.target.value)} placeholder="10:00" inputMode="numeric" className="tabular w-28" />}
+              </Field>
+              <Field label="To">
+                {(p) => (
+                  <Input
+                    {...p}
+                    value={rangeEnd}
+                    onChange={(e) => setRangeEnd(e.target.value)}
+                    placeholder={info && info.duration > 0 ? formatDuration(info.duration) : "45:00"}
+                    inputMode="numeric"
+                    className="tabular w-28"
+                  />
+                )}
+              </Field>
+              <p className="pb-2 text-sm text-muted">Write times like 10:00 or 1:05:30.</p>
+              {rangeError && (
+                <p className="w-full text-sm font-semibold text-danger" role="alert">
+                  {rangeError}
+                </p>
+              )}
             </div>
           )}
-          {error && <ErrorPanel error={error} onAction={onAction} />}
-        </div>
 
-        <div className="mt-6 space-y-4">
-          <OptionsRow value={options} onChange={changeOptions} />
-          <div className="rounded-lg border border-line bg-panel px-4 py-3">
-            <label className="flex items-center gap-3">
-              <input type="checkbox" className="h-5 w-5" checked={useRange} onChange={(e) => setUseRange(e.target.checked)} />
-              <span className="font-medium">Only use part of the video</span>
-            </label>
-            {useRange && (
-              <div className="mt-3 flex flex-wrap items-end gap-3">
-                <label className="text-sm">
-                  <span className="mb-1 block text-muted">From</span>
-                  <input value={rangeStart} onChange={(e) => setRangeStart(e.target.value)} placeholder="10:00" inputMode="numeric" className="w-28 rounded-md border border-line bg-bay px-3 py-2" />
-                </label>
-                <label className="text-sm">
-                  <span className="mb-1 block text-muted">To</span>
-                  <input value={rangeEnd} onChange={(e) => setRangeEnd(e.target.value)} placeholder={info && info.duration > 0 ? formatDuration(info.duration) : "45:00"} inputMode="numeric" className="w-28 rounded-md border border-line bg-bay px-3 py-2" />
-                </label>
-                {rangeError && <p className="w-full text-sm text-danger" role="alert">{rangeError}</p>}
+          <div className="mt-4 space-y-4" aria-live="polite">
+            {checking && (
+              <div className="flex items-center gap-4 rounded-lg bg-panel p-3">
+                <Skeleton className="h-20 w-36 rounded-md" />
+                <Spinner label="Looking up the video" />
               </div>
             )}
+            {info && !checking && (
+              <div className="flex gap-4 rounded-lg bg-panel p-3">
+                <Thumb src={info.thumbnail} alt="" className="h-20 w-36 shrink-0 rounded-md sm:h-24 sm:w-44" />
+                <div className="min-w-0 py-1">
+                  <p className="line-clamp-2 text-base font-semibold">{info.title}</p>
+                  {(info.channel || info.duration > 0) && (
+                    <p className="tabular mt-1 text-sm text-muted">{[info.channel, info.duration > 0 ? formatDuration(info.duration) : ""].filter(Boolean).join(" · ")}</p>
+                  )}
+                  <p className="mt-2 text-sm font-semibold text-ok">Found it. Press Make clips to start.</p>
+                  {aiModel && info.duration > 0 && (
+                    <p className="mt-1 text-sm text-muted">AI picking for this video costs {formatMoney(aiEstimate(aiModel, info.duration))}.</p>
+                  )}
+                </div>
+              </div>
+            )}
+            {info && info.duration > LONG_VIDEO && (
+              <Notice>This video is {formatLongDuration(info.duration)} long, so it will take a while. You can use only a part of it.</Notice>
+            )}
+            {error && <ErrorPanel error={error} onAction={onAction} />}
           </div>
+
+          <div className="mt-5">
+            <OptionsRow value={options} onChange={changeOptions} />
+          </div>
+          <p className="mt-5 text-sm text-muted">Use videos you own or have permission to use.</p>
         </div>
 
-        <section aria-labelledby="recent-title" className="mt-14">
-          <div className="flex items-baseline justify-between">
-            <h2 id="recent-title" className="text-xl font-semibold">
+        <section aria-labelledby="recent-title" className="mt-16">
+          <div className="flex items-baseline justify-between gap-4">
+            <h2 id="recent-title" className="font-display text-xl font-semibold">
               Recent
             </h2>
             {recent && recent.length > 0 && (
-              <Link href="/library" className="text-sm text-muted underline underline-offset-4">
+              <Link href="/library" className="text-sm font-semibold text-muted underline underline-offset-4 hover:text-paper">
                 See all
               </Link>
             )}
           </div>
           {recent === null ? (
-            <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
-              {[0, 1, 2].map((i) => (
-                <div key={i} className="cm-skeleton aspect-video rounded-lg" />
+            <div className="mt-4 flex gap-3 overflow-hidden">
+              {[0, 1, 2, 3].map((i) => (
+                <div key={i} className="w-56 shrink-0">
+                  <Skeleton className="aspect-video w-full rounded-md" />
+                  <Skeleton className="mt-2 h-4 w-3/4" />
+                </div>
               ))}
             </div>
           ) : recent.length === 0 ? (
-            <p className="mt-3 text-muted">Your videos will appear here.</p>
+            <p className="mt-3 text-base text-muted">The videos you make clips from will show up here.</p>
           ) : (
-            <ul className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <ul className="-mx-4 mt-4 flex snap-x gap-3 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6">
               {recent.map((p) => (
-                <li key={p.id}>
-                  <Link href={`/project/${p.id}`} className="group block">
-                    <Thumb src={p.thumbnail_url} alt="" className="aspect-video w-full rounded-lg" />
-                    <p className="mt-2 line-clamp-2 text-sm font-medium group-hover:underline">{p.title || "Untitled video"}</p>
-                    <p className="text-xs text-muted">
+                <li key={p.id} className="w-48 shrink-0 snap-start sm:w-56">
+                  <Link href={`/project/${p.id}`} className="group block rounded-md">
+                    <Thumb src={p.thumbnail_url} alt="" className="aspect-video w-full rounded-md" />
+                    <p className="mt-2 line-clamp-2 text-sm font-semibold group-hover:underline">{p.title || "Untitled video"}</p>
+                    <p className="text-sm text-muted">
                       {p.status === "done" ? `${p.clip_count} clip${p.clip_count === 1 ? "" : "s"}` : statusWord(p.status)}
                     </p>
                   </Link>
@@ -364,8 +385,6 @@ export default function Home() {
             </ul>
           )}
         </section>
-
-        <p className="mt-14 text-center text-sm text-muted">Use videos you own or have permission to use.</p>
       </div>
     </div>
   );

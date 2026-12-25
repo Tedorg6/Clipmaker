@@ -1,3 +1,4 @@
+import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { api, toFriendly, type FriendlyError, type SetupStatus } from "../api/client";
 import { Button, Panel, ErrorPanel, ProgressBar } from "../ui";
@@ -50,25 +51,24 @@ export default function FirstRun({
   const totalMb = status.items.reduce((a, i) => a + (i.size_mb || 0), 0);
 
   return (
-    <div className="mx-auto max-w-xl px-4 py-12">
-      <h1 className="text-3xl font-bold tracking-tight">Getting ClipMaker ready</h1>
+    <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6 sm:py-16">
+      <h1 className="font-display text-3xl font-semibold sm:text-4xl">Getting ClipMaker ready</h1>
       <p className="mt-3 text-lg text-muted">
         This happens once. After this, ClipMaker works without the internet, except for downloading videos.
-        {totalMb > 0 && ` About ${Math.round(totalMb)} MB in total.`}
+        {totalMb > 0 && <span className="tabular">{` About ${Math.round(totalMb)} MB in total.`}</span>}
       </p>
       <Panel className="mt-8 space-y-6">
         {status.items.map((item) => (
           <div key={item.id}>
             <div className="mb-2 flex items-baseline justify-between gap-3">
-              <span className="font-medium">{item.label}</span>
-              <span className="text-sm text-muted">
+              <span className="text-base font-semibold">{item.label}</span>
+              <span className={`tabular inline-flex items-center gap-1.5 text-sm ${item.status === "done" ? "text-ok" : item.status === "failed" ? "text-danger" : "text-muted"}`}>
+                {item.status === "done" && <Check aria-hidden size={16} />}
                 {item.status === "done" ? "Done" : item.status === "failed" ? "Didn't finish" : item.size_mb ? `${item.size_mb < 1 ? "<1" : Math.round(item.size_mb)} MB` : ""}
               </span>
             </div>
             <ProgressBar value={item.status === "done" ? 1 : item.progress} label={`${item.label} download`} />
-            <p className="mt-1 min-h-5 text-sm text-muted">
-              {item.status === "waiting" ? "Waiting" : item.status === "failed" ? item.message : item.message}
-            </p>
+            {item.status !== "waiting" && item.message && <p className="mt-1 text-sm text-muted">{item.message}</p>}
           </div>
         ))}
         {status.items.length === 0 && <p>Everything is ready.</p>}

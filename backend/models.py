@@ -269,6 +269,7 @@ class ProjectSummary(Out):
     size_bytes: int
     created_at: float
     updated_at: float
+    clip_posters: list[str] = Field(default_factory=list)  # first few finished clips, best first
 
 
 class Notice(Out):
@@ -367,6 +368,16 @@ class CaptionLayout(Out):
     rtl: bool = False
     groups: list[CaptionGroup]
     texts: dict[str, str]  # word index -> display text
+
+
+class LicenseOut(Out):
+    name: str
+    text: str
+
+
+class AboutOut(Out):
+    version: str
+    licenses: list[LicenseOut]
 
 
 class SettingsOut(Out):

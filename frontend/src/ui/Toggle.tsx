@@ -16,7 +16,7 @@ export function Toggle({
 }) {
   const id = useId();
   return (
-    <div className="flex items-start justify-between gap-4">
+    <div className="flex max-w-xl items-start justify-between gap-4">
       <div className="min-w-0">
         <span id={id} className="text-sm font-semibold text-paper">
           {label}

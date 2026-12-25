@@ -1,72 +1,86 @@
-import { useId, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import type { ClipOptions } from "../api/client";
 import { CAPTION_LABELS, LENGTH_LABELS, SHAPE_LABELS } from "../format";
-import { Segmented } from "../ui";
+import { Menu, type MenuItem } from "../ui";
 
 export const DEFAULT_OPTIONS: ClipOptions = { length: "auto", count: "auto", shape: "9:16", caption_style: "bold", language: "auto" };
 
-export function optionsSummary(o: ClipOptions): string {
-  const count = o.count === "auto" ? "auto number" : `${o.count} clips`;
-  const length = o.length === "auto" ? "auto length" : `${o.length} clips`;
-  return `${SHAPE_LABELS[o.shape ?? "9:16"]} · ${length} · ${count} · ${CAPTION_LABELS[o.caption_style ?? "bold"]} captions`;
+const COUNTS = ["auto", "3", "5", "10", "15"];
+
+/** One choice in the row: its name and its current value are always visible; a menu changes it. */
+function Choice({ name, value, items }: { name: string; value: string; items: MenuItem[] }) {
+  return (
+    <Menu
+      label={name}
+      items={items}
+      trigger={(p) => (
+        <button
+          {...p}
+          type="button"
+          className="inline-flex h-10 items-center gap-2 rounded-md border border-line bg-panel pl-3 pr-2.5 text-sm transition-colors duration-150 hover:border-control-edge hover:bg-raised aria-expanded:border-control-edge aria-expanded:bg-raised pointer-coarse:h-11"
+        >
+          <span className="text-muted">{name}</span>{" "}
+          <span className="font-semibold text-paper">{value}</span>
+          <ChevronDown aria-hidden size={16} className="text-muted" />
+        </button>
+      )}
+    />
+  );
 }
 
-/** The four choices: clip length, number of clips, shape, caption style. Closed by default. */
+/** The choices for new clips, as a compact row: shape, number of clips, captions (and length). */
 export default function OptionsRow({
   value,
   onChange,
-  startOpen = false,
+  showLength = true,
 }: {
   value: ClipOptions;
   onChange: (o: ClipOptions) => void;
-  startOpen?: boolean;
+  showLength?: boolean;
 }) {
-  const [open, setOpen] = useState(startOpen);
-  const panelId = useId();
+  const shape = value.shape ?? "9:16";
+  const count = String(value.count ?? "auto");
+  const captions = value.caption_style ?? "bold";
+  const length = value.length ?? "auto";
   return (
-    <div className="rounded-lg border border-line bg-panel">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen(!open)}
-        className="flex w-full items-center justify-between gap-3 rounded-lg px-4 py-3 text-left"
-      >
-        <span>
-          <span className="font-medium">Options</span>
-          <span className="ml-2 text-sm text-muted">{optionsSummary(value)}</span>
-        </span>
-        <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`}>
-          <path d="m6 9 6 6 6-6" />
-        </svg>
-      </button>
-      {open && (
-        <div id={panelId} className="grid gap-5 border-t border-line px-4 py-4 sm:grid-cols-2">
-          <Segmented
-            label="Clip length"
-            value={value.length ?? "auto"}
-            options={Object.entries(LENGTH_LABELS).map(([v, l]) => ({ value: v as NonNullable<ClipOptions["length"]>, label: l }))}
-            onChange={(length) => onChange({ ...value, length })}
-          />
-          <Segmented
-            label="Number of clips"
-            value={String(value.count ?? "auto")}
-            options={["auto", "3", "5", "10", "15"].map((v) => ({ value: v, label: v === "auto" ? "Auto" : v }))}
-            onChange={(c) => onChange({ ...value, count: c === "auto" ? "auto" : Number(c) })}
-          />
-          <Segmented
-            label="Shape"
-            value={value.shape ?? "9:16"}
-            options={Object.entries(SHAPE_LABELS).map(([v, l]) => ({ value: v as NonNullable<ClipOptions["shape"]>, label: l }))}
-            onChange={(shape) => onChange({ ...value, shape })}
-          />
-          <Segmented
-            label="Caption style"
-            value={value.caption_style ?? "bold"}
-            options={Object.entries(CAPTION_LABELS).map(([v, l]) => ({ value: v as NonNullable<ClipOptions["caption_style"]>, label: l }))}
-            onChange={(caption_style) => onChange({ ...value, caption_style })}
-          />
-        </div>
+    <div role="group" aria-label="Clip options" className="flex flex-wrap gap-2">
+      <Choice
+        name="Shape"
+        value={SHAPE_LABELS[shape].replace(/ \((.+)\)$/, " $1")}
+        items={Object.entries(SHAPE_LABELS).map(([v, l]) => ({
+          label: l,
+          checked: v === shape,
+          onSelect: () => onChange({ ...value, shape: v as NonNullable<ClipOptions["shape"]> }),
+        }))}
+      />
+      <Choice
+        name="Clips"
+        value={count === "auto" ? "Auto" : count}
+        items={COUNTS.map((v) => ({
+          label: v === "auto" ? "Auto (as many good ones as there are)" : `${v} clips`,
+          checked: v === count,
+          onSelect: () => onChange({ ...value, count: v === "auto" ? "auto" : Number(v) }),
+        }))}
+      />
+      <Choice
+        name="Captions"
+        value={CAPTION_LABELS[captions]}
+        items={Object.entries(CAPTION_LABELS).map(([v, l]) => ({
+          label: l,
+          checked: v === captions,
+          onSelect: () => onChange({ ...value, caption_style: v as NonNullable<ClipOptions["caption_style"]> }),
+        }))}
+      />
+      {showLength && (
+        <Choice
+          name="Length"
+          value={LENGTH_LABELS[length].replace(/ \(.+\)$/, "")}
+          items={Object.entries(LENGTH_LABELS).map(([v, l]) => ({
+            label: l,
+            checked: v === length,
+            onSelect: () => onChange({ ...value, length: v as NonNullable<ClipOptions["length"]> }),
+          }))}
+        />
       )}
     </div>
   );

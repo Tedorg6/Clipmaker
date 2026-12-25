@@ -13,7 +13,7 @@ from fastapi import APIRouter
 from backend import config, db
 from backend.api.common import fail
 from backend.models import (
-    ActionResult, ApiKeyRequest, CleanupRequest, CleanupResult, ClipOptions, HealthReport,
+    AboutOut, ActionResult, ApiKeyRequest, CleanupRequest, CleanupResult, ClipOptions, HealthReport, LicenseOut,
     KeyTestResult, SettingsOut, SettingsUpdate, SetupStatus, StorageOut,
 )
 from backend.pipeline import fetch, select_ai, transcribe
@@ -48,6 +48,19 @@ def _settings_out() -> SettingsOut:
         data_dir=str(config.DATA_DIR),
         logs_dir=str(config.LOGS_DIR),
     )
+
+
+@router.get("/about", response_model=AboutOut)
+def about() -> AboutOut:
+    """The version, and the licenses of the fonts, icons and other parts that ship with ClipMaker."""
+    files = sorted((config.ASSETS_DIR / "licenses").glob("*.txt")) + [config.ASSETS_DIR / "models" / "YUNET-LICENSE.txt"]
+    licenses = []
+    for f in files:
+        if not f.is_file():
+            continue
+        name = "YuNet face finder" if f.name == "YUNET-LICENSE.txt" else f.stem.replace("-", " ")
+        licenses.append(LicenseOut(name=name, text=f.read_text(encoding="utf-8", errors="replace")))
+    return AboutOut(version=config.APP_VERSION, licenses=licenses)
 
 
 @router.get("/settings", response_model=SettingsOut)

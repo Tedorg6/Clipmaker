@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Search } from "lucide-react";
 import { api, toFriendly, type FriendlyError, type ProjectSummary, type StorageOut } from "../api/client";
-import { Button, Dialog, EmptyState, ErrorPanel, Thumb, toast } from "../ui";
+import { Button, Dialog, EmptyState, ErrorPanel, Input, LinkButton, Select, Skeleton, Thumb, toast } from "../ui";
 import { formatBytes, formatDate, formatDuration } from "../format";
 import { Link } from "../router";
 import { statusWord } from "./Home";
@@ -15,6 +16,7 @@ export default function Library() {
   const [deleting, setDeleting] = useState<ProjectSummary | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmCleanup, setConfirmCleanup] = useState(false);
+  const [sort, setSort] = useState<"newest" | "oldest" | "name" | "size">("newest");
 
   const load = () => {
     setError(null);
@@ -68,37 +70,36 @@ export default function Library() {
     }
   };
 
-  return (
-    <div className="mx-auto max-w-6xl px-4 py-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <h1 className="text-3xl font-bold tracking-tight">Library</h1>
-        <label className="w-full sm:w-72">
-          <span className="sr-only">Search your videos</span>
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search your videos"
-            className="w-full rounded-md border border-line bg-panel px-4 py-2.5"
-          />
-        </label>
-      </div>
+  const sorted = useMemo(() => {
+    if (!projects) return null;
+    const list = [...projects];
+    if (sort === "oldest") list.sort((a, b) => a.created_at - b.created_at);
+    else if (sort === "name") list.sort((a, b) => (a.title || "").localeCompare(b.title || "", undefined, { sensitivity: "base" }));
+    else if (sort === "size") list.sort((a, b) => b.size_bytes - a.size_bytes);
+    else list.sort((a, b) => b.created_at - a.created_at);
+    return list;
+  }, [projects, sort]);
 
-      {storage && (
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-line bg-panel px-5 py-4">
-          <div>
-            <p className="font-medium">ClipMaker uses {formatBytes(storage.total_bytes)} of disk space</p>
-            <p className="text-sm text-muted">
-              Original videos {formatBytes(storage.originals_bytes)} · Clips {formatBytes(storage.clips_bytes)} · Files for editing{" "}
-              {formatBytes(storage.working_bytes)} · Listening model {formatBytes(storage.models_bytes)}
-            </p>
-            <p className="text-sm text-muted">{formatBytes(storage.free_bytes)} free on this disk</p>
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <h1 className="font-display text-3xl font-semibold">Library</h1>
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+          <label className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
+            <span className="sr-only">Search your videos</span>
+            <Search aria-hidden size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+            <Input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search your videos" className="pl-9" />
+          </label>
+          <div className="w-40 shrink-0 sm:w-44">
+            <Select aria-label="Sort videos" value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+              <option value="newest">Newest first</option>
+              <option value="oldest">Oldest first</option>
+              <option value="name">By name</option>
+              <option value="size">Biggest first</option>
+            </Select>
           </div>
-          <Button onClick={() => setConfirmCleanup(true)} disabled={storage.freeable_bytes === 0}>
-            Free up space
-          </Button>
         </div>
-      )}
+      </div>
 
       {error && (
         <div className="mt-6">
@@ -107,77 +108,125 @@ export default function Library() {
       )}
 
       <div className="mt-8">
-        {projects === null && !error ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {sorted === null && !error ? (
+          <ul aria-label="Loading" className="divide-y divide-line">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="cm-skeleton h-64 rounded-lg" />
-            ))}
-          </div>
-        ) : projects && projects.length === 0 ? (
-          query ? (
-            <EmptyState title="Nothing matches that search." />
-          ) : (
-            <EmptyState title="No videos yet" action={<Link href="/" className="rounded-md bg-amber-fill px-4 py-2.5 font-semibold text-amber-ink">Make your first clips</Link>}>
-              Every video you turn into clips is saved here, so you can come back to it.
-            </EmptyState>
-          )
-        ) : (
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {projects?.map((p) => (
-              <li key={p.id} className="overflow-hidden rounded-lg border border-line bg-panel">
-                <Link href={`/project/${p.id}`} className="block" tabIndex={-1} aria-hidden="true">
-                  <Thumb src={p.thumbnail_url} alt="" className="aspect-video w-full" />
-                </Link>
-                <div className="p-4">
-                  {renaming === p.id ? (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void saveRename(p);
-                      }}
-                    >
-                      <label className="sr-only" htmlFor={`rename-${p.id}`}>New name</label>
-                      <input
-                        id={`rename-${p.id}`}
-                        autoFocus
-                        value={newTitle}
-                        onChange={(e) => setNewTitle(e.target.value)}
-                        onBlur={() => void saveRename(p)}
-                        onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
-                        className="w-full rounded-md border border-line bg-bay px-2 py-1 font-semibold"
-                        maxLength={200}
-                      />
-                    </form>
-                  ) : (
-                    <Link href={`/project/${p.id}`} className="line-clamp-2 font-semibold hover:underline">
-                      {p.title || "Untitled video"}
-                    </Link>
-                  )}
-                  <p className="mt-1 text-sm text-muted">
-                    {formatDate(p.created_at)} · {p.duration > 0 && `${formatDuration(p.duration)} · `}{p.status === "done" ? `${p.clip_count} clip${p.clip_count === 1 ? "" : "s"}` : statusWord(p.status)} · {formatBytes(p.size_bytes)}
-                  </p>
-                  <div className="mt-3 flex gap-2">
-                    <Button
-                      size="sm"
-                      variant="quiet"
-                      aria-label={`Rename “${p.title || "Untitled video"}”`}
-                      onClick={() => {
-                        setRenaming(p.id);
-                        setNewTitle(p.title);
-                      }}
-                    >
-                      Rename
-                    </Button>
-                    <Button size="sm" variant="quiet" aria-label={`Delete “${p.title || "Untitled video"}”`} onClick={() => setDeleting(p)}>
-                      Delete
-                    </Button>
-                  </div>
+              <li key={i} className="flex gap-4 py-4">
+                <Skeleton className="aspect-video w-40 shrink-0 rounded-md sm:w-48" />
+                <div className="flex-1 space-y-2 pt-1">
+                  <Skeleton className="h-5 w-1/2" />
+                  <Skeleton className="h-4 w-1/3" />
                 </div>
               </li>
             ))}
           </ul>
+        ) : sorted && sorted.length === 0 ? (
+          query ? (
+            <EmptyState title="Nothing matches that search.">Try a different word, or clear the search to see every video.</EmptyState>
+          ) : (
+            <EmptyState title="No videos yet" action={<LinkButton href="/">Make your first clips</LinkButton>}>
+              Every video you turn into clips is saved here, so you can come back to it.
+            </EmptyState>
+          )
+        ) : (
+          <ul className="divide-y divide-line border-y border-line">
+            {sorted?.map((p) => {
+              const name = p.title || "Untitled video";
+              return (
+                <li key={p.id} className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-3 py-4 sm:grid-cols-[12rem_1fr] lg:grid-cols-[12rem_minmax(0,1fr)_auto] lg:items-center">
+                  <Link href={`/project/${p.id}`} tabIndex={-1} aria-hidden="true" className="block">
+                    <Thumb src={p.thumbnail_url} alt="" className="aspect-video w-full rounded-md" />
+                  </Link>
+                  <div className="min-w-0">
+                    {renaming === p.id ? (
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void saveRename(p);
+                        }}
+                      >
+                        <label className="sr-only" htmlFor={`rename-${p.id}`}>
+                          New name
+                        </label>
+                        <Input
+                          id={`rename-${p.id}`}
+                          autoFocus
+                          value={newTitle}
+                          onChange={(e) => setNewTitle(e.target.value)}
+                          onBlur={() => void saveRename(p)}
+                          onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
+                          className="font-semibold"
+                          maxLength={200}
+                        />
+                      </form>
+                    ) : (
+                      <Link href={`/project/${p.id}`} className="line-clamp-2 text-base font-semibold hover:underline">
+                        {name}
+                      </Link>
+                    )}
+                    <p className="tabular mt-1 text-sm text-muted">
+                      {[
+                        formatDate(p.created_at),
+                        p.duration > 0 ? formatDuration(p.duration) : "",
+                        p.status === "done" ? `${p.clip_count} clip${p.clip_count === 1 ? "" : "s"}` : statusWord(p.status),
+                        formatBytes(p.size_bytes),
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    <div className="mt-2 flex gap-1">
+                      <Button
+                        size="sm"
+                        variant="quiet"
+                        className="-ml-3"
+                        aria-label={`Rename “${name}”`}
+                        onClick={() => {
+                          setRenaming(p.id);
+                          setNewTitle(p.title);
+                        }}
+                      >
+                        Rename
+                      </Button>
+                      <Button size="sm" variant="quiet" aria-label={`Delete “${name}”`} onClick={() => setDeleting(p)}>
+                        Delete
+                      </Button>
+                    </div>
+                  </div>
+                  {p.clip_posters.length > 0 && (
+                    <Link
+                      href={`/project/${p.id}`}
+                      tabIndex={-1}
+                      aria-hidden="true"
+                      className="col-span-2 flex gap-1.5 overflow-hidden rounded-md lg:col-span-1 lg:justify-end"
+                    >
+                      {p.clip_posters.slice(0, 6).map((src) => (
+                        <img key={src} src={src} alt="" loading="lazy" className="h-20 w-auto shrink-0 rounded-sm bg-black object-cover sm:h-24 lg:h-28" />
+                      ))}
+                    </Link>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         )}
       </div>
+
+      {storage && (
+        <section aria-labelledby="disk-title" className="mt-12 flex flex-wrap items-start justify-between gap-4 rounded-lg bg-panel p-5">
+          <div>
+            <h2 id="disk-title" className="text-base font-semibold">
+              ClipMaker uses {formatBytes(storage.total_bytes)} of disk space
+            </h2>
+            <p className="mt-1 text-sm text-muted">
+              Original videos {formatBytes(storage.originals_bytes)} · Clips {formatBytes(storage.clips_bytes)} · Files for editing{" "}
+              {formatBytes(storage.working_bytes)} · Listening model {formatBytes(storage.models_bytes)}. {formatBytes(storage.free_bytes)} free on this disk.
+            </p>
+          </div>
+          <Button onClick={() => setConfirmCleanup(true)} disabled={storage.freeable_bytes === 0}>
+            Free up space
+          </Button>
+        </section>
+      )}
 
       <Dialog
         open={deleting !== null}

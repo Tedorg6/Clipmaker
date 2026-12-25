@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { api, type SetupStatus } from "./api/client";
 import { Link, usePath } from "./router";
-import { ScreenErrorBoundary, Spinner, Toasts } from "./ui";
+import { EmptyState, LinkButton, ScreenErrorBoundary, Spinner, Toasts } from "./ui";
 import Home from "./screens/Home";
 import Library from "./screens/Library";
 import Settings from "./screens/Settings";
@@ -39,7 +39,7 @@ function ConnectionBanner() {
   }, []);
   if (!down) return null;
   return (
-    <div role="alert" className="sticky top-14 z-20 border-b border-danger/40 bg-panel px-4 py-3 text-center">
+    <div role="alert" className="sticky top-14 z-20 border-b border-danger/50 bg-panel px-4 py-3 text-center text-base">
       <span className="font-semibold">ClipMaker isn't running.</span> Your work is saved. Start ClipMaker again with its start file to carry on.
     </div>
   );
@@ -48,24 +48,27 @@ function ConnectionBanner() {
 function TopBar({ path }: { path: string }) {
   const links = [
     { href: "/", label: "New", active: path === "/" },
-    { href: "/library", label: "Library", active: path.startsWith("/library") },
+    { href: "/library", label: "Library", active: path.startsWith("/library") || path.startsWith("/project") },
     { href: "/settings", label: "Settings", active: path.startsWith("/settings") },
   ];
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-bay/90 backdrop-blur">
-      <nav aria-label="Main" className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4">
-        <Link href="/" className="mr-auto flex shrink-0 items-center gap-2 rounded-md px-1 py-1 font-bold tracking-tight">
-          <img src="/favicon.svg" alt="" width={28} height={28} />
-          <span className="text-lg max-[400px]:sr-only">ClipMaker</span>
+    <header className="sticky top-0 z-30 border-b border-line bg-bay">
+      <nav aria-label="Main" className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4 sm:px-6">
+        <Link href="/" className="mr-auto flex shrink-0 items-center gap-2.5 rounded-md py-1 pr-2">
+          <img src="/favicon.svg" alt="" width={26} height={26} />
+          <span className="font-display text-lg font-semibold max-[400px]:sr-only">ClipMaker</span>
         </Link>
         {links.map((l) => (
           <Link
             key={l.href}
             href={l.href}
             aria-current={l.active ? "page" : undefined}
-            className={`shrink-0 whitespace-nowrap rounded-md px-2 py-2 text-[0.95rem] sm:px-3 ${l.active ? "bg-raised font-semibold" : "text-muted hover:text-paper"}`}
+            className={`relative inline-flex h-14 shrink-0 items-center whitespace-nowrap px-2.5 text-sm font-semibold transition-colors duration-150 sm:px-3 ${
+              l.active ? "text-paper" : "text-muted hover:text-paper"
+            }`}
           >
             {l.label}
+            {l.active && <span aria-hidden className="absolute inset-x-2.5 bottom-0 h-0.5 rounded-full bg-amber sm:inset-x-3" />}
           </Link>
         ))}
       </nav>
@@ -88,13 +91,10 @@ function Routes({ path }: { path: string }) {
       </Suspense>
     );
   return (
-    <div className="mx-auto max-w-xl px-4 py-20 text-center">
-      <h1 className="text-2xl font-semibold">This page doesn't exist.</h1>
-      <p className="mt-3 text-muted">
-        <Link href="/" className="underline">
-          Go to the start page
-        </Link>
-      </p>
+    <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+      <EmptyState page title="This page doesn't exist." action={<LinkButton href="/">Go to the start page</LinkButton>}>
+        The link may be old, or it was typed with a mistake.
+      </EmptyState>
     </div>
   );
 }

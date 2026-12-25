@@ -1,7 +1,8 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Spinner } from "./Progress";
 import { Tooltip } from "./Tooltip";
+import { Link } from "../router";
 
 export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
@@ -111,5 +112,45 @@ export function Kbd({ children }: { children: ReactNode }) {
     <kbd className="tabular inline-flex h-5 min-w-5 items-center justify-center rounded-sm border border-line bg-bay px-1 font-sans text-xs font-semibold text-muted">
       {children}
     </kbd>
+  );
+}
+
+/** A link that looks like a button: for going somewhere ("Start a new one"), not for doing something. */
+export function LinkButton({
+  href,
+  variant = "primary",
+  size = "md",
+  icon: Icon,
+  className = "",
+  children,
+  ...rest
+}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; variant?: ButtonVariant; size?: ButtonSize; icon?: LucideIcon }) {
+  return (
+    <Link href={href} className={`${BASE} ${VARIANTS[variant]} ${SIZES[size]} ${className}`} {...rest}>
+      {Icon && <Icon aria-hidden size={ICON_SIZES[size]} strokeWidth={2} />}
+      {children}
+    </Link>
+  );
+}
+
+/** A plain link (a download or a file) that looks like a button. Not for moving between pages: use LinkButton. */
+export function AnchorButton({
+  href,
+  variant = "secondary",
+  size = "md",
+  icon: Icon,
+  className = "",
+  children,
+  iconOnly = false,
+  ...rest
+}: AnchorHTMLAttributes<HTMLAnchorElement> & { href: string; variant?: ButtonVariant; size?: ButtonSize; icon?: LucideIcon; iconOnly?: boolean }) {
+  const shape = iconOnly
+    ? { sm: "h-8 w-8 rounded-md pointer-coarse:h-10 pointer-coarse:w-10", md: "h-10 w-10 rounded-md pointer-coarse:h-11 pointer-coarse:w-11", lg: "h-12 w-12 rounded-md" }[size]
+    : SIZES[size];
+  return (
+    <a href={href} className={`${BASE} ${VARIANTS[variant]} ${shape} ${className}`} {...rest}>
+      {Icon && <Icon aria-hidden size={ICON_SIZES[size]} strokeWidth={2} />}
+      {children}
+    </a>
   );
 }

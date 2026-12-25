@@ -1,5 +1,5 @@
 // The design system: every screen builds from these. See /styleguide (development only).
-export { Button, IconButton, Kbd, type ButtonVariant, type ButtonSize } from "./Button";
+export { AnchorButton, Button, IconButton, Kbd, LinkButton, type ButtonVariant, type ButtonSize } from "./Button";
 export { Tooltip } from "./Tooltip";
 export { Field, Input, TextArea, Select } from "./Field";
 export { Segmented, rovingKeys } from "./Segmented";

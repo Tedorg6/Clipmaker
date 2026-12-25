@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { LucideIcon } from "lucide-react";
+import { Check, type LucideIcon } from "lucide-react";
 import { Kbd } from "./Button";
 
 export type MenuItem = {
@@ -10,6 +10,8 @@ export type MenuItem = {
   shortcut?: string;
   danger?: boolean;
   disabled?: boolean;
+  /** Set on every item to make the menu a list of choices (menuitemradio) with a check on the chosen one. */
+  checked?: boolean;
 };
 
 /**
@@ -20,6 +22,7 @@ export function Menu({
   trigger,
   items,
   align = "start",
+  label,
 }: {
   /** Renders the button. Spread the props onto a <button>. */
   trigger: (props: {
@@ -32,6 +35,8 @@ export function Menu({
   }) => ReactNode;
   items: MenuItem[];
   align?: "start" | "end";
+  /** Accessible name of the list, for menus of choices ("Shape"). */
+  label?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
@@ -47,8 +52,10 @@ export function Menu({
   };
 
   const focusItem = (which: "first" | "last" | number) => {
-    const els = [...(list.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]:not(:disabled)") ?? [])];
+    const els = [...(list.current?.querySelectorAll<HTMLButtonElement>("[role^=menuitem]:not(:disabled)") ?? [])];
     if (!els.length) return;
+    const checkedAt = els.findIndex((el) => el.getAttribute("aria-checked") === "true");
+    if (which === "first" && checkedAt >= 0) which = checkedAt;
     const i = which === "first" ? 0 : which === "last" ? els.length - 1 : (which + els.length) % els.length;
     els[i].focus();
   };
@@ -81,7 +88,7 @@ export function Menu({
   }, [open]);
 
   const onListKey = (e: KeyboardEvent) => {
-    const els = [...(list.current?.querySelectorAll<HTMLButtonElement>("[role=menuitem]:not(:disabled)") ?? [])];
+    const els = [...(list.current?.querySelectorAll<HTMLButtonElement>("[role^=menuitem]:not(:disabled)") ?? [])];
     const i = els.indexOf(document.activeElement as HTMLButtonElement);
     if (e.key === "ArrowDown") focusItem(i + 1);
     else if (e.key === "ArrowUp") focusItem(i - 1);
@@ -121,6 +128,7 @@ export function Menu({
             ref={list}
             id={id}
             role="menu"
+            aria-label={label}
             onKeyDown={onListKey}
             className="fixed z-[55] min-w-48 rounded-md border border-line bg-raised p-1 shadow-float"
             style={pos ?? { left: -9999, top: -9999 }}
@@ -131,7 +139,8 @@ export function Menu({
                 <button
                   key={item.label}
                   type="button"
-                  role="menuitem"
+                  role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+                  aria-checked={item.checked}
                   tabIndex={-1}
                   disabled={item.disabled}
                   onClick={() => {
@@ -142,6 +151,7 @@ export function Menu({
                     item.danger ? "text-danger" : "text-paper"
                   }`}
                 >
+                  {item.checked !== undefined && <Check aria-hidden size={16} className={item.checked ? "text-amber-text" : "invisible"} />}
                   {Icon && <Icon aria-hidden size={16} className={item.danger ? "" : "text-muted"} />}
                   <span className="flex-1">{item.label}</span>
                   {item.shortcut && <Kbd>{item.shortcut}</Kbd>}
