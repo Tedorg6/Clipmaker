@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { api, toFriendly, type FriendlyError, type SetupStatus } from "../api/client";
-import { Button, Card, ErrorPanel, ProgressBar } from "../components/ui";
+import { Button, Panel, ErrorPanel, ProgressBar } from "../ui";
 
 /** First-run screen: downloads the speech model (and ffmpeg / face finder if needed) with progress. */
 export default function FirstRun({
@@ -56,7 +56,7 @@ export default function FirstRun({
         This happens once. After this, ClipMaker works without the internet, except for downloading videos.
         {totalMb > 0 && ` About ${Math.round(totalMb)} MB in total.`}
       </p>
-      <Card className="mt-8 space-y-6">
+      <Panel className="mt-8 space-y-6">
         {status.items.map((item) => (
           <div key={item.id}>
             <div className="mb-2 flex items-baseline justify-between gap-3">
@@ -72,7 +72,7 @@ export default function FirstRun({
           </div>
         ))}
         {status.items.length === 0 && <p>Everything is ready.</p>}
-      </Card>
+      </Panel>
       {error && (
         <div className="mt-6">
           <ErrorPanel error={error} onAction={() => void start()} />

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { VideoClock } from "./clock";
 import { clamp, formatClock } from "./geometry";
+import { token } from "../theme";
 
 export type StripInfo = { interval: number; tile_w: number; tile_h: number; cols: number; rows: number; count: number; sheets: string[] };
 export type Wave = { step: number; peaks: number[] };
@@ -17,11 +18,6 @@ function niceStep(span: number, width: number): number {
   const steps = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300, 600];
   const most = Math.max(1, Math.floor(width / 70));
   return steps.find((s) => span / s <= most) ?? 900;
-}
-
-function cssVar(name: string, fallback: string): string {
-  const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return v || fallback;
 }
 
 export default function Timeline({
@@ -76,8 +72,8 @@ export default function Timeline({
     const ctx = c.getContext("2d")!;
     ctx.clearRect(0, 0, c.width, c.height);
     if (!wave || !wave.peaks.length) return;
-    const inside = cssVar("--color-accent-strong", "#f2b000");
-    const outside = cssVar("--color-muted", "#888");
+    const inside = token("--amber");
+    const outside = token("--muted");
     const mid = c.height / 2;
     for (let px = 0; px < c.width; px++) {
       const t0 = ws + (px / c.width) * span;
@@ -170,8 +166,8 @@ export default function Timeline({
         className="absolute top-0 z-10 flex h-full w-5 -translate-x-1/2 cursor-ew-resize touch-none items-center justify-center"
         style={{ left: x(value) }}
       >
-        <div className="flex h-full w-3 items-center justify-center rounded-md bg-accent-strong shadow">
-          <div className="h-6 w-0.5 rounded bg-accent-ink/60" />
+        <div className="flex h-full w-3 items-center justify-center rounded-sm bg-amber-fill-pressed shadow">
+          <div className="h-6 w-0.5 rounded-sm bg-amber-fill-ink/60" />
         </div>
       </div>
     );
@@ -181,7 +177,7 @@ export default function Timeline({
     <div className="select-none">
       <div
         ref={box}
-        className="relative w-full cursor-pointer overflow-hidden rounded-2xl border border-line bg-surface-2"
+        className="relative w-full cursor-pointer overflow-hidden rounded-lg border border-line bg-raised"
         style={{ height: RULER_H + STRIP_H + WAVE_H }}
         onPointerDown={(e) => {
           if (e.button === 0) onSeek(timeAt(e.clientX));
@@ -223,8 +219,8 @@ export default function Timeline({
         {/* Dim what's outside the clip */}
         <div className="pointer-events-none absolute bottom-0 left-0 bg-black/45" style={{ top: RULER_H, width: Math.max(0, x(start)) }} />
         <div className="pointer-events-none absolute bottom-0 right-0 bg-black/45" style={{ top: RULER_H, width: Math.max(0, width - x(end)) }} />
-        <div className="pointer-events-none absolute border-y-2 border-accent-strong" style={{ top: RULER_H, bottom: 0, left: x(start), width: Math.max(0, x(end) - x(start)) }} />
-        <div ref={playhead} className="pointer-events-none absolute bottom-0 left-0 z-20 w-0.5 bg-ink" style={{ top: 0, display: "none" }} />
+        <div className="pointer-events-none absolute border-y-2 border-amber" style={{ top: RULER_H, bottom: 0, left: x(start), width: Math.max(0, x(end) - x(start)) }} />
+        <div ref={playhead} className="pointer-events-none absolute bottom-0 left-0 z-20 w-0.5 bg-paper" style={{ top: 0, display: "none" }} />
         <div className="absolute inset-x-0 bottom-0" style={{ top: RULER_H }}>
           {handle("start")}
           {handle("end")}

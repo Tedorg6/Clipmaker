@@ -7,9 +7,13 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "types": "openapi-typescript openapi.json --default-non-nullable false -o src/api/schema.ts",
-    "test:e2e": "playwright test --trace off"
+    "test:e2e": "playwright test --trace off",
+    "test": "vitest run"
   },
   "dependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
+    "@fontsource-variable/bricolage-grotesque": "5.3.2",
+    "lucide-react": "1.96.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -23,6 +27,7 @@
     "openapi-typescript": "^7.13.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^5.9.3",
-    "vite": "^8.4.5"
+    "vite": "^8.4.5",
+    "vitest": "5.1.2"
   }
 }

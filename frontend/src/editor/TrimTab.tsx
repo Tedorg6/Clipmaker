@@ -1,6 +1,6 @@
 // Trim: drag the handles, nudge by a tenth of a second, or click words in the transcript.
 import type { WindowWord } from "../api/client";
-import { Button } from "../components/ui";
+import { Button } from "../ui";
 import type { VideoClock } from "./clock";
 import { snapToWord, wordInside, type Draft, type SetDraft } from "./draft";
 import { clamp, formatClock } from "./geometry";
@@ -109,11 +109,11 @@ export default function TrimTab({
         {edgeControls("start")}
         {edgeControls("end")}
         <span className="text-sm text-muted">
-          Length <span className="font-semibold text-ink tabular-nums">{(end - start).toFixed(1)} s</span>
+          Length <span className="font-semibold text-paper tabular-nums">{(end - start).toFixed(1)} s</span>
         </span>
       </div>
       {(startInside || endInside) && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-accent/50 bg-accent/10 px-4 py-3 text-sm">
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber/50 bg-amber-fill/10 px-4 py-3 text-sm">
           <span>
             {startInside && endInside
               ? "Both ends cut through a word."
@@ -144,7 +144,7 @@ export default function TrimTab({
         ) : (
           <>
             <p className="mt-1 text-sm text-muted">Click a word to start or end the clip there. Words in the clip are highlighted.</p>
-            <div className="mt-3 max-h-[22rem] space-y-3 overflow-y-auto rounded-2xl border border-line p-4 leading-8">
+            <div className="mt-3 max-h-[22rem] space-y-3 overflow-y-auto rounded-lg border border-line p-4 leading-8">
               {paragraphs.map((para, i) => (
                 <p key={i}>
                   {para.map((w) => {
@@ -155,8 +155,8 @@ export default function TrimTab({
                         type="button"
                         onClick={() => clickWord(w)}
                         title={formatClock(w.start)}
-                        className={`mr-1 rounded-md px-0.5 transition-colors hover:outline hover:outline-2 hover:outline-accent-strong ${
-                          inClip ? "bg-accent/30 text-ink" : "text-muted"
+                        className={`mr-1 rounded-sm px-0.5 transition-colors hover:outline hover:outline-2 hover:outline-amber ${
+                          inClip ? "bg-amber-fill/30 text-paper" : "text-muted"
                         }`}
                       >
                         {w.text.trim()}

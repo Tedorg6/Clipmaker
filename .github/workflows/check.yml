@@ -67,6 +67,9 @@ jobs:
           cd frontend && npm ci && npx playwright install --with-deps chromium
       - name: Find or download ffmpeg
         run: uv run python -c "from backend.services import ffmpeg; t = ffmpeg.find_tools(download_static=True); assert t is not None; print(t.source, t.version)"
+      - name: Interface unit tests and type check
+        working-directory: frontend
+        run: npm test && npx tsc -b
       - name: Browser tests
         working-directory: frontend
         run: npm run test:e2e

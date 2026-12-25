@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, toFriendly, type FriendlyError, type ProjectSummary, type StorageOut } from "../api/client";
-import { Button, Dialog, EmptyState, ErrorPanel, Thumb, toast } from "../components/ui";
+import { Button, Dialog, EmptyState, ErrorPanel, Thumb, toast } from "../ui";
 import { formatBytes, formatDate, formatDuration } from "../format";
 import { Link } from "../router";
 import { statusWord } from "./Home";
@@ -79,13 +79,13 @@ export default function Library() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search your videos"
-            className="w-full rounded-xl border border-line bg-surface px-4 py-2.5"
+            className="w-full rounded-md border border-line bg-panel px-4 py-2.5"
           />
         </label>
       </div>
 
       {storage && (
-        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-line bg-surface px-5 py-4">
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-lg border border-line bg-panel px-5 py-4">
           <div>
             <p className="font-medium">ClipMaker uses {formatBytes(storage.total_bytes)} of disk space</p>
             <p className="text-sm text-muted">
@@ -110,21 +110,21 @@ export default function Library() {
         {projects === null && !error ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {[0, 1, 2].map((i) => (
-              <div key={i} className="cm-skeleton h-64 rounded-3xl" />
+              <div key={i} className="cm-skeleton h-64 rounded-lg" />
             ))}
           </div>
         ) : projects && projects.length === 0 ? (
           query ? (
             <EmptyState title="Nothing matches that search." />
           ) : (
-            <EmptyState title="No videos yet" action={<Link href="/" className="rounded-xl bg-accent px-4 py-2.5 font-semibold text-accent-ink">Make your first clips</Link>}>
+            <EmptyState title="No videos yet" action={<Link href="/" className="rounded-md bg-amber-fill px-4 py-2.5 font-semibold text-amber-ink">Make your first clips</Link>}>
               Every video you turn into clips is saved here, so you can come back to it.
             </EmptyState>
           )
         ) : (
           <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {projects?.map((p) => (
-              <li key={p.id} className="overflow-hidden rounded-3xl border border-line bg-surface">
+              <li key={p.id} className="overflow-hidden rounded-lg border border-line bg-panel">
                 <Link href={`/project/${p.id}`} className="block" tabIndex={-1} aria-hidden="true">
                   <Thumb src={p.thumbnail_url} alt="" className="aspect-video w-full" />
                 </Link>
@@ -144,7 +144,7 @@ export default function Library() {
                         onChange={(e) => setNewTitle(e.target.value)}
                         onBlur={() => void saveRename(p)}
                         onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
-                        className="w-full rounded-lg border border-line bg-bg px-2 py-1 font-semibold"
+                        className="w-full rounded-md border border-line bg-bay px-2 py-1 font-semibold"
                         maxLength={200}
                       />
                     </form>
@@ -159,7 +159,7 @@ export default function Library() {
                   <div className="mt-3 flex gap-2">
                     <Button
                       size="sm"
-                      variant="ghost"
+                      variant="quiet"
                       aria-label={`Rename “${p.title || "Untitled video"}”`}
                       onClick={() => {
                         setRenaming(p.id);
@@ -168,7 +168,7 @@ export default function Library() {
                     >
                       Rename
                     </Button>
-                    <Button size="sm" variant="ghost" aria-label={`Delete “${p.title || "Untitled video"}”`} onClick={() => setDeleting(p)}>
+                    <Button size="sm" variant="quiet" aria-label={`Delete “${p.title || "Untitled video"}”`} onClick={() => setDeleting(p)}>
                       Delete
                     </Button>
                   </div>

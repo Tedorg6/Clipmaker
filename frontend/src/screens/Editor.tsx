@@ -2,7 +2,7 @@
 // Everything is previewed in the browser; the clip is rendered again only when "Save clip" is pressed.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { api, toFriendly, type CaptionLayout, type ClipOut, type CropPlan, type FriendlyError, type ProjectDetail, type WindowWord } from "../api/client";
-import { Button, EmptyState, ErrorPanel, Notice, ProgressBar, Spinner, toast } from "../components/ui";
+import { Button, EmptyState, ErrorPanel, Notice, ProgressBar, Spinner, toast } from "../ui";
 import CaptionsTab from "../editor/CaptionsTab";
 import { VideoClock } from "../editor/clock";
 import { draftFromClip, draftFromSaved, sameDraft, toEdit, type Draft } from "../editor/draft";
@@ -50,7 +50,7 @@ export default function Editor({ id }: { id: number }) {
   if (gone) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16">
-        <EmptyState page title="This clip doesn't exist anymore." action={<Link href="/library" className="rounded-xl bg-accent px-4 py-2.5 font-semibold text-accent-ink">Go to the library</Link>}>
+        <EmptyState page title="This clip doesn't exist anymore." action={<Link href="/library" className="rounded-md bg-amber-fill px-4 py-2.5 font-semibold text-amber-ink">Go to the library</Link>}>
           It may have been deleted.
         </EmptyState>
       </div>
@@ -67,7 +67,7 @@ function EditorLoaded({ initialClip }: { initialClip: ClipOut }) {
   if (gone) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16">
-        <EmptyState page title="This video isn't in your library anymore." action={<Link href="/" className="rounded-xl bg-accent px-4 py-2.5 font-semibold text-accent-ink">Start a new one</Link>} />
+        <EmptyState page title="This video isn't in your library anymore." action={<Link href="/" className="rounded-md bg-amber-fill px-4 py-2.5 font-semibold text-amber-ink">Start a new one</Link>} />
       </div>
     );
   }
@@ -78,7 +78,7 @@ function EditorLoaded({ initialClip }: { initialClip: ClipOut }) {
         <EmptyState
           page
           title="The preview of this video is missing."
-          action={<Link href={`/project/${project.id}`} className="rounded-xl bg-accent px-4 py-2.5 font-semibold text-accent-ink">Back to the clips</Link>}
+          action={<Link href={`/project/${project.id}`} className="rounded-md bg-amber-fill px-4 py-2.5 font-semibold text-amber-ink">Back to the clips</Link>}
         >
           The editor needs it to show the clip. Opening the video again from the library makes it again.
         </EmptyState>
@@ -111,7 +111,7 @@ function TitleField({ value, onChange }: { value: string; onChange: (v: string) 
           e.currentTarget.blur();
         }
       }}
-      className="w-full min-w-0 resize-none overflow-hidden rounded-xl border border-transparent bg-transparent px-2 py-1 text-2xl leading-tight font-semibold hover:border-line focus:border-line sm:w-auto sm:flex-1"
+      className="w-full min-w-0 resize-none overflow-hidden rounded-md border border-transparent bg-transparent px-2 py-1 text-2xl leading-tight font-semibold hover:border-line focus:border-line sm:w-auto sm:flex-1"
     />
   );
 }
@@ -481,7 +481,7 @@ function EditorBody({ initialClip, project }: { initialClip: ClipOut; project: P
       />
 
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-3">
-        <Link href={`/project/${project.id}`} className="self-start rounded-lg px-2 py-1 text-muted hover:bg-surface-2 hover:text-ink sm:mt-1.5">
+        <Link href={`/project/${project.id}`} className="self-start rounded-md px-2 py-1 text-muted hover:bg-raised hover:text-paper sm:mt-1.5">
           ← All clips
         </Link>
         <h1 className="sr-only">Edit clip</h1>
@@ -498,7 +498,7 @@ function EditorBody({ initialClip, project }: { initialClip: ClipOut; project: P
         <Button size="sm" onClick={history.redo} disabled={!history.canRedo} aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z">
           Redo
         </Button>
-        <Button size="sm" variant="ghost" onClick={resetToOriginal}>
+        <Button size="sm" variant="quiet" onClick={resetToOriginal}>
           Reset to original
         </Button>
         <span className="ml-1 text-sm text-muted" aria-live="polite">
@@ -506,7 +506,7 @@ function EditorBody({ initialClip, project }: { initialClip: ClipOut; project: P
         </span>
         <div className="ml-auto flex items-center gap-3">
           {liveClip?.download_url && !dirty && !rendering && (
-            <a href={liveClip.download_url} className="rounded-xl border border-line px-4 py-2.5 font-medium hover:bg-surface-2" download>
+            <a href={liveClip.download_url} className="rounded-md border border-line px-4 py-2.5 font-medium hover:bg-raised" download>
               Download
             </a>
           )}
@@ -538,7 +538,7 @@ function EditorBody({ initialClip, project }: { initialClip: ClipOut; project: P
               >
                 Throw them away
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setShowRestored(false)}>
+              <Button size="sm" variant="quiet" onClick={() => setShowRestored(false)}>
                 Keep them
               </Button>
             </div>
@@ -546,7 +546,7 @@ function EditorBody({ initialClip, project }: { initialClip: ClipOut; project: P
         </div>
       )}
       {rendering && (
-        <div className="mt-4 rounded-2xl border border-line bg-surface p-4" role="status">
+        <div className="mt-4 rounded-lg border border-line bg-panel p-4" role="status">
           <p className="mb-2 font-medium">{job ? "Making the new version of this clip…" : "Waiting for the other clips of this video to finish, then making this one…"}</p>
           <ProgressBar value={job ? job.progress : 0.02} label="Saving the clip" />
         </div>
@@ -629,7 +629,7 @@ function EditorBody({ initialClip, project }: { initialClip: ClipOut; project: P
                 aria-controls={`panel-${t}`}
                 tabIndex={tab === t ? 0 : -1}
                 onClick={() => setTab(t)}
-                className={`-mb-px min-w-0 flex-1 rounded-t-xl border-b-2 px-2 py-2.5 font-medium sm:flex-none sm:px-4 ${tab === t ? "border-accent-strong text-ink" : "border-transparent text-muted hover:text-ink"}`}
+                className={`-mb-px min-w-0 flex-1 rounded-t-xl border-b-2 px-2 py-2.5 font-medium sm:flex-none sm:px-4 ${tab === t ? "border-amber text-paper" : "border-transparent text-muted hover:text-paper"}`}
               >
                 {t}
               </button>

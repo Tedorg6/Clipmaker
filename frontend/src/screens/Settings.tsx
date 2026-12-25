@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { api, toFriendly, type ClipOptions, type FriendlyError, type SettingsOut, type SettingsUpdate } from "../api/client";
 import OptionsRow, { DEFAULT_OPTIONS } from "../components/OptionsRow";
-import { Button, Dialog, ErrorPanel, Segmented, Spinner, toast } from "../components/ui";
+import { Button, Dialog, ErrorPanel, Segmented, Spinner, toast } from "../ui";
 import { formatMoney } from "../format";
 import { Link } from "../router";
+import { setThemeChoice, useThemeChoice, type ThemeChoice } from "../theme";
 
 const LANGUAGES: [string, string][] = [
   ["auto", "Detect automatically"], ["en", "English"], ["es", "Spanish"], ["fr", "French"], ["de", "German"],
@@ -14,7 +15,7 @@ const LANGUAGES: [string, string][] = [
 
 function Section({ title, children, description }: { title: string; description?: string; children: ReactNode }) {
   return (
-    <section className="rounded-3xl border border-line bg-surface p-6">
+    <section className="rounded-lg border border-line bg-panel p-6">
       <h2 className="text-xl font-semibold">{title}</h2>
       {description && <p className="mt-1 text-muted">{description}</p>}
       <div className="mt-5 space-y-5">{children}</div>
@@ -23,6 +24,7 @@ function Section({ title, children, description }: { title: string; description?
 }
 
 export default function Settings() {
+  const theme = useThemeChoice();
   const [s, setS] = useState<SettingsOut | null>(null);
   const [error, setError] = useState<FriendlyError | null>(null);
   const [key, setKey] = useState("");
@@ -112,11 +114,11 @@ export default function Settings() {
               <p className="text-sm font-medium text-muted">Anthropic API key</p>
               {s.has_api_key ? (
                 <div className="mt-2 flex flex-wrap items-center gap-3">
-                  <span className="rounded-xl bg-ok/10 px-3 py-2 text-sm text-ok">A key is saved {s.key_storage === "keychain" ? "in your system keychain" : "in a private file on this computer"}</span>
+                  <span className="rounded-md bg-ok/10 px-3 py-2 text-sm text-ok">A key is saved {s.key_storage === "keychain" ? "in your system keychain" : "in a private file on this computer"}</span>
                   <Button size="sm" busy={keyBusy} onClick={testKey}>
                     Test key
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={async () => setS(await api.deleteKey())}>
+                  <Button size="sm" variant="quiet" onClick={async () => setS(await api.deleteKey())}>
                     Remove key
                   </Button>
                 </div>
@@ -138,7 +140,7 @@ export default function Settings() {
                     value={key}
                     onChange={(e) => setKey(e.target.value)}
                     placeholder="sk-ant-…"
-                    className="min-w-0 flex-1 rounded-xl border border-line bg-bg px-3 py-2.5"
+                    className="min-w-0 flex-1 rounded-md border border-line bg-bay px-3 py-2.5"
                   />
                   <Button type="submit" variant="primary" busy={keyBusy} disabled={!key.trim()}>
                     Save and test
@@ -211,7 +213,7 @@ export default function Settings() {
         />
         <label className="block">
           <span className="mb-2 block text-sm font-medium text-muted">Language of the videos</span>
-          <select value={s.language} onChange={(e) => void save({ language: e.target.value })} className="w-full rounded-xl border border-line bg-bg px-3 py-2.5 sm:w-80">
+          <select value={s.language} onChange={(e) => void save({ language: e.target.value })} className="w-full rounded-md border border-line bg-bay px-3 py-2.5 sm:w-80">
             {LANGUAGES.map(([code, label]) => (
               <option key={code} value={code}>
                 {label}
@@ -253,7 +255,7 @@ export default function Settings() {
             Where new videos and clips are stored
           </label>
           <div className="flex flex-col gap-2 sm:flex-row">
-            <input id="folder" value={folder} onChange={(e) => setFolder(e.target.value)} className="min-w-0 flex-1 rounded-xl border border-line bg-bg px-3 py-2.5 font-mono text-sm" />
+            <input id="folder" value={folder} onChange={(e) => setFolder(e.target.value)} className="min-w-0 flex-1 rounded-md border border-line bg-bay px-3 py-2.5 font-mono text-sm" />
             <Button type="submit" disabled={folder === s.projects_dir}>
               Save
             </Button>
@@ -265,7 +267,7 @@ export default function Settings() {
           <select
             value={s.keep_originals_days}
             onChange={(e) => void save({ keep_originals_days: Number(e.target.value) }, Number(e.target.value) ? "Saved. Older originals are deleted now and then once an hour." : "Saved. Originals are kept.")}
-            className="w-full rounded-xl border border-line bg-bg px-3 py-2.5 sm:w-80"
+            className="w-full rounded-md border border-line bg-bay px-3 py-2.5 sm:w-80"
           >
             <option value={0}>Forever</option>
             <option value={7}>For 7 days after the clips are made or edited</option>
@@ -281,9 +283,22 @@ export default function Settings() {
         </p>
       </Section>
 
+      <Section title="Appearance" description="Dark is easier on the eyes when you edit for a long time. System follows your computer.">
+        <Segmented<ThemeChoice>
+          label="Theme"
+          value={theme}
+          onChange={setThemeChoice}
+          options={[
+            { value: "system", label: "System" },
+            { value: "dark", label: "Dark" },
+            { value: "light", label: "Light" },
+          ]}
+        />
+      </Section>
+
       <Section title="Help">
         <div className="flex flex-wrap gap-3">
-          <Link href="/settings/check" className="inline-flex items-center rounded-xl bg-accent px-4 py-2.5 font-semibold text-accent-ink hover:bg-accent-strong">
+          <Link href="/settings/check" className="inline-flex items-center rounded-md bg-amber-fill px-4 py-2.5 font-semibold text-amber-ink hover:bg-amber-fill-pressed">
             Check my setup
           </Link>
           <Button

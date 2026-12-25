@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type CSSProperties } from "react";
 import type { CaptionLayout, CaptionStyle } from "../api/client";
 import type { VideoClock } from "./clock";
+import { CAPTION_HIGHLIGHT_DEFAULT, CAPTION_TEXT_DEFAULT, VIDEO_BLACK } from "../content/colors";
 
 // Mirrors captions.PRESETS (the look; sizes come with the layout).
 export const PRESET_LOOK: Record<string, { outline: number; shadow: number; box: boolean; pop: number }> = {
@@ -133,7 +134,7 @@ export default function CaptionOverlay({
     fontFamily: `"${font}"`,
     fontSize,
     lineHeight: `${lineHeight}px`,
-    color: style.text_color ?? "#FFFFFF",
+    color: style.text_color ?? CAPTION_TEXT_DEFAULT,
     whiteSpace: "pre",
   };
   const inner: CSSProperties = {};
@@ -141,7 +142,7 @@ export default function CaptionOverlay({
     Object.assign(inner, { display: "inline-block", background: "rgba(0,0,0,0.75)", padding: outline, margin: `${-outline}px 0` });
   } else {
     Object.assign(lineStyle, {
-      WebkitTextStroke: `${outline * 2}px #000`,
+      WebkitTextStroke: `${outline * 2}px ${VIDEO_BLACK}`,
       paintOrder: "stroke fill",
       textShadow: shadow > 0 ? `${shadow}px ${shadow}px 0 rgba(0,0,0,0.5)` : undefined,
     });
@@ -158,7 +159,7 @@ export default function CaptionOverlay({
               return (
                 <span key={wi}>
                   {i > 0 ? joiner : ""}
-                  <span style={on ? { color: style.highlight_color ?? "#FFD60A", fontSize: look.pop !== 100 ? `${look.pop}%` : undefined } : undefined}>{word}</span>
+                  <span style={on ? { color: style.highlight_color ?? CAPTION_HIGHLIGHT_DEFAULT, fontSize: look.pop !== 100 ? `${look.pop}%` : undefined } : undefined}>{word}</span>
                 </span>
               );
             })}

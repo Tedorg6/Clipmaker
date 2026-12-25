@@ -2,10 +2,11 @@
 // will do it, with the captions drawn on top.
 import { useEffect, useRef, useState } from "react";
 import type { CaptionLayout, CaptionStyle, CropPlan } from "../api/client";
-import { Spinner } from "../components/ui";
+import { Spinner } from "../ui";
 import CaptionOverlay from "./CaptionOverlay";
 import type { VideoClock } from "./clock";
 import { frameAt } from "./geometry";
+import { VIDEO_BLACK } from "../content/colors";
 
 const canFilter = typeof CanvasRenderingContext2D !== "undefined" && "filter" in CanvasRenderingContext2D.prototype;
 
@@ -14,7 +15,7 @@ function drawFrame(ctx: CanvasRenderingContext2D, video: HTMLVideoElement, plan:
   const H = ctx.canvas.height;
   const vw = video.videoWidth;
   const vh = video.videoHeight;
-  ctx.fillStyle = "#000";
+  ctx.fillStyle = VIDEO_BLACK;
   ctx.fillRect(0, 0, W, H);
   if (!vw || !vh || video.readyState < 2) return;
   const sx = vw / plan.src_w;
@@ -115,7 +116,7 @@ export default function PhonePreview({
   return (
     <div ref={wrap} className="flex w-full justify-center">
       <div
-        className="relative overflow-hidden rounded-[1.75rem] bg-black shadow-lg ring-8 ring-neutral-900 dark:ring-neutral-700"
+        className="relative overflow-hidden rounded-[1.75rem] bg-black ring-8 ring-line"
         style={{ width: width || undefined, height: height || undefined, aspectRatio: width ? undefined : `${outW} / ${outH}` }}
       >
         <canvas ref={canvas} className="block h-full w-full" role="img" aria-label="Preview of the clip" />

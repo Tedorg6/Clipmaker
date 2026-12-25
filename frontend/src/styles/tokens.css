@@ -1,0 +1,93 @@
+/*
+ * ClipMaker design tokens: the only file where interface colors are written as hex values.
+ * Everything else uses these variables through Tailwind (bg-panel, text-muted, border-line, ...).
+ * A test (src/styles/tokens.test.ts) fails if a hex color appears anywhere else, and checks
+ * that the text, control and track colors stay readable in both themes.
+ *
+ * Dark is "Edit Bay", light is "Light table". <html data-theme="dark|light"> picks one; the tiny
+ * script public/theme.js sets it before the page draws (from the user's choice or the system).
+ */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces: depth comes from these steps, not from shadows. */
+  --bay: #202226;
+  --panel: #2a2d33;
+  --raised: #343840;
+  --line: #3e434c;
+  /* Edge of a control (input, toggle, segmented): 3 : 1 against every surface. */
+  --control-edge: #7d838d;
+
+  /* Text */
+  --paper: #ece8df;
+  --muted: #a3a7ae;
+
+  /* Amber: accents, focus ring, selection. */
+  --amber: #ffb23e;
+  --amber-text: #ffb23e;
+  /* Primary buttons: the same bright amber in both themes, with dark text. */
+  --amber-fill: #ffb23e;
+  --amber-fill-hover: #ffc266;
+  --amber-fill-pressed: #f0a12a;
+  --amber-ink: #202226;
+
+  --danger: #ff8a7a;
+  --danger-fill: #c8372d;
+  --ok: #5fd39a;
+
+  /* Timeline tracks */
+  --track-video: #6c8ef5;
+  --track-text: #e58bd0;
+  --track-captions: #f2d15c;
+  --track-stickers: #ff8a65;
+  --track-audio: #5fc9a8;
+  --track-effects: #b39dff;
+
+  /* Floating things only (menus, tooltips, dialogs, toasts). */
+  --shadow-float: 0 10px 30px -8px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.35);
+  --scrim: rgb(10 11 13 / 0.62);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --bay: #f2f3f0;
+  --panel: #ffffff;
+  --raised: #e9eae6;
+  --line: #d5d7d2;
+  --control-edge: #80858c;
+
+  --paper: #1e2024;
+  --muted: #5e636b;
+
+  --amber: #b86a00;
+  /* The brief's light amber is 4.1 : 1 on white; small amber text uses this darker step. */
+  --amber-text: #975600;
+  --amber-fill: #ffb23e;
+  --amber-fill-hover: #ffc266;
+  --amber-fill-pressed: #f0a12a;
+  --amber-ink: #1e2024;
+
+  --danger: #b42318;
+  --danger-fill: #b42318;
+  --ok: #12704f;
+
+  /* Same hues as the dark theme, darkened until they reach 3 : 1 on every light surface. */
+  --track-video: #577df4;
+  --track-text: #d74db7;
+  --track-captions: #a1800d;
+  --track-stickers: #e5501a;
+  --track-audio: #329576;
+  --track-effects: #8b6aff;
+
+  --shadow-float: 0 10px 30px -10px rgb(30 32 36 / 0.28), 0 2px 6px rgb(30 32 36 / 0.12);
+  --scrim: rgb(30 32 36 / 0.45);
+}
+
+/* Fixed colors for things drawn over video, the same in both themes. */
+:root {
+  --video-black: #000000;
+  --video-white: #ffffff;
+}

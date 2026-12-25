@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import type { ClipOptions } from "../api/client";
 import { CAPTION_LABELS, LENGTH_LABELS, SHAPE_LABELS } from "../format";
-import { Segmented } from "./ui";
+import { Segmented } from "../ui";
 
 export const DEFAULT_OPTIONS: ClipOptions = { length: "auto", count: "auto", shape: "9:16", caption_style: "bold", language: "auto" };
 
@@ -24,13 +24,13 @@ export default function OptionsRow({
   const [open, setOpen] = useState(startOpen);
   const panelId = useId();
   return (
-    <div className="rounded-2xl border border-line bg-surface">
+    <div className="rounded-lg border border-line bg-panel">
       <button
         type="button"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen(!open)}
-        className="flex w-full items-center justify-between gap-3 rounded-2xl px-4 py-3 text-left"
+        className="flex w-full items-center justify-between gap-3 rounded-lg px-4 py-3 text-left"
       >
         <span>
           <span className="font-medium">Options</span>

@@ -1,25 +1,12 @@
 // Captions: pick a style from pictures, where it sits, its size and colors, and fix words.
 import { useState, type KeyboardEvent } from "react";
 import type { CaptionStyle, WindowWord } from "../api/client";
-import { Segmented } from "../components/ui";
+import { Segmented } from "../ui";
 import { CAPTION_LABELS } from "../format";
 import type { Draft, SetDraft } from "./draft";
+import { CAPTION_HIGHLIGHTS, CAPTION_HIGHLIGHT_DEFAULT, CAPTION_TEXT_COLORS, CAPTION_TEXT_DEFAULT } from "../content/colors";
 
 const PRESETS = ["bold", "pop", "box", "clean", "minimal", "none"] as const;
-const HIGHLIGHTS = [
-  { value: "#FFD60A", label: "Yellow" },
-  { value: "#4ADE80", label: "Green" },
-  { value: "#38BDF8", label: "Blue" },
-  { value: "#F472B6", label: "Pink" },
-  { value: "#FB923C", label: "Orange" },
-  { value: "#FFFFFF", label: "White" },
-];
-const TEXT_COLORS = [
-  { value: "#FFFFFF", label: "White" },
-  { value: "#FFD60A", label: "Yellow" },
-  { value: "#E5E7EB", label: "Light grey" },
-];
-
 function Swatches({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (v: string) => void }) {
   return (
     <fieldset>
@@ -36,13 +23,13 @@ function Swatches({ label, value, options, onChange }: { label: string; value: s
               aria-label={o.label}
               title={o.label}
               onClick={() => onChange(o.value)}
-              className={`h-9 w-9 rounded-full border-2 ${on ? "border-ink ring-2 ring-accent-strong ring-offset-2 ring-offset-surface" : "border-line"}`}
+              className={`h-9 w-9 rounded-full border-2 ${on ? "border-paper ring-2 ring-amber ring-offset-2 ring-offset-panel" : "border-line"}`}
               style={{ background: o.value }}
             />
           );
         })}
         <label className="ml-1 flex items-center gap-2 text-sm text-muted">
-          <input type="color" value={value} onChange={(e) => onChange(e.target.value.toUpperCase())} className="h-9 w-11 cursor-pointer rounded-lg border border-line bg-surface p-1" />
+          <input type="color" value={value} onChange={(e) => onChange(e.target.value.toUpperCase())} className="h-9 w-11 cursor-pointer rounded-md border border-line bg-panel p-1" />
           Other
         </label>
       </div>
@@ -96,10 +83,10 @@ export default function CaptionsTab({ draft, setDraft, clipWords, hasSpeech }: {
                 role="radio"
                 aria-checked={on}
                 onClick={() => setStyle({ preset: p, uppercase: p === "bold" || p === "pop" })}
-                className={`overflow-hidden rounded-2xl border-2 text-left ${on ? "border-accent-strong" : "border-line hover:border-muted"}`}
+                className={`overflow-hidden rounded-lg border-2 text-left ${on ? "border-amber" : "border-line hover:border-muted"}`}
               >
                 {p === "none" ? (
-                  <div className="flex aspect-[9/5] items-center justify-center bg-surface-2 text-sm text-muted">No words on screen</div>
+                  <div className="flex aspect-[9/5] items-center justify-center bg-raised text-sm text-muted">No words on screen</div>
                 ) : (
                   <img src={`/caption-styles/${p}.jpg`} alt="" className="block aspect-[9/5] w-full object-cover" />
                 )}
@@ -125,7 +112,7 @@ export default function CaptionsTab({ draft, setDraft, clipWords, hasSpeech }: {
             />
             <div className="min-w-48 flex-1">
               <label htmlFor="caption-size" className="mb-2 block text-sm font-medium text-muted">
-                Size <span className="text-ink tabular-nums">{Math.round((style.size ?? 1) * 100)}%</span>
+                Size <span className="text-paper tabular-nums">{Math.round((style.size ?? 1) * 100)}%</span>
               </label>
               <input
                 id="caption-size"
@@ -144,8 +131,8 @@ export default function CaptionsTab({ draft, setDraft, clipWords, hasSpeech }: {
             <span>Capital letters</span>
           </label>
           <div className="flex flex-wrap gap-6">
-            <Swatches label="Word being said" value={style.highlight_color ?? "#FFD60A"} options={HIGHLIGHTS} onChange={(v) => setStyle({ highlight_color: v }, "highlight")} />
-            <Swatches label="Other words" value={style.text_color ?? "#FFFFFF"} options={TEXT_COLORS} onChange={(v) => setStyle({ text_color: v }, "text")} />
+            <Swatches label="Word being said" value={style.highlight_color ?? CAPTION_HIGHLIGHT_DEFAULT} options={CAPTION_HIGHLIGHTS} onChange={(v) => setStyle({ highlight_color: v }, "highlight")} />
+            <Swatches label="Other words" value={style.text_color ?? CAPTION_TEXT_DEFAULT} options={CAPTION_TEXT_COLORS} onChange={(v) => setStyle({ text_color: v }, "text")} />
           </div>
         </>
       )}
@@ -156,7 +143,7 @@ export default function CaptionsTab({ draft, setDraft, clipWords, hasSpeech }: {
         {clipWords.length === 0 ? (
           <p className="mt-3 text-muted">No words were heard in this clip.</p>
         ) : (
-          <div className="mt-3 max-h-[20rem] overflow-y-auto rounded-2xl border border-line p-4 leading-9">
+          <div className="mt-3 max-h-[20rem] overflow-y-auto rounded-lg border border-line p-4 leading-9">
             {clipWords.map((w) => {
               const key = String(w.i);
               const fixed = key in draft.caption_words;
@@ -172,7 +159,7 @@ export default function CaptionsTab({ draft, setDraft, clipWords, hasSpeech }: {
                     onKeyDown={onKey}
                     onBlur={commit}
                     maxLength={60}
-                    className="mr-1 rounded-md border border-accent-strong bg-surface px-1 py-0.5"
+                    className="mr-1 rounded-sm border border-amber bg-panel px-1 py-0.5"
                     style={{ width: `${Math.max(4, editing.value.length + 2)}ch` }}
                   />
                 );
@@ -184,8 +171,8 @@ export default function CaptionsTab({ draft, setDraft, clipWords, hasSpeech }: {
                   onClick={() => setEditing({ i: w.i, value: shown })}
                   title={fixed ? `Heard as “${w.text.trim()}”` : undefined}
                   aria-label={fixed ? (shown ? `${shown}, changed from ${w.text.trim()}` : `${w.text.trim()}, hidden`) : undefined}
-                  className={`mr-1 rounded-md px-0.5 hover:outline hover:outline-2 hover:outline-accent-strong ${
-                    fixed ? (shown ? "underline decoration-accent-strong decoration-2 underline-offset-4" : "text-muted line-through") : ""
+                  className={`mr-1 rounded-sm px-0.5 hover:outline hover:outline-2 hover:outline-amber ${
+                    fixed ? (shown ? "underline decoration-amber decoration-2 underline-offset-4" : "text-muted line-through") : ""
                   }`}
                 >
                   {shown || w.text.trim()}

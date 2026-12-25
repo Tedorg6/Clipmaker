@@ -53,7 +53,7 @@ test("upload a file, edit a clip and save it", async ({ page, request }) => {
   // Trim: click the third word of the clip, which moves the start there.
   const start = page.getByRole("slider", { name: "Start of the clip" });
   const startBefore = Number(await start.getAttribute("aria-valuenow"));
-  await page.locator("[role=tabpanel] p button.bg-accent\\/30").nth(2).click();
+  await page.locator("[role=tabpanel] p button.bg-amber-fill\\/30").nth(2).click();
   await expect(start).not.toHaveAttribute("aria-valuenow", String(startBefore));
   // Undo puts it back, redo applies it again.
   await page.keyboard.press("Control+z");

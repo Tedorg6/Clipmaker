@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
 import { api, toFriendly, uploadFile, type ClipOptions, type FriendlyError, type ProjectSummary, type VideoInfo } from "../api/client";
 import OptionsRow, { DEFAULT_OPTIONS } from "../components/OptionsRow";
-import { Button, ErrorPanel, ProgressBar, Spinner, Thumb, toast } from "../components/ui";
+import { Button, ErrorPanel, ProgressBar, Spinner, Thumb, toast } from "../ui";
 import { aiEstimate, formatDuration, formatLongDuration, formatMoney, looksLikeLink, parseTime } from "../format";
 import { Link, navigate } from "../router";
 
@@ -201,8 +201,8 @@ export default function Home() {
       onDrop={onDrop}
     >
       {dragging && (
-        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-bg/85 p-6">
-          <div className="rounded-3xl border-4 border-dashed border-accent-strong px-10 py-16 text-center text-2xl font-semibold">
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-bay/85 p-6">
+          <div className="rounded-lg border-4 border-dashed border-amber px-10 py-16 text-center text-2xl font-semibold">
             Drop the video to start
           </div>
         </div>
@@ -212,14 +212,14 @@ export default function Home() {
         <p className="mt-3 text-lg text-muted">Paste a link. ClipMaker finds the best moments and makes them ready to post.</p>
 
         {upload ? (
-          <div className="mt-8 rounded-3xl border border-line bg-surface p-6" aria-live="polite">
+          <div className="mt-8 rounded-lg border border-line bg-panel p-6" aria-live="polite">
             <p className="font-semibold">Uploading {upload.name}</p>
             <div className="mt-4">
               <ProgressBar value={upload.progress} label="Upload progress" />
             </div>
             <div className="mt-3 flex items-center justify-between text-sm text-muted">
               <span>{Math.round(upload.progress * 100)}%</span>
-              <Button size="sm" variant="ghost" onClick={() => upload.abort()}>
+              <Button size="sm" variant="quiet" onClick={() => upload.abort()}>
                 Cancel
               </Button>
             </div>
@@ -229,7 +229,7 @@ export default function Home() {
             <label htmlFor="link" className="sr-only">
               Paste a video link
             </label>
-            <div className="flex flex-col gap-3 rounded-3xl border-2 border-line bg-surface p-2 focus-within:border-accent-strong focus-within:ring-4 focus-within:ring-accent/30 sm:flex-row">
+            <div className="flex flex-col gap-3 rounded-lg border-2 border-line bg-panel p-2 focus-within:border-amber focus-within:ring-4 focus-within:ring-amber/30 sm:flex-row">
               <input
                 id="link"
                 ref={inputRef}
@@ -249,7 +249,7 @@ export default function Home() {
                 }}
                 aria-invalid={error ? true : undefined}
                 aria-describedby="link-help"
-                className="min-w-0 flex-1 rounded-2xl bg-transparent px-4 py-3 text-lg outline-none placeholder:text-muted"
+                className="min-w-0 flex-1 rounded-lg bg-transparent px-4 py-3 text-lg outline-none placeholder:text-muted"
               />
               <Button type="submit" variant="primary" size="lg" busy={creating} className="shrink-0">
                 Make clips
@@ -257,7 +257,7 @@ export default function Home() {
             </div>
             <p id="link-help" className="mt-3 text-center text-muted">
               or{" "}
-              <button type="button" className="font-medium text-ink underline underline-offset-4" onClick={() => fileRef.current?.click()}>
+              <button type="button" className="font-medium text-paper underline underline-offset-4" onClick={() => fileRef.current?.click()}>
                 drop a video file here
               </button>
             </p>
@@ -278,14 +278,14 @@ export default function Home() {
 
         <div className="mt-6 space-y-4" aria-live="polite">
           {checking && (
-            <div className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-4">
-              <div className="cm-skeleton h-20 w-36 rounded-xl" />
+            <div className="flex items-center gap-4 rounded-lg border border-line bg-panel p-4">
+              <div className="cm-skeleton h-20 w-36 rounded-md" />
               <Spinner label="Looking up the video…" />
             </div>
           )}
           {info && !checking && (
-            <div className="flex gap-4 rounded-3xl border border-line bg-surface p-4">
-              <Thumb src={info.thumbnail} alt="" className="h-20 w-36 shrink-0 rounded-xl sm:h-24 sm:w-44" />
+            <div className="flex gap-4 rounded-lg border border-line bg-panel p-4">
+              <Thumb src={info.thumbnail} alt="" className="h-20 w-36 shrink-0 rounded-md sm:h-24 sm:w-44" />
               <div className="min-w-0">
                 <p className="line-clamp-2 font-semibold">{info.title}</p>
                 {(info.channel || info.duration > 0) && (
@@ -299,7 +299,7 @@ export default function Home() {
             </div>
           )}
           {info && info.duration > LONG_VIDEO && (
-            <div className="rounded-2xl border border-accent/60 bg-accent/10 px-4 py-3">
+            <div className="rounded-lg border border-amber/60 bg-amber-fill/10 px-4 py-3">
               This video is {formatLongDuration(info.duration)} long, so it will take a while. You can choose just a part of it below.
             </div>
           )}
@@ -308,7 +308,7 @@ export default function Home() {
 
         <div className="mt-6 space-y-4">
           <OptionsRow value={options} onChange={changeOptions} />
-          <div className="rounded-2xl border border-line bg-surface px-4 py-3">
+          <div className="rounded-lg border border-line bg-panel px-4 py-3">
             <label className="flex items-center gap-3">
               <input type="checkbox" className="h-5 w-5" checked={useRange} onChange={(e) => setUseRange(e.target.checked)} />
               <span className="font-medium">Only use part of the video</span>
@@ -317,11 +317,11 @@ export default function Home() {
               <div className="mt-3 flex flex-wrap items-end gap-3">
                 <label className="text-sm">
                   <span className="mb-1 block text-muted">From</span>
-                  <input value={rangeStart} onChange={(e) => setRangeStart(e.target.value)} placeholder="10:00" inputMode="numeric" className="w-28 rounded-xl border border-line bg-bg px-3 py-2" />
+                  <input value={rangeStart} onChange={(e) => setRangeStart(e.target.value)} placeholder="10:00" inputMode="numeric" className="w-28 rounded-md border border-line bg-bay px-3 py-2" />
                 </label>
                 <label className="text-sm">
                   <span className="mb-1 block text-muted">To</span>
-                  <input value={rangeEnd} onChange={(e) => setRangeEnd(e.target.value)} placeholder={info && info.duration > 0 ? formatDuration(info.duration) : "45:00"} inputMode="numeric" className="w-28 rounded-xl border border-line bg-bg px-3 py-2" />
+                  <input value={rangeEnd} onChange={(e) => setRangeEnd(e.target.value)} placeholder={info && info.duration > 0 ? formatDuration(info.duration) : "45:00"} inputMode="numeric" className="w-28 rounded-md border border-line bg-bay px-3 py-2" />
                 </label>
                 {rangeError && <p className="w-full text-sm text-danger" role="alert">{rangeError}</p>}
               </div>
@@ -343,7 +343,7 @@ export default function Home() {
           {recent === null ? (
             <div className="mt-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
               {[0, 1, 2].map((i) => (
-                <div key={i} className="cm-skeleton aspect-video rounded-2xl" />
+                <div key={i} className="cm-skeleton aspect-video rounded-lg" />
               ))}
             </div>
           ) : recent.length === 0 ? (
@@ -353,7 +353,7 @@ export default function Home() {
               {recent.map((p) => (
                 <li key={p.id}>
                   <Link href={`/project/${p.id}`} className="group block">
-                    <Thumb src={p.thumbnail_url} alt="" className="aspect-video w-full rounded-2xl" />
+                    <Thumb src={p.thumbnail_url} alt="" className="aspect-video w-full rounded-lg" />
                     <p className="mt-2 line-clamp-2 text-sm font-medium group-hover:underline">{p.title || "Untitled video"}</p>
                     <p className="text-xs text-muted">
                       {p.status === "done" ? `${p.clip_count} clip${p.clip_count === 1 ? "" : "s"}` : statusWord(p.status)}

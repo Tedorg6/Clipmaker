@@ -1,11 +1,13 @@
 // Framing: the clip's shape, how the picture is framed, and a box to drag for "My choice".
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import type { CropPlan, FramingMode, Shape } from "../api/client";
-import { Segmented, Spinner } from "../components/ui";
+import { Segmented, Spinner } from "../ui";
 import { SHAPE_LABELS } from "../format";
 import type { VideoClock } from "./clock";
 import type { Draft, SetDraft } from "./draft";
 import { clamp, cropSize, frameAt, SHAPE_SIZES } from "./geometry";
+import { VIDEO_BLACK } from "../content/colors";
+import { token } from "../theme";
 
 const MODES: { value: FramingMode; label: string; help: string }[] = [
   { value: "auto", label: "Automatic", help: "Follows the person talking, or shows the whole picture when nobody is on screen." },
@@ -62,7 +64,7 @@ export default function FramingTab({
     const ctx = c.getContext("2d")!;
     const k = c.width / srcW;
     return clock.subscribe((time) => {
-      ctx.fillStyle = "#000";
+      ctx.fillStyle = VIDEO_BLACK;
       ctx.fillRect(0, 0, c.width, c.height);
       if (video.readyState >= 2) ctx.drawImage(video, 0, 0, c.width, c.height);
       const f = frameAt(plan, time, outW, outH);
@@ -76,11 +78,12 @@ export default function FramingTab({
       for (const [x, y, w, h] of boxes) ctx.rect(x * k, y * k, w * k, h * k);
       ctx.fill("evenodd");
       ctx.lineWidth = 3 * dpr;
-      ctx.strokeStyle = "#ffc62b";
+      const amber = token("--amber");
+      ctx.strokeStyle = amber;
       boxes.forEach(([x, y, w, h], i) => {
         ctx.strokeRect(x * k, y * k, w * k, h * k);
         if (boxes.length > 1) {
-          ctx.fillStyle = "#ffc62b";
+          ctx.fillStyle = amber;
           ctx.font = `bold ${14 * dpr}px system-ui, sans-serif`;
           ctx.fillText(i === 0 ? "Top" : "Bottom", x * k + 6 * dpr, y * k + 18 * dpr);
         }
@@ -159,7 +162,7 @@ export default function FramingTab({
                     manual_crop: m.value === "manual" && !d.manual_crop ? (() => { const [cx, cy] = centre(); return { x: cx / srcW, y: cy / srcH }; })() : d.manual_crop,
                   }))
                 }
-                className={`rounded-2xl border-2 px-4 py-3 text-left ${on ? "border-accent-strong bg-accent/10" : "border-line hover:border-muted"}`}
+                className={`rounded-lg border-2 px-4 py-3 text-left ${on ? "border-amber bg-amber-fill/10" : "border-line hover:border-muted"}`}
               >
                 <span className="block font-semibold">{m.label}</span>
                 <span className="mt-0.5 block text-sm text-muted">{m.help}</span>
@@ -184,7 +187,7 @@ export default function FramingTab({
             onPointerUp={up}
             onPointerCancel={up}
             onKeyDown={cannotMove ? undefined : key}
-            className={`relative overflow-hidden rounded-2xl bg-black ${cannotMove ? "" : "cursor-move touch-none"}`}
+            className={`relative overflow-hidden rounded-lg bg-black ${cannotMove ? "" : "cursor-move touch-none"}`}
             style={{ width: width || undefined, height: height || undefined }}
           >
             <canvas ref={canvas} className="block h-full w-full" />

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, toFriendly, type ClipOut, type FriendlyError, type ProjectDetail } from "../api/client";
 import ClipCard from "../components/ClipCard";
-import { Button, Card, Dialog, EmptyState, ErrorPanel, Notice, ProgressBar, Spinner, Thumb, toast } from "../components/ui";
+import { Button, Panel, Dialog, EmptyState, ErrorPanel, Notice, ProgressBar, Spinner, Thumb, toast } from "../ui";
 import { formatDuration, formatEta } from "../format";
 import { useProject } from "../hooks/useProject";
 import { Link, navigate } from "../router";
@@ -42,7 +42,7 @@ export default function ProjectScreen({ id }: { id: number }) {
   if (gone) {
     return (
       <div className="mx-auto max-w-xl px-4 py-16">
-        <EmptyState page title="This video isn't in your library anymore." action={<Link href="/" className="rounded-xl bg-accent px-4 py-2.5 font-semibold text-accent-ink">Start a new one</Link>} />
+        <EmptyState page title="This video isn't in your library anymore." action={<Link href="/" className="rounded-md bg-amber-fill px-4 py-2.5 font-semibold text-amber-ink">Start a new one</Link>} />
       </div>
     );
   }
@@ -104,7 +104,7 @@ function Progress({ project, onAction, actionError }: { project: ProjectDetail; 
   return (
     <div className="mx-auto max-w-2xl px-4 py-10">
       <div className="flex gap-4">
-        <Thumb src={project.thumbnail_url} alt="" className="h-20 w-36 shrink-0 rounded-2xl" />
+        <Thumb src={project.thumbnail_url} alt="" className="h-20 w-36 shrink-0 rounded-lg" />
         <div className="min-w-0">
           <h1 className="line-clamp-2 text-2xl font-bold tracking-tight">{project.title || "Your video"}</h1>
           <p className="mt-1 text-muted">
@@ -115,7 +115,7 @@ function Progress({ project, onAction, actionError }: { project: ProjectDetail; 
       </div>
 
       {working && (
-        <Card className="mt-8">
+        <Panel className="mt-8">
           <div aria-live="polite">
             <div className="flex items-baseline justify-between gap-4">
               <p className="text-lg font-semibold">{project.status === "queued" && current < 0 ? "Waiting for the video before this one" : job?.stage || "Starting"}</p>
@@ -135,7 +135,7 @@ function Progress({ project, onAction, actionError }: { project: ProjectDetail; 
                   <span
                     aria-hidden
                     className={`flex h-7 w-7 items-center justify-center rounded-full text-sm ${
-                      state === "done" ? "bg-ok/15 text-ok" : state === "now" ? "bg-accent text-accent-ink" : "bg-surface-2 text-muted"
+                      state === "done" ? "bg-ok/15 text-ok" : state === "now" ? "bg-amber-fill text-amber-ink" : "bg-raised text-muted"
                     }`}
                   >
                     {state === "done" ? "✓" : state === "now" ? <Spinner small /> : i + 1}
@@ -154,11 +154,11 @@ function Progress({ project, onAction, actionError }: { project: ProjectDetail; 
               Cancel
             </Button>
           </div>
-        </Card>
+        </Panel>
       )}
 
       {!working && project.status === "cancelled" && (
-        <Card className="mt-8">
+        <Panel className="mt-8">
           <p className="text-lg font-semibold">Stopped.</p>
           <p className="mt-1 text-muted">You cancelled this. Everything finished so far is kept, so carrying on picks up where it stopped.</p>
           <div className="mt-4">
@@ -166,7 +166,7 @@ function Progress({ project, onAction, actionError }: { project: ProjectDetail; 
               Carry on
             </Button>
           </div>
-        </Card>
+        </Panel>
       )}
       {!working && project.error && project.status !== "cancelled" && (
         <div className="mt-8">
@@ -250,7 +250,7 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
         </div>
         <div className="flex flex-wrap gap-2">
           {done.length > 0 && (
-            <a href={api.zipUrl(project.id)} className="inline-flex items-center rounded-xl bg-accent px-4 py-2.5 font-semibold text-accent-ink hover:bg-accent-strong">
+            <a href={api.zipUrl(project.id)} className="inline-flex items-center rounded-md bg-amber-fill px-4 py-2.5 font-semibold text-amber-ink hover:bg-amber-fill-pressed">
               Download all
             </a>
           )}
@@ -261,7 +261,7 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
       </div>
 
       {working && (
-        <div className="mt-6 rounded-2xl border border-line bg-surface p-4" aria-live="polite">
+        <div className="mt-6 rounded-lg border border-line bg-panel p-4" aria-live="polite">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="font-medium">
               {job?.stage || "Working"} {job?.message && <span className="font-normal text-muted">· {job.message}</span>}
@@ -319,22 +319,22 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
               role="radio"
               aria-checked={sort === v}
               onClick={() => setSort(v)}
-              className={`rounded-xl px-3 py-1.5 text-sm ${sort === v ? "bg-surface-2 font-semibold" : "text-muted hover:text-ink"}`}
+              className={`rounded-md px-3 py-1.5 text-sm ${sort === v ? "bg-raised font-semibold" : "text-muted hover:text-paper"}`}
             >
               {label}
             </button>
           ))}
         </div>
         {selected.size > 0 && (
-          <div className="flex items-center gap-2 rounded-2xl border border-line bg-surface px-3 py-2">
+          <div className="flex items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2">
             <span className="text-sm font-medium">{selected.size} selected</span>
-            <a href={api.zipUrl(project.id, [...selected])} className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-accent-ink">
+            <a href={api.zipUrl(project.id, [...selected])} className="rounded-md bg-amber-fill px-3 py-1.5 text-sm font-semibold text-amber-ink">
               Download
             </a>
-            <Button size="sm" variant="ghost" onClick={() => setConfirmDelete(true)}>
+            <Button size="sm" variant="quiet" onClick={() => setConfirmDelete(true)}>
               Delete
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setSelected(new Set())}>
+            <Button size="sm" variant="quiet" onClick={() => setSelected(new Set())}>
               Clear
             </Button>
           </div>

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { api, toFriendly, type ClipOut } from "../api/client";
 import { CATEGORY_LABELS, formatDuration } from "../format";
 import { Link } from "../router";
-import { Button, ErrorPanel, Spinner, toast } from "./ui";
+import { Button, ErrorPanel, Spinner, toast } from "../ui";
 
 const PLAY_EVENT = "cm-play";
 
@@ -80,7 +80,7 @@ export default function ClipCard({
   const titleId = `clip-title-${clip.id}`;
 
   return (
-    <article aria-labelledby={titleId} className={`flex flex-col overflow-hidden rounded-3xl border bg-surface ${selected ? "border-accent-strong ring-2 ring-accent" : "border-line"}`}>
+    <article aria-labelledby={titleId} className={`flex flex-col overflow-hidden rounded-lg border bg-panel ${selected ? "border-amber ring-2 ring-amber" : "border-line"}`}>
       <div className={`relative w-full bg-black ${ASPECT[clip.shape] ?? "aspect-[9/16]"} max-h-[34rem]`}>
         {ready ? (
           <>
@@ -120,18 +120,18 @@ export default function ClipCard({
         ) : clip.status === "failed" ? (
           <div className="flex h-full items-center justify-center p-4 text-center text-white/80">This clip didn't finish</div>
         ) : (
-          <div className="cm-skeleton flex h-full items-center justify-center text-ink">
+          <div className="cm-skeleton flex h-full items-center justify-center text-paper">
             <Spinner label={clip.status === "rendering" ? "Making this clip…" : waitingLabel ?? "Waiting its turn…"} />
           </div>
         )}
         {ready && (
-          <label className="absolute left-3 top-3 flex items-center gap-2 rounded-xl bg-black/55 px-2.5 py-1.5 text-sm text-white">
+          <label className="absolute left-3 top-3 flex items-center gap-2 rounded-md bg-black/55 px-2.5 py-1.5 text-sm text-white">
             <input type="checkbox" checked={selected} onChange={(e) => onSelect(e.target.checked)} className="h-4 w-4" />
             <span className="sr-only">Select {clip.title}</span>
             <span aria-hidden>Select</span>
           </label>
         )}
-        <span className="absolute right-3 top-3 rounded-xl bg-black/55 px-2.5 py-1 text-sm font-semibold text-white">#{clip.rank}</span>
+        <span className="absolute right-3 top-3 rounded-md bg-black/55 px-2.5 py-1 text-sm font-semibold text-white">#{clip.rank}</span>
       </div>
       <div className="flex flex-1 flex-col p-4">
         <h2 id={titleId} className="line-clamp-2 text-lg font-semibold leading-snug">
@@ -140,7 +140,7 @@ export default function ClipCard({
         <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
           <span>{formatDuration(length)}</span>
           <span title="How strong this moment is, out of 100">Score {Math.round(clip.score)}</span>
-          {clip.category && <span className="rounded-lg bg-surface-2 px-2 py-0.5 text-ink">{CATEGORY_LABELS[clip.category] ?? clip.category}</span>}
+          {clip.category && <span className="rounded-md bg-raised px-2 py-0.5 text-paper">{CATEGORY_LABELS[clip.category] ?? clip.category}</span>}
         </p>
         {clip.reason && <p className="mt-2 text-sm">{clip.reason}</p>}
         {clip.status === "failed" && clip.error && (
@@ -154,11 +154,11 @@ export default function ClipCard({
               <a
                 href={clip.download_url!}
                 download={clip.file_name ?? undefined}
-                className="inline-flex flex-1 items-center justify-center rounded-xl bg-accent px-4 py-2.5 font-semibold text-accent-ink hover:bg-accent-strong"
+                className="inline-flex flex-1 items-center justify-center rounded-md bg-amber-fill px-4 py-2.5 font-semibold text-amber-ink hover:bg-amber-fill-pressed"
               >
                 Download
               </a>
-              <Link href={`/clip/${clip.id}`} className="inline-flex flex-1 items-center justify-center rounded-xl border border-line px-4 py-2.5 font-medium hover:bg-surface-2">
+              <Link href={`/clip/${clip.id}`} className="inline-flex flex-1 items-center justify-center rounded-md border border-line px-4 py-2.5 font-medium hover:bg-raised">
                 Edit
               </Link>
             </>
