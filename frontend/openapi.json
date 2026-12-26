@@ -1898,6 +1898,11 @@
    "EffectRef": {
     "additionalProperties": false,
     "properties": {
+     "enabled": {
+      "default": true,
+      "title": "Enabled",
+      "type": "boolean"
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -3332,6 +3337,7 @@
       "enum": [
        "transition",
        "look",
+       "adjust",
        "effect",
        "animation",
        "caption",

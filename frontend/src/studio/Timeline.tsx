@@ -560,7 +560,7 @@ export default function Timeline({
             const moving = drag?.kind === "move" && drag.moving && drag.id === it.id;
             const left = x(it.start) + (moving ? drag.dx : 0);
             const width = Math.max(4, itemDuration(it) * zoom);
-            const label = `Piece ${i + 1}, ${formatClock(itemDuration(it))}, from ${formatClock(it.sourceIn)} in the video`;
+            const label = `Piece ${i + 1}, ${formatClock(itemDuration(it))}, from ${formatClock(it.sourceIn)} in the video${styleNote(it) ? `, with ${styleNote(it)}` : ""}`;
             return (
               <div key={it.id} className="group absolute" style={{ left, width, top: lanesTop, height: LANES.video, zIndex: moving ? 5 : sel ? 3 : 2 }}>
                 <div
@@ -580,6 +580,7 @@ export default function Timeline({
                     <span className="absolute left-1.5 top-1 max-w-[calc(100%-12px)] truncate rounded bg-bay/80 px-1.5 text-xs font-medium leading-5 text-paper">
                       {i + 1} · {formatClock(itemDuration(it))}
                       {it.speed !== 1 ? ` · ${it.speed}×` : ""}
+                      {styleNote(it) ? ` · ${styleNote(it)}` : ""}
                     </span>
                   )}
                 </div>
@@ -750,4 +751,10 @@ function TrimHandle({
       <span aria-hidden className={`h-6 w-1 rounded-full ${selected ? "bg-amber" : "bg-paper/60 opacity-0 group-hover:opacity-100"}`} />
     </div>
   );
+}
+
+/** "look", "2 effects" or both, for a piece's label on the timeline. */
+function styleNote(it: VideoItem): string {
+  const fx = (it.effects ?? []).filter((e) => e.enabled !== false).length;
+  return [it.look ? "look" : "", fx ? `${fx} effect${fx === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
 }

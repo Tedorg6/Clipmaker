@@ -1722,6 +1722,11 @@ export interface components {
         };
         /** EffectRef */
         EffectRef: {
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled?: boolean;
             /** Id */
             id: string;
             /** Params */
@@ -2324,7 +2329,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "transition" | "look" | "effect" | "animation" | "caption" | "font" | "sticker";
+            kind: "transition" | "look" | "adjust" | "effect" | "animation" | "caption" | "font" | "sticker";
             /** Measured */
             measured?: number | null;
             /** Meta */

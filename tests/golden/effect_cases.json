@@ -1,0 +1,581 @@
+{
+ "about": "Written by tests/test_effects.py; read by frontend/src/studio/effects.test.ts.",
+ "piece": 4.0,
+ "width": 1080,
+ "height": 1920,
+ "moments": [
+  0.0,
+  0.2,
+  0.4,
+  0.5,
+  0.8,
+  1.0,
+  1.5,
+  1.7333333333333334,
+  2.0,
+  2.033333333333333,
+  2.5,
+  3.0,
+  3.4,
+  3.5,
+  3.966666666666667
+ ],
+ "cases": [
+  {
+   "effect": {
+    "id": "shake",
+    "start": 0.5,
+    "params": {
+     "amount": 20.0,
+     "length": 1.5
+    },
+    "enabled": true
+   },
+   "values": [
+    null,
+    null,
+    null,
+    {
+     "rect": [
+      -38,
+      -26,
+      1122,
+      1994
+     ]
+    },
+    {
+     "rect": [
+      -38,
+      -30,
+      1122,
+      1994
+     ]
+    },
+    {
+     "rect": [
+      -2,
+      -31,
+      1122,
+      1994
+     ]
+    },
+    {
+     "rect": [
+      -30,
+      -32,
+      1122,
+      1994
+     ]
+    },
+    {
+     "rect": [
+      -34,
+      -40,
+      1122,
+      1994
+     ]
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effect": {
+    "id": "zoom-pulse",
+    "start": 0.2,
+    "params": {
+     "amount": 10.0,
+     "every": 0.4
+    },
+    "enabled": true
+   },
+   "values": [
+    null,
+    {
+     "rect": [
+      -53,
+      -95,
+      1186,
+      2110
+     ]
+    },
+    {
+     "rect": [
+      -6,
+      -11,
+      1092,
+      1942
+     ]
+    },
+    {
+     "rect": [
+      0,
+      -1,
+      1080,
+      1922
+     ]
+    },
+    {
+     "rect": [
+      -6,
+      -11,
+      1092,
+      1942
+     ]
+    },
+    {
+     "rect": [
+      -53,
+      -95,
+      1186,
+      2110
+     ]
+    },
+    {
+     "rect": [
+      -22,
+      -40,
+      1124,
+      2000
+     ]
+    },
+    {
+     "rect": [
+      0,
+      0,
+      1080,
+      1920
+     ]
+    },
+    {
+     "rect": [
+      -6,
+      -11,
+      1092,
+      1942
+     ]
+    },
+    {
+     "rect": [
+      -3,
+      -6,
+      1086,
+      1932
+     ]
+    },
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effect": {
+    "id": "slow-zoom",
+    "start": 0.0,
+    "params": {
+     "direction": "out"
+    },
+    "enabled": true
+   },
+   "values": [
+    {
+     "rect": [
+      -64,
+      -115,
+      1208,
+      2150
+     ]
+    },
+    {
+     "rect": [
+      -61,
+      -109,
+      1202,
+      2138
+     ]
+    },
+    {
+     "rect": [
+      -58,
+      -103,
+      1196,
+      2126
+     ]
+    },
+    {
+     "rect": [
+      -56,
+      -100,
+      1192,
+      2120
+     ]
+    },
+    {
+     "rect": [
+      -51,
+      -92,
+      1182,
+      2104
+     ]
+    },
+    {
+     "rect": [
+      -48,
+      -86,
+      1176,
+      2092
+     ]
+    },
+    {
+     "rect": [
+      -40,
+      -72,
+      1160,
+      2064
+     ]
+    },
+    {
+     "rect": [
+      -36,
+      -65,
+      1152,
+      2050
+     ]
+    },
+    {
+     "rect": [
+      -32,
+      -57,
+      1144,
+      2034
+     ]
+    },
+    {
+     "rect": [
+      -31,
+      -56,
+      1142,
+      2032
+     ]
+    },
+    {
+     "rect": [
+      -24,
+      -43,
+      1128,
+      2006
+     ]
+    },
+    {
+     "rect": [
+      -16,
+      -28,
+      1112,
+      1976
+     ]
+    },
+    {
+     "rect": [
+      -9,
+      -17,
+      1098,
+      1954
+     ]
+    },
+    {
+     "rect": [
+      -8,
+      -14,
+      1096,
+      1948
+     ]
+    },
+    {
+     "rect": [
+      0,
+      0,
+      1080,
+      1920
+     ]
+    }
+   ]
+  },
+  {
+   "effect": {
+    "id": "blur-in",
+    "start": 0.0,
+    "params": {
+     "amount": 30.0
+    },
+    "enabled": true
+   },
+   "values": [
+    {
+     "sigma": 30.0
+    },
+    {
+     "sigma": 13.333
+    },
+    {
+     "sigma": 3.333
+    },
+    {
+     "sigma": 0.833
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effect": {
+    "id": "blur-out",
+    "start": 3.4,
+    "params": {},
+    "enabled": true
+   },
+   "values": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "sigma": 0.0
+    },
+    {
+     "sigma": 0.667
+    },
+    {
+     "sigma": 21.407
+    }
+   ]
+  },
+  {
+   "effect": {
+    "id": "rgb-split",
+    "start": 1.0,
+    "params": {
+     "amount": 12.0
+    },
+    "enabled": true
+   },
+   "values": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "shift": 12
+    },
+    {
+     "shift": 12
+    },
+    {
+     "shift": 12
+    },
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effect": {
+    "id": "flash",
+    "start": 2.0,
+    "params": {
+     "amount": 80.0,
+     "length": 0.5
+    },
+    "enabled": true
+   },
+   "values": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "flash": 0.8
+    },
+    {
+     "flash": 0.7467
+    },
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effect": {
+    "id": "bw-pop",
+    "start": 1.5,
+    "params": {},
+    "enabled": true
+   },
+   "values": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "mono": true
+    },
+    {
+     "mono": true
+    },
+    {
+     "mono": true
+    },
+    {
+     "mono": true
+    },
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effect": {
+    "id": "mirror",
+    "start": 1.0,
+    "params": {
+     "length": 2.0
+    },
+    "enabled": true
+   },
+   "values": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "mirror": true
+    },
+    {
+     "mirror": true
+    },
+    {
+     "mirror": true
+    },
+    {
+     "mirror": true
+    },
+    {
+     "mirror": true
+    },
+    {
+     "mirror": true
+    },
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effect": {
+    "id": "vignette-pulse",
+    "start": 0.5,
+    "params": {
+     "amount": 90.0,
+     "every": 0.5
+    },
+    "enabled": true
+   },
+   "values": [
+    null,
+    null,
+    null,
+    {
+     "vignette": 0.495
+    },
+    {
+     "vignette": 0.861326
+    },
+    {
+     "vignette": 0.495
+    },
+    {
+     "vignette": 0.495
+    },
+    {
+     "vignette": 0.895575
+    },
+    {
+     "vignette": 0.495
+    },
+    {
+     "vignette": 0.512507
+    },
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effect": {
+    "id": "shake",
+    "start": 0.0,
+    "params": {},
+    "enabled": false
+   },
+   "values": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null
+   ]
+  }
+ ]
+}

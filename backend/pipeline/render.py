@@ -32,9 +32,12 @@ def _encoder_args(use_hw: bool) -> list[str]:
     return ["-c:v", "libx264", "-preset", "medium", "-crf", str(config.CRF), "-profile:v", "high"]
 
 
-def _write(temp: Path, files: dict[str, str], fonts: set[Path] | None = None) -> None:
+def _write(temp: Path, files: dict[str, str | bytes], fonts: set[Path] | None = None) -> None:
     for name, text in files.items():
-        (temp / name).write_text(text, encoding="utf-8", newline="\n")  # the same bytes on every system
+        if isinstance(text, bytes):
+            (temp / name).write_bytes(text)
+        else:
+            (temp / name).write_text(text, encoding="utf-8", newline="\n")  # the same bytes on every system
     if fonts:
         # libass loads every font in its folder, so the folder holds just the ones this export uses.
         folder = temp / "fonts"

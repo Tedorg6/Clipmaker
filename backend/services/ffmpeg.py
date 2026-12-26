@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -31,6 +31,8 @@ class Tools:
     source: str  # system | static | env
     filters: set[str]
     version: str
+    # The transitions this ffmpeg's xfade has (they vary between versions).
+    transitions: set[str] = field(default_factory=set)
 
 
 def _quiet_run(cmd: list[str], timeout: float = 30) -> str:
@@ -49,6 +51,20 @@ def list_filters(ffmpeg: str) -> set[str]:
         # lines look like " T.C ass  V->V  Render ASS subtitles..."
         if len(parts) >= 3 and "->" in parts[2]:
             names.add(parts[1])
+    return names
+
+
+def xfade_transitions(ffmpeg: str) -> set[str]:
+    """The transitions xfade offers, from its help (lines like "     slideleft   5   ..FV....... slide left")."""
+    try:
+        text = _quiet_run([ffmpeg, "-hide_banner", "-h", "filter=xfade"])
+    except (OSError, subprocess.TimeoutExpired):
+        return set()
+    names = set()
+    for line in text.splitlines():
+        parts = line.split()
+        if len(parts) >= 3 and parts[1].lstrip("-").isdigit() and parts[2].startswith(".") and parts[0] != "custom":
+            names.add(parts[0])
     return names
 
 
@@ -109,14 +125,14 @@ def find_tools(download_static: bool = False, refresh: bool = False) -> Optional
         for ff, fp, source in candidates:
             filters = list_filters(ff)
             if not missing_filters(filters):
-                _tools = Tools(ff, fp, source, filters, version_of(ff))
+                _tools = Tools(ff, fp, source, filters, version_of(ff), xfade_transitions(ff))
                 return _tools
         if download_static:
             static = _static_paths(download=True)
             if static:
                 filters = list_filters(static[0])
                 if not missing_filters(filters):
-                    _tools = Tools(static[0], static[1], "static", filters, version_of(static[0]))
+                    _tools = Tools(static[0], static[1], "static", filters, version_of(static[0]), xfade_transitions(static[0]))
                     return _tools
         return None
 

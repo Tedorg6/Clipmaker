@@ -7,7 +7,7 @@ with the real export, compares them at several moments (tests/parity_compare.py:
 how far apart the colours are), and writes the results to parity.json next to this file. An entry is offered
 only when its lowest SSIM reaches its threshold (written down per entry: lower for text, whose edges are
 smoothed a little differently) and its colours stay within COLOUR_LIMIT. Fonts and stickers are files, not
-effects, and need no measurement. Looks and effects arrive with milestone 8.
+effects, and need no measurement. What looks, adjustments and effects do is in grade.py and effects.py.
 """
 
 from __future__ import annotations
@@ -41,7 +41,7 @@ class Setting(BaseModel):
 
 class RegistryEntry(BaseModel):
     id: str
-    kind: Literal["transition", "look", "effect", "animation", "caption", "font", "sticker"]
+    kind: Literal["transition", "look", "adjust", "effect", "animation", "caption", "font", "sticker"]
     name: str
     description: str = ""
     settings: list[Setting] = Field(default_factory=list)
@@ -66,10 +66,16 @@ TRANSITIONS: list[RegistryEntry] = [
     RegistryEntry(id="dip-black", kind="transition", name="Dip to black", xfade="fadeblack"),
     RegistryEntry(id="dip-white", kind="transition", name="Dip to white", xfade="fadewhite"),
     RegistryEntry(id="slide-left", kind="transition", name="Slide left", xfade="slideleft"),
+    RegistryEntry(id="slide-right", kind="transition", name="Slide right", xfade="slideright"),
     RegistryEntry(id="slide-up", kind="transition", name="Slide up", xfade="slideup"),
+    RegistryEntry(id="slide-down", kind="transition", name="Slide down", xfade="slidedown"),
+    RegistryEntry(id="smooth-left", kind="transition", name="Smooth slide", xfade="smoothleft"),
     RegistryEntry(id="wipe-left", kind="transition", name="Wipe", xfade="wipeleft"),
     RegistryEntry(id="zoom-in", kind="transition", name="Zoom in", xfade="zoomin"),
+    RegistryEntry(id="blur", kind="transition", name="Blur", xfade="hblur"),
+    RegistryEntry(id="pixelate", kind="transition", name="Pixelate", xfade="pixelize"),
     RegistryEntry(id="circle-open", kind="transition", name="Circle", xfade="circleopen"),
+    RegistryEntry(id="squeeze", kind="transition", name="Squeeze", xfade="squeezeh"),
 ]
 for _t in TRANSITIONS:
     _t.parity_threshold = PICTURE_THRESHOLD
@@ -111,6 +117,38 @@ for _c in CAPTION_STYLES:
         _c.parity_threshold = TEXT_THRESHOLD
 
 
+def _looks() -> list[RegistryEntry]:
+    from backend.timeline import grade
+
+    return [RegistryEntry(id=k, kind="look", name=name, description=desc, parity_threshold=PICTURE_THRESHOLD,
+                          settings=[Setting(key="strength", label="Strength", kind="number", default=100, min=0, max=100, step=1)])
+            for k, (name, desc, _) in grade.LOOKS.items()]
+
+
+def _adjustments() -> list[RegistryEntry]:
+    from backend.timeline import grade
+
+    out = []
+    for k in [*grade.COLOUR_ADJUST, *grade.DETAIL_ADJUST]:
+        low = 0 if k in grade.DETAIL_ADJUST else -100
+        out.append(RegistryEntry(id=k, kind="adjust", name=grade.ADJUST_LABELS[k], parity_threshold=PICTURE_THRESHOLD,
+                                 settings=[Setting(key="value", label=grade.ADJUST_LABELS[k], kind="number", default=0, min=low, max=100, step=1)]))
+    return out
+
+
+def _effects() -> list[RegistryEntry]:
+    from backend.timeline import effects
+
+    out = []
+    for e in effects.EFFECTS.values():
+        settings = [Setting(key=p.key, label=p.label, kind="choice" if p.choices else "number", default=p.default,
+                            min=None if p.choices else p.min, max=None if p.choices else p.max,
+                            step=None if p.choices else p.step, choices=list(p.choices)) for p in e.params]
+        out.append(RegistryEntry(id=e.id, kind="effect", name=e.name, description=e.description, settings=settings,
+                                 parity_threshold=PICTURE_THRESHOLD, meta={"length": e.length}))
+    return out
+
+
 def _fonts() -> list[RegistryEntry]:
     from backend.services import fonts
 
@@ -130,7 +168,7 @@ def _stickers() -> list[RegistryEntry]:
 
 
 ENTRIES: dict[str, RegistryEntry] = {}
-for _e in [*TRANSITIONS, *ANIMATIONS, *CAPTION_STYLES]:
+for _e in [*TRANSITIONS, *_looks(), *_adjustments(), *_effects(), *ANIMATIONS, *CAPTION_STYLES]:
     ENTRIES[f"{_e.kind}:{_e.id}"] = _e
 
 
@@ -165,9 +203,19 @@ def get(entry_id: str, kind: str) -> Optional[RegistryEntry]:
     return ENTRIES.get(f"{kind}:{entry_id}")
 
 
+def _ffmpeg_has(entry: RegistryEntry) -> bool:
+    """False for a transition the ffmpeg on this computer doesn't have (xfade gained transitions over versions)."""
+    if entry.kind != "transition" or not entry.xfade:
+        return True
+    from backend.services import ffmpeg  # here, not at the top: the registry is also used without ffmpeg
+
+    found = ffmpeg.find_tools()
+    return found is None or not found.transitions or entry.xfade in found.transitions
+
+
 def public() -> list[RegistryEntry]:
     out = []
     for e in [*ENTRIES.values(), *_fonts(), *_stickers()]:
         got = measured().get(f"{e.kind}:{e.id}")
-        out.append(e.model_copy(update={"hidden": e.hidden or not passes(e), "measured": got}))
+        out.append(e.model_copy(update={"hidden": e.hidden or not passes(e) or not _ffmpeg_has(e), "measured": got}))
     return out

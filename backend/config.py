@@ -113,7 +113,11 @@ CRF = 20
 AUDIO_BITRATE = "192k"
 LOUDNORM = "loudnorm=I=-14:TP=-2:LRA=11"  # TP -2 leaves room for the small overshoot AAC encoding adds (aim: under -1 dBTP)
 MAX_FPS = 60
-REQUIRED_FILTERS = ["ass", "loudnorm", "crop", "sendcmd", "gblur", "scale", "overlay"]
+REQUIRED_FILTERS = [
+    "ass", "loudnorm", "crop", "sendcmd", "gblur", "scale", "overlay",
+    # The editor's export: transitions, looks and adjustments, effects.
+    "xfade", "lut3d", "convolution", "vignette", "blend", "rgbashift", "colorlevels", "colorchannelmixer",
+]
 
 # --- Defaults saved in the settings table ------------------------------------
 DEFAULT_SETTINGS: dict[str, object] = {

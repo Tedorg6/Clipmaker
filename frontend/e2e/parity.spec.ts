@@ -1,4 +1,4 @@
-// Preview matches export: every transition, text animation and caption style is shown in the editor's preview
+// Preview matches export: every transition, look, adjustment, effect, text animation and caption style is shown in the editor's preview
 // and made by the real export, and the two are compared frame by frame (SSIM, tests/parity_compare.py). The
 // lowest score of each goes to backend/timeline/parity.json; the app offers only entries that reach their
 // threshold (backend/timeline/registry.py), so one that drifts apart is hidden rather than shown wrong.
@@ -26,7 +26,7 @@ const COLOUR_LIMIT = 20; // the same as backend/timeline/registry.py
 
 type Entry = { id: string; kind: string; name: string; slot?: string | null; parity_threshold?: number | null; settings: { key: string; default: unknown }[] };
 type Check = { name: string; entry: string; frame: number; region: "top" | "bottom" | "full" };
-type Fixture = { name: string; doc: Doc; checks: Check[] };
+type Fixture = { name: string; doc: Doc; checks: Check[]; controlFrames?: number };
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Doc = any;
 
@@ -78,9 +78,11 @@ function animations(doc: Doc, entries: Entry[]): Fixture {
   return { name: "animations", doc: d, checks };
 }
 
-function transitions(doc: Doc, entries: Entry[]): Fixture {
+function transitions(doc: Doc, all: Entry[]): Fixture {
   const LEN = 2;
   const MIX = 0.6;
+  // Zoom in first: its outgoing piece is then one that fills the frame (see below).
+  const entries = [...all].sort((a, b) => Number(b.id === "zoom-in") - Number(a.id === "zoom-in"));
   const d = base(doc, [...entries, null].map((e, k) => ({ from: 30 + k * LEN, to: 30 + (k + 1) * LEN, transition: e ? { id: e.id, duration: MIX } : undefined })));
   // Every other piece fills the frame, so each transition goes between two pictures that look different (the
   // test video alone looks much the same from one second to the next). The frame is small (360 x 640): what is
@@ -100,6 +102,43 @@ function transitions(doc: Doc, entries: Entry[]): Fixture {
     [0.25, 0.5, 0.75].forEach((p, i) => checks.push({ name: `transition-${e.id}-${i}`, entry: `transition:${e.id}`, frame: frameOf(at + MIX * p), region: "full" }));
   });
   return { name: "transitions", doc: d, checks };
+}
+
+// Looks, adjustments and effects: one piece each, filling a small frame (360 x 640, as for transitions: what
+// is measured is what each does to a picture, not how two programs enlarge one). The pieces are cut together,
+// and the order puts very different ones side by side: the wrong picture each fixture must tell apart is the
+// next piece's frame.
+const PIECE = 1.2;
+const LOOK_ORDER = ["natural", "mono", "warm", "cool", "vivid", "night", "matte", "faded", "film", "teal-orange"];
+const ADJUST_VALUES: Record<string, number> = { saturation: -0.9, temperature: 0.8, tint: 0.8, brightness: 0.6, contrast: 0.8,
+  highlights: -0.8, shadows: 0.8, vibrance: 0.8, sharpness: 0.8, blur: 0.5, vignette: 0.9, grain: 0.7 };
+const EFFECT_ORDER = ["mirror", "flash", "shake", "bw-pop", "zoom-pulse", "rgb-split", "slow-zoom", "vignette-pulse", "blur-in", "blur-out"];
+
+function pictures(doc: Doc, kind: "look" | "adjust" | "effect", entries: Entry[]): Fixture {
+  const order = kind === "look" ? LOOK_ORDER : kind === "adjust" ? Object.keys(ADJUST_VALUES) : EFFECT_ORDER;
+  const list = [...entries].sort((a, b) => (order.indexOf(a.id) + 1 || 99) - (order.indexOf(b.id) + 1 || 99));
+  const d = base(doc, [...list, null].map((_, k) => ({ from: 30 + k * PIECE, to: 30 + (k + 1) * PIECE })));
+  d.canvas = { ...d.canvas, width: 360, height: 640 };
+  const checks: Check[] = [];
+  d.tracks[0].items.forEach((it: Doc, k: number) => {
+    it.layout = { mode: "full", crop: { track: "manual", x: 0.42, y: 0.5 } };
+    it.look = null;
+    it.adjust = {};
+    it.effects = [];
+    const e = list[k];
+    if (!e) return; // a plain last piece: the last entry's next piece
+    if (kind === "look") it.look = { id: e.id, strength: 1 };
+    else if (kind === "adjust") it.adjust = { [e.id]: ADJUST_VALUES[e.id] ?? 0.7 };
+    else {
+      const params: Record<string, unknown> = Object.fromEntries(e.settings.map((s) => [s.key, s.default]));
+      if (e.id === "blur-out") params.length = 0.8;
+      else if (Number(params.length) > 0) params.length = 1.0;
+      it.effects = [{ id: e.id, start: e.id === "blur-out" ? 0.3 : 0.1, params, enabled: true }];
+    }
+    const moments = kind === "effect" ? [0.25, 0.55, 0.85] : [0.3, 0.8];
+    moments.forEach((f, i) => checks.push({ name: `${kind}-${e.id}-${i}`, entry: `${kind}:${e.id}`, frame: frameOf(it.start + PIECE * f), region: "full" }));
+  });
+  return { name: `${kind}s`, doc: d, checks, controlFrames: frameOf(PIECE) };
 }
 
 async function captions(request: APIRequestContext, clipId: number, doc: Doc, e: Entry): Promise<Fixture> {
@@ -144,7 +183,8 @@ async function shoot(page: Page, clipId: number, fx: Fixture): Promise<Record<st
   const shots: Record<string, string> = {};
   for (const c of fx.checks) {
     await page.evaluate(async (t) => {
-      const s = (window as unknown as { __studio: { pause(): void; seek(t: number): void; settled(): boolean } }).__studio;
+      type Engine = { pause(): void; seek(t: number): void; settled(): boolean; invalidate(): void; onFrame(fn: (time: number) => void): () => void };
+      const s = (window as unknown as { __studio: Engine }).__studio;
       s.pause();
       s.seek(t);
       const start = performance.now();
@@ -152,6 +192,22 @@ async function shoot(page: Page, clipId: number, fx: Fixture): Promise<Record<st
     }, (c.frame + 0.003) / FPS);
     await expect(page.getByText("Loading the preview")).toBeHidden();
     await page.waitForTimeout(250); // fonts, pictures and the captions catch up with the new time
+    // Then one more frame drawn from scratch at this time (the layers are drawn with it), so the picture taken
+    // is never one from before the seek, or one drawn before a font or picture arrived.
+    await page.evaluate(async (t) => {
+      type Engine = { invalidate(): void; onFrame(fn: (time: number) => void): () => void };
+      const s = (window as unknown as { __studio: Engine }).__studio;
+      await new Promise<void>((done) => {
+        const off = s.onFrame((time) => {
+          if (Math.abs(time - t) > 1e-6) return;
+          off();
+          done();
+        });
+        s.invalidate();
+        setTimeout(done, 5_000);
+      });
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }, (c.frame + 0.003) / FPS);
     const file = join(OUT, `${c.name}-preview.png`);
     await frame.screenshot({ path: file });
     shots[c.name] = file;
@@ -159,7 +215,7 @@ async function shoot(page: Page, clipId: number, fx: Fixture): Promise<Record<st
   return shots;
 }
 
-test("the preview matches the export for every transition, text animation and caption style", async ({ page, request }) => {
+test("the preview matches the export for every transition, look, adjustment, effect, text animation and caption style", async ({ page, request }) => {
   test.setTimeout(1_800_000);
   mkdirSync(OUT, { recursive: true });
   let clipId = Number(process.env.PARITY_CLIP ?? 0);
@@ -181,11 +237,12 @@ test("the preview matches the export for every transition, text animation and ca
   const fixtures: Fixture[] = [];
   if (pick("animation").length) fixtures.push(animations(original, pick("animation")));
   if (pick("transition").length) fixtures.push(transitions(original, pick("transition")));
+  for (const kind of ["look", "adjust", "effect"] as const) if (pick(kind).length) fixtures.push(pictures(original, kind, pick(kind)));
   for (const e of pick("caption")) fixtures.push(await captions(request, clipId, original, e));
 
   const scores: Record<string, number[]> = {};
   const colours: Record<string, number[]> = {};
-  const controls: Record<string, { ssim: number; off_by: string }> = {};
+  const controls: Record<string, { ssim: number; colour: number | null; off_by: string }> = {};
   for (const fx of fixtures) {
     await save(request, clipId, fx.doc);
     const video = join(OUT, `${fx.name}.mp4`);
@@ -193,20 +250,23 @@ test("the preview matches the export for every transition, text animation and ca
     const shots = await shoot(page, clipId, fx);
     const job = join(OUT, `${fx.name}.json`);
     writeFileSync(job, JSON.stringify({
-      video, bg: BG, out_dir: join(OUT, "pairs"),
+      video, bg: BG, out_dir: join(OUT, "pairs"), ...(fx.controlFrames ? { control_frames: fx.controlFrames } : {}),
       checks: fx.checks.map((c) => ({ name: c.name, frame: c.frame, region: c.region, preview: shots[c.name] })),
     }));
-    const got: { ssim: number[]; colour: number[]; control: number | null; control_kind: string } = JSON.parse(
+    const got: { ssim: number[]; colour: number[]; control: number | null; control_colour: number | null; control_kind: string } = JSON.parse(
       execFileSync("uv", ["run", "python", "-m", "tests.parity_compare", job], { cwd: ROOT, encoding: "utf-8" }));
     fx.checks.forEach((c, i) => {
       (scores[c.entry] ??= []).push(got.ssim[i]);
       (colours[c.entry] ??= []).push(got.colour[i]);
     });
-    // A wrong picture must fail: one check compared with the export moved 3 px (text) or 3 frames later (whole
-    // pictures) scores below every threshold this fixture is judged by, so the measurement can tell.
+    // A wrong picture must fail: one check compared with the export moved 3 px (text), 3 frames later (whole
+    // pictures) or with the next piece (looks and effects) fails the threshold or the colour limit, so the
+    // measurement can tell.
     const lowest = Math.min(...measured.filter((e) => fx.checks.some((c) => c.entry === `${e.kind}:${e.id}`)).map((e) => e.parity_threshold!));
-    expect(got.control, `${fx.name}: ${got.control_kind} off scores below ${lowest}`).toBeLessThan(lowest);
-    controls[fx.name] = { ssim: got.control!, off_by: got.control_kind };
+    // An entry must pass both, so a wrong picture is caught by failing either.
+    const caught = got.control! < lowest || (got.control_colour ?? 0) > COLOUR_LIMIT;
+    expect(caught, `${fx.name}: ${got.control_kind} off scores ${got.control} (needs under ${lowest}), colour ${got.control_colour}`).toBe(true);
+    controls[fx.name] = { ssim: got.control!, colour: got.control_colour, off_by: got.control_kind };
   }
   await save(request, clipId, original);
 

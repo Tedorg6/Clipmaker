@@ -11,7 +11,8 @@ import { Button, ColorPicker, Segmented, Slider, Toggle } from "../ui";
 import { itemDuration, mainTrack, shapeOf, SHAPES, SPEED_MAX, SPEED_MIN, type Doc, type Shape, type VideoItem } from "./doc";
 import { framingOf, layoutFor } from "./framing";
 import { duplicateItem, newId, setLayout, setShape, setSpeed, setTransition, trimTo } from "./ops";
-import { useEditor, type EditorStore } from "./store";
+import { transitionToAll } from "./look-ops";
+import { peek, useEditor, type EditorStore } from "./store";
 import CaptionsPanel from "./CaptionsPanel";
 import LayerPanel from "./LayerPanel";
 import { findLayer } from "./overlay-ops";
@@ -285,19 +286,27 @@ function ItemPanel({
             value={one.transitionOut?.id ?? "cut"}
             options={[{ value: "cut", label: "Cut" }, ...transitions.map((t) => ({ value: t.id, label: t.name }))]}
             onChange={(v) => edit(v === "cut" ? "Removed a transition" : "Changed a transition", (d) => setTransition(d, one.id, v === "cut" ? null : { id: v, duration: one.transitionOut?.duration ?? 0.5 }))}
+            onPreview={(v) => peek(store, v === null ? null : (d) => setTransition(d, one.id, v === "cut" ? null : { id: v, duration: one.transitionOut?.duration ?? 0.5 }))}
           />
           {one.transitionOut && (
             <Slider
               label="Length"
               value={one.transitionOut.duration}
               min={0.1}
-              max={Math.max(0.1, Math.min(2, Math.floor((Math.min(itemDuration(one), itemDuration(all[index + 1])) / 2) * 10) / 10))}
+              max={Math.max(0.1, Math.min(1.5, Math.floor((Math.min(itemDuration(one), itemDuration(all[index + 1])) / 2) * 10) / 10))}
               step={0.1}
               defaultValue={0.5}
               unit=" s"
               onChange={(v) => edit("Changed a transition's length", (d) => setTransition(d, one.id, { id: one.transitionOut!.id, duration: v }), "tr-len")}
               onCommit={() => store.getState().endGroup()}
             />
+          )}
+          {all.slice(0, -1).some((it) => (it.transitionOut?.id ?? null) !== (one.transitionOut?.id ?? null) || (one.transitionOut && it.transitionOut && it.transitionOut.duration !== one.transitionOut.duration)) && (
+            <Button size="sm" variant="quiet" className="mt-3"
+              onClick={() => edit(one.transitionOut ? `Used ${transitions.find((t) => t.id === one.transitionOut!.id)?.name ?? "this transition"} at every cut` : "Took the transitions off every cut",
+                (d) => transitionToAll(d, one.transitionOut ? { ...one.transitionOut } : null))}>
+              Apply to all cuts
+            </Button>
           )}
         </Section>
       )}

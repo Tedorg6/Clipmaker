@@ -2,7 +2,9 @@
 // preview copy, kept in step with the clock, and the WebGL2 compositor drawing what the export will make.
 import type { CropPlan } from "../../api/client";
 import { frameAt } from "../geometry";
-import { itemEnd, mainTrack, type Doc, type VideoItem } from "../doc";
+import { itemDuration, itemEnd, mainTrack, type Doc, type VideoItem } from "../doc";
+import { frameValues } from "../effects";
+import { blurSigma, changesColour, GRAIN_FRAMES, grainAmp, grainNoise, grainSize, lut, LUT_SIZE, sharpenWeight, vignetteAngle } from "../grade";
 import { activeAt, sourceTimeAt } from "../ops";
 import { Compositor, type Rect, type Target } from "./gl";
 import { VIDEO_BLACK } from "../../content/colors";
@@ -32,6 +34,8 @@ export class PreviewEngine {
   private last = 0;
   private dirty = true;
   private destroyed = false;
+  /** Held down "Before": the pictures without looks, adjustments or effects. */
+  private original = false;
 
   constructor(
     public canvas: HTMLCanvasElement,
@@ -310,7 +314,110 @@ export class PreviewEngine {
     }
   }
 
-  /** One clip framed for the canvas, into its own texture. */
+  /** The middle of the picture at this moment, without looks, adjustments or effects, at w x h (cropped, not
+   * squashed, to that shape; for the look thumbnails). */
+  grab(w: number, h: number): ImageData | null {
+    if (!this.gl) return null;
+    const was = this.original;
+    this.original = true;
+    this.draw();
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    const cw = this.canvas.width;
+    const ch = this.canvas.height;
+    const sw = Math.min(cw, (ch * w) / h);
+    const sh = Math.min(ch, (cw * h) / w);
+    ctx?.drawImage(this.canvas, (cw - sw) / 2, (ch - sh) / 2, sw, sh, 0, 0, w, h);
+    this.original = was;
+    this.draw();
+    return ctx ? ctx.getImageData(0, 0, w, h) : null;
+  }
+
+  /** Show the pictures without looks, adjustments and effects (while "Before" is held). */
+  setOriginal(on: boolean): void {
+    if (this.original === on) return;
+    this.original = on;
+    this.dirty = true;
+  }
+
+  /** The look, adjustments and effects of a framed clip, in the export's order (backend/timeline/compiler.py):
+   * table and sharpening, blur, vignette, grain, then the effects from the top of the list. */
+  private style(it: VideoItem, framed: Target, name: string): Target {
+    const gl = this.gl!;
+    const doc = this.getDoc();
+    const EW = doc.canvas.width;
+    const EH = doc.canvas.height;
+    const W = framed.w;
+    const H = framed.h;
+    const adjust = (it.adjust ?? {}) as Record<string, number>;
+    const look = it.look?.id ?? null;
+    const strength = it.look?.strength ?? 0;
+    const effects = (it.effects ?? []).filter((e) => e.enabled !== false);
+    if (this.original) return framed;
+    let cur = framed;
+    let flip = 0;
+    const next = () => gl.target(`st${flip++ % 2}-${name}`, W, H);
+    const colourOn = changesColour(look, strength, adjust);
+    const n = sharpenWeight(adjust.sharpness ?? 0);
+    if (colourOn || n) {
+      const t = next();
+      gl.grade(cur, t, colourOn ? lut(look, strength, adjust) : null, LUT_SIZE, n, [1 / EW, 1 / EH]);
+      cur = t;
+    }
+    const sigma = blurSigma(adjust.blur ?? 0, EW);
+    if (sigma > 0) gl.blurInPlace(cur, gl.target(`stb-${name}`, W, H), (sigma * W) / EW);
+    const angle = vignetteAngle(adjust.vignette ?? 0);
+    if (angle > 0) {
+      const t = next();
+      gl.fx(cur, t, "vignette", angle, [EW, EH]);
+      cur = t;
+    }
+    // Effects and grain change every frame: they are worked out for the frame the export shows at this moment.
+    const fps = doc.canvas.fps;
+    const frameNo = Math.max(0, Math.floor((this.time - it.start) * fps + 1e-6));
+    const local = frameNo / fps;
+    const grain = grainAmp(adjust.grain ?? 0);
+    if (grain > 0) {
+      const [gw, gh] = grainSize(EW, EH);
+      const k = frameNo % GRAIN_FRAMES;
+      const tex = gl.noise(`${gw}x${gh}@${k}`, gw, gh, () => grainNoise(gw, gh, k));
+      const t = next();
+      gl.fx(cur, t, "grain", grain, [EW, EH], { tex, w: gw, h: gh });
+      cur = t;
+    }
+    const piece = itemDuration(it);
+    for (const e of effects) {
+      const v = frameValues(e, piece, EW, EH, local);
+      if (!v) continue;
+      if (v.rect) {
+        const [x, y, sw, sh] = v.rect;
+        const t = next();
+        gl.clear(t);
+        gl.draw(cur.tex, t, [x / EW, y / EH, sw / EW, sh / EH]);
+        cur = t;
+      } else if (v.sigma !== undefined) {
+        if (v.sigma > 0) gl.blurInPlace(cur, gl.target(`stb-${name}`, W, H), (v.sigma * W) / EW);
+      } else if (v.mirror) {
+        const half = Math.floor(EW / 2);
+        const t = next();
+        gl.draw(cur.tex, t, [0, 0, 1, 1]);
+        gl.draw(cur.tex, t, [(EW - half) / EW, 0, half / EW, 1], [half / EW, 0, -half / EW, 1]);
+        cur = t;
+      } else {
+        const t = next();
+        if (v.shift !== undefined) gl.fx(cur, t, "rgbsplit", v.shift, [EW, EH]);
+        else if (v.flash !== undefined) gl.fx(cur, t, "flash", v.flash, [EW, EH]);
+        else if (v.mono) gl.fx(cur, t, "mono", 0, [EW, EH]);
+        else gl.fx(cur, t, "vignette", v.vignette ?? 0, [EW, EH]);
+        cur = t;
+      }
+    }
+    return cur;
+  }
+
+  /** One clip framed for the canvas, into its own texture, with its look and effects. */
   private frame(it: VideoItem, name: string): Target | null {
     const gl = this.gl!;
     const slot = this.slots.find((s) => s.item === it.id);
@@ -352,7 +459,7 @@ export class PreviewEngine {
       const fit: Rect = srcAspect > canvasAspect ? [0, (1 - canvasAspect / srcAspect) / 2, 1, canvasAspect / srcAspect] : [(1 - srcAspect / canvasAspect) / 2, 0, srcAspect / canvasAspect, 1];
       gl.draw(tex, out, fit);
     }
-    return out;
+    return this.style(it, out, name);
   }
 
   private draw2d(ctx: CanvasRenderingContext2D, it: VideoItem, alpha: number): void {
@@ -387,10 +494,16 @@ export const XFADE_OF: Record<string, string> = {
   "dip-black": "fadeblack",
   "dip-white": "fadewhite",
   "slide-left": "slideleft",
+  "slide-right": "slideright",
   "slide-up": "slideup",
+  "slide-down": "slidedown",
+  "smooth-left": "smoothleft",
   "wipe-left": "wipeleft",
   "zoom-in": "zoomin",
+  blur: "hblur",
+  pixelate: "pixelize",
   "circle-open": "circleopen",
+  squeeze: "squeezeh",
 };
 
 export function hexToRgb(hex: string): [number, number, number] {

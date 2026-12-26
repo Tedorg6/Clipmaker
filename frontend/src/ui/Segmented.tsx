@@ -29,6 +29,7 @@ export function Segmented<T extends string | number>({
   hideLabel = false,
   size = "md",
   wrap = true,
+  onPreview,
 }: {
   label: string;
   value: T;
@@ -37,6 +38,8 @@ export function Segmented<T extends string | number>({
   hideLabel?: boolean;
   size?: "sm" | "md";
   wrap?: boolean;
+  /** Called with the choice under the pointer, and null when it leaves: for showing a choice before it's made. */
+  onPreview?: (v: T | null) => void;
 }) {
   const id = useId();
   const group = useRef<HTMLDivElement>(null);
@@ -51,6 +54,7 @@ export function Segmented<T extends string | number>({
         role="radiogroup"
         aria-labelledby={id}
         className={`inline-flex max-w-full gap-1 self-start rounded-md border border-control-edge bg-bay p-0.5 ${wrap ? "flex-wrap" : ""}`}
+        onMouseLeave={onPreview ? () => onPreview(null) : undefined}
       >
         {options.map((o) => {
           const on = o.value === value;
@@ -62,7 +66,11 @@ export function Segmented<T extends string | number>({
               aria-checked={on}
               title={o.title}
               tabIndex={on ? 0 : -1}
-              onClick={() => onChange(o.value)}
+              onClick={() => {
+                onPreview?.(null);
+                onChange(o.value);
+              }}
+              onMouseEnter={onPreview ? () => onPreview(o.value) : undefined}
               onKeyDown={(e) => rovingKeys(e, values, value, onChange)}
               className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-sm px-3 font-semibold transition-colors duration-150 ${
                 size === "sm" ? "h-7 text-sm pointer-coarse:h-9" : "h-8 text-sm pointer-coarse:h-10"

@@ -64,10 +64,20 @@ def ctx(plans, **kw):
     return Context(**base)
 
 
+def _golden_file(name: str, v: str | bytes, fonts: str) -> str:
+    """Pictures and LUT tables go in as a fingerprint: the golden file holds what can be read in a diff."""
+    if isinstance(v, bytes) or name.endswith(".cube"):
+        import hashlib
+
+        data = v if isinstance(v, bytes) else v.encode()
+        return f"{len(data)} bytes, sha256 {hashlib.sha256(data).hexdigest()[:16]}"
+    return v.replace(fonts, "{FONTS}")
+
+
 def check(name: str, cmd: compiler.Command, c: Context) -> None:
     fonts = compiler.filter_path(c.fonts_dir)
     got = {"args": cmd.args, "graph": cmd.graph.replace(fonts, "{FONTS}").split(";\n"), "duration": cmd.duration,
-           "files": {k: v.replace(fonts, "{FONTS}") for k, v in sorted(cmd.files.items()) if k != "graph.txt"}}
+           "files": {k: _golden_file(k, v, fonts) for k, v in sorted(cmd.files.items()) if k != "graph.txt"}}
     assert cmd.files["graph.txt"] == cmd.graph + "\n"
     path = GOLDEN / f"{name}.json"
     if os.environ.get("UPDATE_GOLDEN"):
@@ -126,11 +136,10 @@ def test_what_this_version_cant_export_is_named():
     raw["tracks"].append({"id": "t-text", "kind": "overlay", "items": [{"id": "x1", "type": "text", "start": 0, "duration": 1, "text": "Hi",
                                                                          "keyframes": {"x": [{"t": 0, "v": 0.2}, {"t": 1, "v": 0.8}]}}]})
     raw["tracks"][2]["items"][0]["duck"] = {"enabled": True}
-    raw["tracks"][0]["items"][0]["look"] = {"id": "warm"}
+    raw["tracks"][0]["items"][0]["look"] = {"id": "warm"}  # looks export since milestone 8: not named
     with pytest.raises(CompileError) as err:
         compile_export(upgrade.load(raw), ctx({}), ENC)
-    assert str(err.value) == ("this version can't export keyframed motion, looks and effects, music that gets quieter "
-                              "under speech yet")
+    assert str(err.value) == "this version can't export keyframed motion, music that gets quieter under speech yet"
     with pytest.raises(CompileError, match="framing for 'v1'"):
         compile_export(single(), ctx({}), ENC)
     with pytest.raises(CompileError, match="file for 'src' is missing"):

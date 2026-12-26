@@ -4,7 +4,7 @@ export { Tooltip } from "./Tooltip";
 export { Field, Input, TextArea, Select } from "./Field";
 export { Segmented, rovingKeys } from "./Segmented";
 export { Slider } from "./Slider";
-export { Toggle } from "./Toggle";
+export { Switch, Toggle } from "./Toggle";
 export { ColorPicker } from "./ColorPicker";
 export { Tabs, TabPanel, type TabDef } from "./Tabs";
 export { Menu, type MenuItem } from "./Menu";

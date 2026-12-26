@@ -22,7 +22,7 @@ Each check gets two numbers:
   the compared area stays within, after smoothing away fine detail (4 px). Letters whose edges fall a pixel
   apart don't count; a word or a part of the picture in another colour does. Brightness is SSIM's part.
 
-Prints {"ssim": [...], "colour": [...], "control": ..., "control_kind": ...} as JSON, and saves each pair side
+Prints {"ssim": [...], "colour": [...], "control": ..., "control_colour": ..., "control_kind": ...} as JSON, and saves each pair side
 by side in `out_dir` for looking at. The control is the first check measured against a wrong picture, to show
 the test can tell: text against the export moved 3 px, a whole picture against the export 3 frames later (a
 transition running ahead of the preview).
@@ -127,12 +127,15 @@ def main() -> None:
     out_dir.mkdir(parents=True, exist_ok=True)
     bg = tuple(int(job["bg"][i:i + 2], 16) for i in (1, 3, 5))
     full = job["checks"][0]["region"] == "full"
-    later = [c["frame"] + CONTROL_FRAMES for c in job["checks"]] if full else []
+    # Fixtures of pieces that each show one look or effect give the next piece's frame as the wrong picture.
+    offset = int(job.get("control_frames", CONTROL_FRAMES))
+    later = [c["frame"] + offset for c in job["checks"]] if full else []
     with tempfile.TemporaryDirectory() as tmp:
         pulled = frames(tools.tools().ffmpeg, Path(job["video"]), [c["frame"] for c in job["checks"]] + later, Path(tmp))
         results: list[float] = []
         colours: list[float] = []
         control: float | None = None
+        control_colour: float | None = None
 
         def load(frame: int, size: tuple[int, int]) -> np.ndarray:
             im = cv2.imread(str(pulled[frame]))
@@ -162,15 +165,17 @@ def main() -> None:
             colours.append(round(colour(prev[y0:y1, x0:x1], exp[y0:y1, x0:x1]), 2))
             if control is None:
                 if full:
-                    wrong = align(prev, load(c["frame"] + CONTROL_FRAMES, (prev.shape[1], prev.shape[0])))
+                    wrong = align(prev, load(c["frame"] + offset, (prev.shape[1], prev.shape[0])))
                 else:
                     wrong = cv2.warpAffine(exp, np.float32([[1, 0, 0], [0, 1, CONTROL_SHIFT]]), (exp.shape[1], exp.shape[0]),
                                            borderMode=cv2.BORDER_REPLICATE)
                 control = round(ssim(a, soft(wrong)[y0:y1, x0:x1]), 4)
+                control_colour = round(colour(prev[y0:y1, x0:x1], wrong[y0:y1, x0:x1]), 2)
             pair = np.hstack([prev[y0:y1, x0:x1], np.full((y1 - y0, 6, 3), 255, np.uint8), exp[y0:y1, x0:x1]])
             cv2.imwrite(str(out_dir / f"{c['name']}.png"), pair)
-    print(json.dumps({"ssim": results, "colour": colours, "control": control,
-                      "control_kind": f"{CONTROL_FRAMES} frames" if full else f"{CONTROL_SHIFT} px"}))
+    kind = (f"{offset} frames" if "control_frames" not in job else "the next piece") if full else f"{CONTROL_SHIFT} px"
+    print(json.dumps({"ssim": results, "colour": colours, "control": control, "control_colour": control_colour,
+                      "control_kind": kind}))
 
 
 if __name__ == "__main__":

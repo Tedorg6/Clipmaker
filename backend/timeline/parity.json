@@ -77,44 +77,234 @@
       "colour": 0.08,
       "checks": 4
     },
+    "transition:zoom-in": {
+      "ssim": 0.9925,
+      "colour": 18.83,
+      "checks": 3
+    },
     "transition:crossfade": {
-      "ssim": 0.9903,
-      "colour": 7.47,
+      "ssim": 0.9924,
+      "colour": 8.43,
       "checks": 3
     },
     "transition:dip-black": {
-      "ssim": 0.9942,
-      "colour": 3.69,
+      "ssim": 0.9963,
+      "colour": 7.41,
       "checks": 3
     },
     "transition:dip-white": {
-      "ssim": 0.9974,
-      "colour": 8.83,
+      "ssim": 0.9944,
+      "colour": 4.51,
       "checks": 3
     },
     "transition:slide-left": {
-      "ssim": 0.9917,
-      "colour": 7.47,
+      "ssim": 0.994,
+      "colour": 11.89,
+      "checks": 3
+    },
+    "transition:slide-right": {
+      "ssim": 0.9962,
+      "colour": 10.44,
       "checks": 3
     },
     "transition:slide-up": {
       "ssim": 0.9955,
-      "colour": 10.2,
+      "colour": 11.27,
+      "checks": 3
+    },
+    "transition:slide-down": {
+      "ssim": 0.9914,
+      "colour": 13.52,
+      "checks": 3
+    },
+    "transition:smooth-left": {
+      "ssim": 0.9913,
+      "colour": 7.23,
       "checks": 3
     },
     "transition:wipe-left": {
-      "ssim": 0.9874,
-      "colour": 15,
+      "ssim": 0.9877,
+      "colour": 12.41,
       "checks": 3
     },
-    "transition:zoom-in": {
-      "ssim": 0.9977,
-      "colour": 5.39,
+    "transition:blur": {
+      "ssim": 0.9945,
+      "colour": 4.62,
+      "checks": 3
+    },
+    "transition:pixelate": {
+      "ssim": 0.989,
+      "colour": 14.29,
       "checks": 3
     },
     "transition:circle-open": {
-      "ssim": 0.9911,
-      "colour": 8.63,
+      "ssim": 0.9881,
+      "colour": 10.94,
+      "checks": 3
+    },
+    "transition:squeeze": {
+      "ssim": 0.9883,
+      "colour": 11.34,
+      "checks": 3
+    },
+    "look:natural": {
+      "ssim": 0.9936,
+      "colour": 5.38,
+      "checks": 2
+    },
+    "look:mono": {
+      "ssim": 0.9926,
+      "colour": 0.56,
+      "checks": 2
+    },
+    "look:warm": {
+      "ssim": 0.9936,
+      "colour": 6.35,
+      "checks": 2
+    },
+    "look:cool": {
+      "ssim": 0.9945,
+      "colour": 4.2,
+      "checks": 2
+    },
+    "look:vivid": {
+      "ssim": 0.9932,
+      "colour": 16.97,
+      "checks": 2
+    },
+    "look:night": {
+      "ssim": 0.9941,
+      "colour": 5.09,
+      "checks": 2
+    },
+    "look:matte": {
+      "ssim": 0.9947,
+      "colour": 4.63,
+      "checks": 2
+    },
+    "look:faded": {
+      "ssim": 0.9951,
+      "colour": 4.02,
+      "checks": 2
+    },
+    "look:film": {
+      "ssim": 0.9952,
+      "colour": 5.6,
+      "checks": 2
+    },
+    "look:teal-orange": {
+      "ssim": 0.9962,
+      "colour": 6.7,
+      "checks": 2
+    },
+    "adjust:saturation": {
+      "ssim": 0.9904,
+      "colour": 1.74,
+      "checks": 2
+    },
+    "adjust:temperature": {
+      "ssim": 0.9934,
+      "colour": 7.32,
+      "checks": 2
+    },
+    "adjust:tint": {
+      "ssim": 0.9927,
+      "colour": 5.65,
+      "checks": 2
+    },
+    "adjust:brightness": {
+      "ssim": 0.9907,
+      "colour": 5.55,
+      "checks": 2
+    },
+    "adjust:contrast": {
+      "ssim": 0.9948,
+      "colour": 13.13,
+      "checks": 2
+    },
+    "adjust:highlights": {
+      "ssim": 0.994,
+      "colour": 6.46,
+      "checks": 2
+    },
+    "adjust:shadows": {
+      "ssim": 0.9939,
+      "colour": 6.01,
+      "checks": 2
+    },
+    "adjust:vibrance": {
+      "ssim": 0.9947,
+      "colour": 7.2,
+      "checks": 2
+    },
+    "adjust:sharpness": {
+      "ssim": 0.9909,
+      "colour": 5.61,
+      "checks": 2
+    },
+    "adjust:blur": {
+      "ssim": 0.9977,
+      "colour": 5.09,
+      "checks": 2
+    },
+    "adjust:vignette": {
+      "ssim": 0.9938,
+      "colour": 7.17,
+      "checks": 2
+    },
+    "adjust:grain": {
+      "ssim": 0.9772,
+      "colour": 7.25,
+      "checks": 2
+    },
+    "effect:mirror": {
+      "ssim": 0.9928,
+      "colour": 6.33,
+      "checks": 3
+    },
+    "effect:flash": {
+      "ssim": 0.9936,
+      "colour": 7.68,
+      "checks": 3
+    },
+    "effect:shake": {
+      "ssim": 0.9932,
+      "colour": 6.02,
+      "checks": 3
+    },
+    "effect:bw-pop": {
+      "ssim": 0.9939,
+      "colour": 0.56,
+      "checks": 3
+    },
+    "effect:zoom-pulse": {
+      "ssim": 0.9951,
+      "colour": 9.62,
+      "checks": 3
+    },
+    "effect:rgb-split": {
+      "ssim": 0.9932,
+      "colour": 7.31,
+      "checks": 3
+    },
+    "effect:slow-zoom": {
+      "ssim": 0.9948,
+      "colour": 6.03,
+      "checks": 3
+    },
+    "effect:vignette-pulse": {
+      "ssim": 0.9929,
+      "colour": 5.98,
+      "checks": 3
+    },
+    "effect:blur-in": {
+      "ssim": 0.9815,
+      "colour": 17.92,
+      "checks": 3
+    },
+    "effect:blur-out": {
+      "ssim": 0.9833,
+      "colour": 18.49,
       "checks": 3
     },
     "caption:bold": {
@@ -156,38 +346,62 @@
   "controls": {
     "animations": {
       "ssim": 0.7364,
+      "colour": 0.08,
       "off_by": "3 px"
     },
     "transitions": {
-      "ssim": 0.8841,
+      "ssim": 0.9276,
+      "colour": 218.86,
       "off_by": "3 frames"
+    },
+    "looks": {
+      "ssim": 0.8187,
+      "colour": 133.66,
+      "off_by": "the next piece"
+    },
+    "adjusts": {
+      "ssim": 0.861,
+      "colour": 116.63,
+      "off_by": "the next piece"
+    },
+    "effects": {
+      "ssim": 0.8798,
+      "colour": 144.1,
+      "off_by": "the next piece"
     },
     "caption-bold": {
       "ssim": 0.6921,
+      "colour": 22.66,
       "off_by": "3 px"
     },
     "caption-clean": {
       "ssim": 0.7386,
+      "colour": 16.73,
       "off_by": "3 px"
     },
     "caption-box": {
       "ssim": 0.7782,
+      "colour": 15.64,
       "off_by": "3 px"
     },
     "caption-pop": {
       "ssim": 0.7161,
+      "colour": 23.13,
       "off_by": "3 px"
     },
     "caption-karaoke": {
       "ssim": 0.7686,
+      "colour": 18.93,
       "off_by": "3 px"
     },
     "caption-typewriter": {
       "ssim": 0.6105,
+      "colour": 25.04,
       "off_by": "3 px"
     },
     "caption-minimal": {
       "ssim": 0.6955,
+      "colour": 14.35,
       "off_by": "3 px"
     }
   }

@@ -100,6 +100,7 @@ class EffectRef(Doc):
     id: str
     start: float = Field(0.0, ge=0)  # seconds from the item's own start
     params: dict[str, float | str | bool] = Field(default_factory=dict)
+    enabled: bool = True  # switched off in Advanced mode: kept, but not shown or exported
 
 
 class Transition(Doc):

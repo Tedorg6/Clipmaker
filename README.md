@@ -46,6 +46,12 @@ font, colours and how it comes in and goes out. **Stickers** has 500 emoji, shap
 your own pictures. **Captions** sets the style (karaoke, typewriter and more), font, colours and place,
 suggests emoji for you to keep or drop, and saves a look to use again. **Words** shows what was said:
 select words and press **Delete** to cut them from the video (Delete again brings them back).
+**Look** has ten color looks with a strength slider, plus brightness, contrast, color, sharpness, blur,
+vignette and grain; hold **Hold to see the original** to compare. **Effects** adds shake, zoom pulse,
+slow zoom, blur in or out, RGB split, flash, black-and-white pop, mirror or vignette pulse at the
+playhead. Both work on the selected pieces (or the one under the playhead), and hovering over a look,
+effect or transition shows it on the preview before you choose. **Apply to all cuts** puts the same
+transition between every piece.
 Every change is saved a moment later, and **Undo** goes back step by step (**History** lists them and
 keeps restore points). **Export clip** makes the new video, then **Download** it.
 Keys: Space plays, ← → step a frame (Shift: a second), ↑ ↓ jump between cuts, S splits, Delete removes,

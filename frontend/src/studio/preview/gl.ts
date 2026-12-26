@@ -1,6 +1,7 @@
 // The preview compositor (WebGL2). Each clip on screen is framed into its own texture the way the export
 // frames it (crop, two people stacked, or the whole picture over a blurred, slightly darker copy); two clips
-// in a transition are mixed with the same formulas as ffmpeg's xfade, measured against ffmpeg's output.
+// in a transition are mixed the way ffmpeg's xfade mixes them, measured against ffmpeg's output. Looks,
+// adjustments and effects are passes between the two, in the export's order.
 
 const VERT = `#version 300 es
 in vec2 a_pos;
@@ -93,16 +94,116 @@ void main() {
     vec2 q = 0.5 + (floor(uv * u_size) / u_size - 0.5) * zf;       // this pixel, numbered as ffmpeg does
     vec3 zoomed = A((ceil(q * (u_size - 1.0)) + 0.5) / u_size);
     c = mix(B(uv), zoomed, smoothstep(0.0, 0.5, p));
-  } else {                                                          // circleopen
+  } else if (u_kind == 7) {                                         // circleopen
     vec2 px = uv * u_size;
     float dist = length(px - u_size * 0.5) / length(u_size * 0.5);
     float s = smoothstep(0.0, 1.0, clamp(dist + (p - 0.5) * 3.0, 0.0, 1.0));
     c = mix(B(uv), A(uv), s);
+  } else if (u_kind == 8) { float z = uv.x + p; c = z < 1.0 ? B(vec2(z, uv.y)) : A(vec2(z - 1.0, uv.y)); }  // slideright
+  else if (u_kind == 9) { float z = uv.y + p; c = z < 1.0 ? B(vec2(uv.x, z)) : A(vec2(uv.x, z - 1.0)); }   // slidedown
+  else if (u_kind == 10) {                                          // smoothleft: B sweeps in from the right, softly
+    float s = smoothstep(0.0, 1.0, 1.0 + floor(uv.x * u_size.x) / u_size.x - p * 2.0);
+    c = mix(A(uv), B(uv), s);
+  } else if (u_kind == 11) {                                        // hblur: each pixel averages the row ahead of it
+    float prog = p <= 0.5 ? p * 2.0 : (1.0 - p) * 2.0;
+    float size = 1.0 + floor(floor(u_size.x / 2.0) * prog);
+    float x0 = floor(uv.x * u_size.x);
+    float x1 = min(x0 + size, u_size.x);                            // the row ends: fewer pixels to average
+    vec3 sa = vec3(0.0), sb = vec3(0.0);
+    for (int i = 0; i < 64; i++) {
+      float x = x0 + (x1 - x0) * (float(i) + 0.5) / 64.0;
+      vec2 q = vec2(x / u_size.x, uv.y);
+      sa += A(q); sb += B(q);
+    }
+    c = mix(sb, sa, p) / 64.0;
+  } else if (u_kind == 12) {                                        // pixelize: one pixel per square, squares grow then shrink
+    float d = min(p, 1.0 - p);
+    float dist = ceil(d * 50.0) / 50.0;
+    float sq = 2.0 * dist * min(u_size.x, u_size.y) / 20.0;
+    vec2 px = floor(uv * u_size);
+    vec2 s = dist > 0.0 ? min(floor((floor(px / sq) + 0.5) * sq), u_size - 1.0) : px;
+    vec2 q = (s + 0.5) / u_size;
+    c = mix(B(q), A(q), p);
+  } else {                                                          // squeezeh: the old picture flattens to a line
+    float y = floor(uv.y * u_size.y);
+    float z = 0.5 + (y / u_size.y - 0.5) / p;
+    c = (z < 0.0 || z > 1.0) ? B(uv) : A(vec2(uv.x, (roundEven(z * (u_size.y - 1.0)) + 0.5) / u_size.y));
   }
   o = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
 
-export const XFADE_KINDS: Record<string, number> = { fade: 0, fadeblack: 1, fadewhite: 2, slideleft: 3, slideup: 4, wipeleft: 5, zoomin: 6, circleopen: 7 };
+export const XFADE_KINDS: Record<string, number> = {
+  fade: 0, fadeblack: 1, fadewhite: 2, slideleft: 3, slideup: 4, wipeleft: 5, zoomin: 6, circleopen: 7,
+  slideright: 8, slidedown: 9, smoothleft: 10, hblur: 11, pixelize: 12, squeezeh: 13,
+};
+
+// Look and adjustments, the first step after framing: the 3D table (grade.ts, the same as the export's .cube,
+// read with trilinear interpolation as lut3d's interp=trilinear) and then sharpening, the export's 3 by 3 kernel
+// (centre 8 + 4n, sides -n, over 8) at the export's pixel spacing.
+const GRADE = `#version 300 es
+precision highp float;
+precision highp sampler3D;
+in vec2 v_uv;
+uniform sampler2D u_tex;
+uniform sampler3D u_lut;
+uniform bool u_lutOn;
+uniform float u_lutSize;
+uniform float u_n;
+uniform vec2 u_px;
+out vec4 o;
+vec3 L(vec2 uv) {
+  vec3 c = texture(u_tex, uv).rgb;
+  if (!u_lutOn) return c;
+  return texture(u_lut, (c * (u_lutSize - 1.0) + 0.5) / u_lutSize).rgb;
+}
+void main() {
+  vec3 c = L(v_uv);
+  if (u_n > 0.0) {
+    vec3 s = L(v_uv + vec2(u_px.x, 0.0)) + L(v_uv - vec2(u_px.x, 0.0)) + L(v_uv + vec2(0.0, u_px.y)) + L(v_uv - vec2(0.0, u_px.y));
+    c += u_n / 8.0 * (4.0 * c - s);
+  }
+  o = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
+
+// The steps that work on one pixel at a time, each as the export does it:
+// 1 vignette (ffmpeg's: cos(angle * d)^4, d from whole-pixel offsets, the result cut down to a whole level),
+// 2 grain (blend grainmerge: picture + level - 128, the grain picture enlarged by nearest neighbour),
+// 3 RGB split (rgbashift: red from the right, blue from the left, edges repeated), 4 flash (colorlevels:
+// the output's black raised to the flash's level), 5 black and white (the look's luma weights).
+const FX = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+uniform sampler2D u_tex;
+uniform highp sampler2D u_noise;
+uniform int u_mode;
+uniform vec2 u_size;
+uniform vec2 u_noiseSize;
+uniform float u_a;
+out vec4 o;
+void main() {
+  vec3 c = texture(u_tex, v_uv).rgb;
+  if (u_mode == 1) {
+    vec2 d = trunc(floor(v_uv * u_size) - u_size * 0.5);
+    float dn = length(d) / length(u_size * 0.5);
+    float k = cos(u_a * dn);
+    float f = dn > 1.0 ? 0.0 : (k * k) * (k * k);
+    c = floor(c * 255.0 * f + 0.001) / 255.0;
+  } else if (u_mode == 2) {
+    vec2 x = floor(v_uv * u_size);
+    float n = texelFetch(u_noise, ivec2(floor((x + 0.5) * u_noiseSize / u_size)), 0).r;
+    float level = clamp(floor(128.0 + u_a * n * 128.0 + 0.5), 0.0, 255.0);
+    c = c + (level - 128.0) / 255.0;
+  } else if (u_mode == 3) {
+    float dx = u_a / u_size.x;
+    c = vec3(texture(u_tex, v_uv + vec2(dx, 0.0)).r, c.g, texture(u_tex, v_uv - vec2(dx, 0.0)).b);
+  } else if (u_mode == 4) {
+    c = u_a + c * (1.0 - u_a);
+  } else if (u_mode == 5) {
+    c = vec3(dot(c, vec3(0.2126, 0.7152, 0.0722)));
+  }
+  o = vec4(clamp(c, 0.0, 1.0), 1.0);
+}`;
+export const FX_MODES = { vignette: 1, grain: 2, rgbsplit: 3, flash: 4, mono: 5 } as const;
 
 export type Rect = [number, number, number, number]; // x, y, w, h in 0..1
 
@@ -163,6 +264,11 @@ export class Compositor {
   private copy: Program;
   private blur: Program;
   private xfade: Program;
+  private gradeProg: Program;
+  private fxProg: Program;
+  private lutTex: WebGLTexture | null = null;
+  private lutData: Float32Array | null = null;
+  private noiseTex = new Map<string, WebGLTexture>();
   private quad: WebGLVertexArrayObject;
   private videoTex = new Map<HTMLVideoElement, WebGLTexture>();
   private targets = new Map<string, Target>();
@@ -175,6 +281,8 @@ export class Compositor {
     this.copy = compile(gl, COPY);
     this.blur = compile(gl, BLUR);
     this.xfade = compile(gl, XFADE);
+    this.gradeProg = compile(gl, GRADE);
+    this.fxProg = compile(gl, FX);
     this.quad = gl.createVertexArray()!;
     gl.bindVertexArray(this.quad);
     const buf = gl.createBuffer();
@@ -289,7 +397,84 @@ export class Compositor {
     gl.activeTexture(gl.TEXTURE0);
   }
 
+  /** The look's 3D table (RGBA floats, red fastest), uploaded again only when it changes. */
+  private lut(data: Float32Array, size: number): WebGLTexture {
+    const gl = this.gl;
+    if (!this.lutTex) {
+      this.lutTex = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_3D, this.lutTex);
+      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) gl.texParameteri(gl.TEXTURE_3D, w, gl.CLAMP_TO_EDGE);
+    }
+    if (this.lutData !== data) {
+      gl.bindTexture(gl.TEXTURE_3D, this.lutTex);
+      gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGBA16F, size, size, size, 0, gl.RGBA, gl.FLOAT, data);
+      this.lutData = data;
+    }
+    return this.lutTex;
+  }
+
+  /** Look table (or none) and sharpening, from `src` into `dst`. `px`: one export pixel, as a share of the frame. */
+  grade(src: Target, dst: Target, table: Float32Array | null, tableSize: number, sharpen: number, px: [number, number]): void {
+    const gl = this.gl;
+    const tex = table ? this.lut(table, tableSize) : null;
+    this.bindTarget(dst);
+    this.use(this.gradeProg, dst, [0, 0, 1, 1], [0, 0, 1, 1]);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_3D, tex);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, src.tex);
+    gl.uniform1i(this.gradeProg.loc("u_tex"), 0);
+    gl.uniform1i(this.gradeProg.loc("u_lut"), 1);
+    gl.uniform1i(this.gradeProg.loc("u_lutOn"), tex ? 1 : 0);
+    gl.uniform1f(this.gradeProg.loc("u_lutSize"), tableSize);
+    gl.uniform1f(this.gradeProg.loc("u_n"), sharpen);
+    gl.uniform2f(this.gradeProg.loc("u_px"), px[0], px[1]);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
+  /** Grain for one of its frames (unit noise, -1 to 1), kept by size and frame. */
+  noise(key: string, w: number, h: number, make: () => Float32Array): WebGLTexture {
+    let tex = this.noiseTex.get(key);
+    if (tex) return tex;
+    const gl = this.gl;
+    tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R32F, w, h, 0, gl.RED, gl.FLOAT, make());
+    if (this.noiseTex.size >= 8) {
+      const [k, old] = this.noiseTex.entries().next().value!;
+      gl.deleteTexture(old);
+      this.noiseTex.delete(k);
+    }
+    this.noiseTex.set(key, tex);
+    return tex;
+  }
+
+  /** One of the per-pixel steps (FX_MODES) from `src` into `dst`. `size`: the export frame in pixels. */
+  fx(src: Target, dst: Target, mode: keyof typeof FX_MODES, amount: number, size: [number, number], noise?: { tex: WebGLTexture; w: number; h: number }): void {
+    const gl = this.gl;
+    this.bindTarget(dst);
+    this.use(this.fxProg, dst, [0, 0, 1, 1], [0, 0, 1, 1]);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, noise ? noise.tex : null);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, src.tex);
+    gl.uniform1i(this.fxProg.loc("u_tex"), 0);
+    gl.uniform1i(this.fxProg.loc("u_noise"), 1);
+    gl.uniform1i(this.fxProg.loc("u_mode"), FX_MODES[mode]);
+    gl.uniform2f(this.fxProg.loc("u_size"), size[0], size[1]);
+    gl.uniform2f(this.fxProg.loc("u_noiseSize"), noise?.w ?? 1, noise?.h ?? 1);
+    gl.uniform1f(this.fxProg.loc("u_a"), amount);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+
   dispose(): void {
+    if (this.lutTex) this.gl.deleteTexture(this.lutTex);
+    for (const tex of this.noiseTex.values()) this.gl.deleteTexture(tex);
+    this.noiseTex.clear();
     for (const t of this.targets.values()) t.dispose();
     for (const tex of this.videoTex.values()) this.gl.deleteTexture(tex);
     this.targets.clear();

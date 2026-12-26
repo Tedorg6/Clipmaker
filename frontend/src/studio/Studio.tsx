@@ -2,7 +2,7 @@
 // The clip is a timeline document (backend/timeline/document.py); every change is undoable and saved on
 // its own a moment later. Export renders the saved document into the clip's video file.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Captions, Copy, Crop, Download as DownloadIcon, FileText, History as HistoryIcon, Redo2, Scissors, SlidersHorizontal, Smile, Trash2, Type, Undo2, X, ZoomIn, ZoomOut, Maximize2, type LucideIcon } from "lucide-react";
+import { Captions, Copy, Crop, Download as DownloadIcon, FileText, History as HistoryIcon, Palette, Redo2, Scissors, SlidersHorizontal, Smile, Sparkles, Trash2, Type, Undo2, X, ZoomIn, ZoomOut, Maximize2, type LucideIcon } from "lucide-react";
 import { api, ApiError, toFriendly, type CaptionLayout, type ClipOut, type FriendlyError, type ProjectDetail, type RegistryEntry, type TimelineOut } from "../api/client";
 import { useMedia } from "../hooks/useMedia";
 import { useProject } from "../hooks/useProject";
@@ -23,16 +23,20 @@ import Timeline, { TIMELINE_MIN } from "./Timeline";
 import { stickerIndex } from "./assets";
 import { duplicateLayer, isLayer } from "./overlay-ops";
 import type { Env } from "./overlay-draw";
+import EffectsDrawer from "./EffectsDrawer";
+import LookDrawer from "./LookDrawer";
 import StickersDrawer from "./StickersDrawer";
 import TextDrawer from "./TextDrawer";
 import TranscriptDrawer from "./TranscriptDrawer";
 import { CAPTION_HIGHLIGHT_DEFAULT, CAPTION_TEXT_DEFAULT } from "../content/colors";
 import { TEST_HOOKS } from "./test-hooks";
 
-type Tool = "text" | "stickers" | "words" | "history";
+type Tool = "text" | "stickers" | "look" | "effects" | "words" | "history";
 const DRAWERS: { id: Tool; label: string; icon: LucideIcon }[] = [
   { id: "text", label: "Text", icon: Type },
   { id: "stickers", label: "Stickers", icon: Smile },
+  { id: "look", label: "Look", icon: Palette },
+  { id: "effects", label: "Effects", icon: Sparkles },
   { id: "words", label: "Words", icon: FileText },
   { id: "history", label: "History", icon: HistoryIcon },
 ];
@@ -274,7 +278,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
 
   // --- layout --------------------------------------------------------------------------------------------------------
   const [tool, setTool] = useState<Tool | null>(null);
-  const [sheet, setSheet] = useState<"captions" | "piece" | "clip" | "history" | "text" | "stickers" | "words" | null>(null);
+  const [sheet, setSheet] = useState<"captions" | "piece" | "clip" | Tool | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!sheet) return;
@@ -342,6 +346,8 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
     t === "history" ? <History store={store} onFirstCut={() => void firstCut()} />
     : t === "text" ? <TextDrawer store={store} engine={engine} fonts={env.fonts} projectId={project.id} />
     : t === "words" ? <TranscriptDrawer store={store} engine={engine} words={words?.words ?? []} hasSpeech={hasSpeech} />
+    : t === "look" ? <LookDrawer store={store} engine={engine} registry={registry} />
+    : t === "effects" ? <EffectsDrawer store={store} engine={engine} registry={registry} advanced={advanced && wide} />
     : <StickersDrawer store={store} engine={engine} stickers={stickers} projectId={project.id} />;
 
   const bar = (
@@ -385,6 +391,8 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
       { id: "piece", label: layerSelected ? "Layer" : "Piece", icon: SlidersHorizontal },
       { id: "text", label: "Text", icon: Type },
       { id: "stickers", label: "Stickers", icon: Smile },
+      { id: "look", label: "Look", icon: Palette },
+      { id: "effects", label: "Effects", icon: Sparkles },
       { id: "captions", label: "Captions", icon: Captions },
       { id: "words", label: "Words", icon: FileText },
       { id: "clip", label: "Shape", icon: Crop },
@@ -415,7 +423,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
               <span className="font-display font-semibold">{sheets.find((s) => s.id === sheet)?.label}</span>
               <IconButton label="Close" icon={X} onClick={() => setSheet(null)} />
             </div>
-            {sheet === "history" || sheet === "text" || sheet === "stickers" || sheet === "words" ? drawer(sheet) : inspector}
+            {sheet === "captions" || sheet === "piece" || sheet === "clip" ? inspector : drawer(sheet)}
           </div>
         )}
         <div className="flex shrink-0 gap-0.5 overflow-x-auto border-t border-line bg-panel px-1 py-2" role="toolbar" aria-label="Tools">

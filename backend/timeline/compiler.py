@@ -26,7 +26,7 @@ from typing import Optional
 from backend import config
 from backend.models import CaptionLayout, CaptionStyle, CropKey, CropPlan, CropSegment, MediaInfo, Transcript, Word
 from backend.services import fonts as fontlib
-from backend.timeline import overlay_export, registry
+from backend.timeline import effects, grade, overlay_export, registry
 from backend.timeline.document import AudioItem, AudioTrack, CaptionsTrack, TimelineDoc, VideoItem
 from backend.timeline.migrate import caption_style
 
@@ -64,7 +64,7 @@ class Context:
 class Command:
     args: list[str]  # everything after `ffmpeg`, output path last
     graph: str
-    files: dict[str, str] = field(default_factory=dict)  # name -> text, written next to the output first
+    files: dict[str, str | bytes] = field(default_factory=dict)  # name -> text (or bytes), written next to the output first
     duration: float = 0.0
     fonts: set[Path] = field(default_factory=set)  # font files the ASS files use: copy them into fonts_dir
 
@@ -388,8 +388,11 @@ def unsupported(doc: TimelineDoc) -> list[str]:
             if any(doc.assets[i.asset_id].source == "builtin" for i in t.items):
                 out.append("built-in sounds")
     for it in doc.main().items:
-        if it.look or it.adjust or it.effects:
-            out.append("looks and effects")
+        if it.look and not registry.get(it.look.id, "look"):
+            out.append(f"the look {it.look.id!r}")
+        for e in it.effects:
+            if e.enabled and not registry.get(e.id, "effect"):
+                out.append(f"the effect {e.id!r}")
         if not it.keep_pitch and abs(it.speed - 1) > 1e-6:
             out.append("speed changes that change the voice's pitch")
         if it.transition_out and not registry.get(it.transition_out.id, "transition"):
@@ -401,6 +404,9 @@ def _needs_resample(doc: TimelineDoc, ctx: Context) -> bool:
     """Whether clips must be brought to one frame rate (joining clips, speed changes, another rate)."""
     items = doc.main().items
     if len(items) > 1 or any(abs(i.speed - 1) > 1e-6 for i in items):
+        return True
+    # Effects and grain change from frame to frame: they need frames at exact times, as the preview shows them.
+    if any(any(e.enabled for e in i.effects) or grade.has_grain(i.adjust) for i in items):
         return True
     return abs(source_fps(ctx.media[items[0].asset_id]) - doc.canvas.fps) > 0.01
 
@@ -465,13 +471,31 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
             plan = ctx.plans.get(it.id)
             if plan is None:
                 raise CompileError(f"the framing for {it.id!r} hasn't been worked out")
-            framed_out = f"[v{tag}]" if not resample else f"[f{tag}]"
+            effects_on = [e for e in it.effects if e.enabled]
+            styled = grade.changes_anything(it.look.id if it.look else None, it.look.strength if it.look else 0, it.adjust) or effects_on
+            done = f"[v{tag}]" if not styled else f"[vr{tag}]"
+            framed_out = done if not resample else f"[f{tag}]"
             chains += _framed(tag, label, plan, src_len, min(media.fps or 30.0, float(config.MAX_FPS)), framed_out, files, doc, ctx)
             if resample:
                 speed = f"setpts=(PTS-STARTPTS)/{it.speed:.6g}," if abs(it.speed - 1) > 1e-6 else "setpts=PTS-STARTPTS,"
                 # Clone the last frame if the file runs short, then cut to the exact length: joins stay in time.
                 chains.append(f"[f{tag}]{speed}fps={fps:.6g},format=yuv420p,tpad=stop_mode=clone:stop=-1,"
-                              f"trim=end={length:.6f},setpts=PTS-STARTPTS[v{tag}]")
+                              f"trim=end={length:.6f},setpts=PTS-STARTPTS{done}")
+            if styled:
+                # Look, adjustments and effects work on planar RGB (straight from YUV: packed RGB would take another
+                # path through swscale and come out a little different), then back to YUV.
+                W, H = doc.canvas.width, doc.canvas.height
+                grain_in = None
+                if grade.has_grain(it.adjust):
+                    pattern = grade.grain_files(it.adjust, W, H, tag, files)
+                    inputs.extend(["-loop", "1", "-framerate", f"{fps:.6g}", "-t", _t(length), "-i", pattern])
+                    n_in += 1
+                    grain_in = f"[{n_in - 1}:v:0]"
+                chains.append(f"{done}format=gbrp[gi{tag}]")
+                chains += grade.export_chain(it.look.id if it.look else None, it.look.strength if it.look else 0,
+                                             it.adjust, W, H, tag, f"[gi{tag}]", f"[go{tag}]", files, grain_in)
+                chains += effects.export_chain(effects_on, length, W, H, fps, tag, f"[go{tag}]", f"[ge{tag}]", files)
+                chains.append(f"[ge{tag}]format=yuv420p[v{tag}]")
             video_labels.append(f"[v{tag}]")
 
         silent = main_muted or it.muted or not media.has_audio

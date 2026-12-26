@@ -239,13 +239,45 @@ The user said "just go" to every recommended answer, so these are decided:
   0.88). Each fixture also measures a wrong picture (text moved 3 px, a transition 3 frames late) that must
   fail. Results go to `backend/timeline/parity.json`; the app reads it at start (restart to see a change).
   Transitions are measured on a 360 x 640 canvas with pieces that alternately fit and fill the frame.
-  `PARITY_CLIP=<id>` reuses a clip, `PARITY_ONLY=caption|animation|transition` measures one kind (and
-  doesn't write the file).
+  `PARITY_CLIP=<id>` reuses a clip, `PARITY_ONLY=caption|animation|transition|look|adjust|effect`
+  measures one kind (and doesn't write the file).
 - **Transitions in the preview** reproduce what xfade does: dips work on 8-bit limited-range YUV
   (BT.601, as the untagged export is read) towards Y 0 or 255 with chroma 127, cutting each result down
   to a whole number; zoom-in picks the nearest pixel on the export's own pixel grid.
 - **Accessibility:** layers are Tab stops in the Layers lane (arrows move, Alt+arrows trim), the selection
   is announced, the words drawer is a listbox. Caption retime handles are mouse-only (known gap).
+
+## Look, effects and transitions (brief section 5.6, milestone 8)
+
+- **Two copies of the maths, one answer:** `timeline/grade.py` (looks and adjustments) and
+  `timeline/effects.py` (the ten effects: windows, per-frame values, export steps) are copied step for step
+  in `frontend/src/studio/grade.ts` and `effects.ts`. `tests/test_grade.py` and `tests/test_effects.py`
+  write `tests/golden/grade_cases.json` and `effect_cases.json`; `grade.test.ts` and `effects.test.ts`
+  check the TS copies against them. Change both copies together, then regenerate.
+- **Looks** are ten recipes of small colour steps (ours, no downloaded LUTs). The export writes a 33-point
+  `.cube` LUT at the chosen strength (blended toward no change) and uses `lut3d` with trilinear
+  interpolation; the preview uploads the same table as a 3D texture. Adjustments go into the same LUT
+  (colour ones before the look); sharpness, blur, vignette and grain are their own steps.
+- **Work in gbrp:** every look/adjust/effect step runs on planar RGB (`format=gbrp`). Converting YUV
+  straight to rgb24 takes a different swscale path and gives other colours; gbrp to rgb24 and back is
+  lossless (vignette needs rgb24). Grain is four noise frames made from a hash (no random numbers), a
+  third of the export size, enlarged by nearest pixel and laid on with `blend=grainmerge` (A+B-128).
+- **Effects** run in list order after the look, each only inside its window (`start`, `length`; length 0
+  runs to the end of the piece). Changing values (blur, flash) go through `sendcmd` files with one value
+  per frame, so the export uses the exact numbers the preview does. `enabled: false` keeps an effect's
+  settings but skips it. Sizes are given for a 1080-wide picture and scaled.
+- **This computer's ffmpeg:** `config.REQUIRED_FILTERS` includes every filter the editor's export uses, so
+  an ffmpeg without them is passed over for the bundled static one. xfade's transitions are read from
+  `ffmpeg -h filter=xfade` (`Tools.transitions`), and the registry hides a transition that ffmpeg lacks.
+- **Editor:** the Look drawer (thumbnails of the current frame, strength, the twelve adjustments, hold to
+  see the original via `engine.setOriginal`, use on every piece) and the Effects drawer (add at the
+  playhead, settings; reorder and on/off in Advanced mode). Edits are in `look-ops.ts`
+  (`look-ops.test.ts`). They go on the selected pieces, or on the piece under the playhead. Hovering a
+  look, an effect or a transition peeks at it. "Apply to all cuts" fits each cut's length to its pieces.
+- **Parity fixtures:** looks, adjustments and effects each get a piece of their own on a 360 x 640 canvas
+  (manual framing, so nothing moves); the wrong picture is the next piece, caught by either measure. Zoom
+  in is placed first among the transitions so its outgoing piece fills the frame: its middle frame is a
+  single enlarged pixel, which on a "fit" piece can land on a bar edge.
 
 ## Rules (from the brief, section 16)
 

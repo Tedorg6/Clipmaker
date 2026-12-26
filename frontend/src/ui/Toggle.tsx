@@ -27,25 +27,40 @@ export function Toggle({
           </p>
         )}
       </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={checked}
-        aria-labelledby={id}
-        aria-describedby={hint ? `${id}-hint` : undefined}
-        disabled={disabled}
-        onClick={() => onChange(!checked)}
-        className={`relative mt-0.5 inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors duration-150 disabled:opacity-45 ${
-          checked ? "border-amber bg-amber-fill" : "border-control-edge bg-bay hover:border-paper/70"
-        }`}
-      >
-        <span
-          aria-hidden
-          className={`absolute left-0.5 h-4 w-4 rounded-full transition-transform duration-150 ease-out ${
-            checked ? "translate-x-4 bg-amber-ink" : "translate-x-0 bg-muted"
-          }`}
-        />
-      </button>
+      <Switch checked={checked} onChange={onChange} disabled={disabled} labelledBy={id} describedBy={hint ? `${id}-hint` : undefined} />
     </div>
+  );
+}
+
+/** The switch alone, for a row that already shows what it is for (give it a label for screen readers). */
+export function Switch({ checked, onChange, disabled = false, label, labelledBy, describedBy }: {
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  disabled?: boolean;
+  label?: string;
+  labelledBy?: string;
+  describedBy?: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      disabled={disabled}
+      onClick={() => onChange(!checked)}
+      className={`relative mt-0.5 inline-flex h-6 w-10 shrink-0 items-center rounded-full border transition-colors duration-150 disabled:opacity-45 ${
+        checked ? "border-amber bg-amber-fill" : "border-control-edge bg-bay hover:border-paper/70"
+      }`}
+    >
+      <span
+        aria-hidden
+        className={`absolute left-0.5 h-4 w-4 rounded-full transition-transform duration-150 ease-out ${
+          checked ? "translate-x-4 bg-amber-ink" : "translate-x-0 bg-muted"
+        }`}
+      />
+    </button>
   );
 }
