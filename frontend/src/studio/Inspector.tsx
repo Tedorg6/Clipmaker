@@ -1,17 +1,20 @@
 // The inspector: settings for what is selected. Nothing selected shows the clip's own settings (shape,
 // background, length); a piece of video shows its framing, timing, speed and sound; the captions lane
-// shows the caption style and lets you fix words.
+// shows the caption look, emoji and saved looks; a text, sticker, shape, picture or progress bar shows its
+// own settings (LayerPanel).
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Copy } from "lucide-react";
 import type { FramingMode, RegistryEntry, WindowWord } from "../api/client";
-import { CAPTION_HIGHLIGHTS, CAPTION_HIGHLIGHT_DEFAULT, CAPTION_TEXT_COLORS, CAPTION_TEXT_DEFAULT, VIDEO_BLACK } from "../content/colors";
+import { CAPTION_TEXT_COLORS, VIDEO_BLACK } from "../content/colors";
 import { formatClock } from "./geometry";
-import { CAPTION_LABELS } from "../format";
 import { Button, ColorPicker, Segmented, Slider, Toggle } from "../ui";
-import { captionsTrack, itemDuration, mainTrack, shapeOf, SHAPES, SPEED_MAX, SPEED_MIN, type CaptionStyleDoc, type Doc, type Shape, type VideoItem } from "./doc";
+import { itemDuration, mainTrack, shapeOf, SHAPES, SPEED_MAX, SPEED_MIN, type Doc, type Shape, type VideoItem } from "./doc";
 import { framingOf, layoutFor } from "./framing";
 import { duplicateItem, newId, setLayout, setShape, setSpeed, setTransition, trimTo } from "./ops";
-import { peek, useEditor, type EditorStore } from "./store";
+import { useEditor, type EditorStore } from "./store";
+import CaptionsPanel from "./CaptionsPanel";
+import LayerPanel from "./LayerPanel";
+import { findLayer } from "./overlay-ops";
 
 export const FRAMINGS: { value: FramingMode; label: string; help: string }[] = [
   { value: "auto", label: "Automatic", help: "Follows the person talking, or shows the whole picture when nobody is on screen." },
@@ -23,7 +26,6 @@ export const FRAMINGS: { value: FramingMode; label: string; help: string }[] = [
 ];
 
 const SHAPE_LABELS: Record<Shape, string> = { "9:16": "Tall 9:16", "1:1": "Square 1:1", "4:5": "Portrait 4:5", "16:9": "Wide 16:9" };
-const PRESETS = ["bold", "pop", "box", "clean", "minimal", "none"] as const;
 const SPEEDS = [0.5, 1, 1.5, 2];
 const BG_SWATCHES = [
   { value: VIDEO_BLACK, label: "Black" },
@@ -49,19 +51,29 @@ export default function Inspector({
   transitions,
   advanced,
   compact = false,
+  registry,
+  projectId,
+  clipId,
 }: {
   store: EditorStore;
   sourceDuration: number;
   words: WindowWord[];
   transitions: RegistryEntry[];
   advanced: boolean;
+  registry: RegistryEntry[];
+  projectId: number;
+  clipId: number;
   /** On a phone: the tool row has Split and Delete, so only Duplicate is shown here. */
   compact?: boolean;
 }) {
   const doc = useEditor(store, (s) => s.doc);
   const selection = useEditor(store, (s) => s.selection);
   const items = mainTrack(doc).items.filter((i) => selection.includes(i.id));
-  if (selection.includes("captions")) return <CaptionsPanel store={store} doc={doc} words={words} />;
+  if (selection.includes("captions")) return <CaptionsPanel store={store} doc={doc} words={words} registry={registry} projectId={projectId} clipId={clipId} />;
+  const layer = selection.length === 1 ? findLayer(doc, selection[0]) : null;
+  if (layer) {
+    return <LayerPanel store={store} doc={doc} item={layer.item} fonts={registry.filter((e) => e.kind === "font")} animations={registry.filter((e) => e.kind === "animation")} projectId={projectId} />;
+  }
   if (items.length) return <ItemPanel store={store} doc={doc} items={items} sourceDuration={sourceDuration} transitions={transitions} advanced={advanced} compact={compact} />;
   return <ClipPanel store={store} doc={doc} />;
 }
@@ -327,153 +339,6 @@ function TimeField({ label, value, fps, onChange }: { label: string; value: numb
       <Button size="sm" variant="quiet" aria-label={`${label}: one frame later`} onClick={() => onChange(value + 1 / fps, `frame-${id}`)}>
         +
       </Button>
-    </div>
-  );
-}
-
-// --- captions ------------------------------------------------------------------------------------------------
-
-function CaptionsPanel({ store, doc, words }: { store: EditorStore; doc: Doc; words: WindowWord[] }) {
-  const track = captionsTrack(doc);
-  const edit = store.getState().edit;
-  const [editing, setEditing] = useState<{ i: number; value: string } | null>(null);
-  if (!track) return <Section title="Captions"><p className="text-muted">This clip has no captions track.</p></Section>;
-  const style = track.style;
-  const off = style.preset === "none" || track.hidden;
-  const setStyle = (label: string, patch: Partial<CaptionStyleDoc>, group?: string) =>
-    edit(label, (d) => {
-      const t = captionsTrack(d);
-      if (t) Object.assign(t.style, patch);
-    }, group);
-  const peekStyle = (patch: Partial<CaptionStyleDoc> | null) =>
-    peek(store, patch && ((d) => {
-      const t = captionsTrack(d);
-      if (t) Object.assign(t.style, patch);
-    }));
-
-  // The words heard in the clip, in the order they play.
-  const heard: WindowWord[] = [];
-  for (const it of mainTrack(doc).items) for (const w of words) {
-    const mid = (w.start + w.end) / 2;
-    if (mid >= it.sourceIn && mid <= it.sourceOut) heard.push(w);
-  }
-  const commit = () => {
-    if (!editing) return;
-    const original = heard.find((w) => w.i === editing.i)?.text.trim() ?? "";
-    const value = editing.value.trim();
-    edit(value ? "Fixed a word" : "Hid a word", (d) => {
-      const t = captionsTrack(d);
-      if (!t) return;
-      if (value === original) delete t.wordEdits[String(editing.i)];
-      else t.wordEdits[String(editing.i)] = value;
-    });
-    setEditing(null);
-  };
-
-  return (
-    <div>
-      <Section title="Caption style">
-        {track.hidden && (
-          <div className="flex items-center gap-3 rounded-md bg-raised px-3 py-2 text-sm">
-            <span className="flex-1">The captions are hidden.</span>
-            <Button size="sm" onClick={() => edit("Showed the captions", (d) => void (captionsTrack(d)!.hidden = false))}>Show them</Button>
-          </div>
-        )}
-        <div role="radiogroup" aria-label="Caption style" className="grid grid-cols-2 gap-2" onPointerLeave={() => peekStyle(null)}>
-          {PRESETS.map((p) => {
-            const on = style.preset === p;
-            const patch = { preset: p, uppercase: p === "bold" || p === "pop" };
-            return (
-              <button
-                key={p}
-                type="button"
-                role="radio"
-                aria-checked={on}
-                onPointerEnter={() => !on && peekStyle(patch)}
-                onFocus={() => !on && peekStyle(patch)}
-                onBlur={() => peekStyle(null)}
-                onClick={() => setStyle(`Caption style: ${CAPTION_LABELS[p]}`, patch)}
-                className={`overflow-hidden rounded-md border-2 text-left ${on ? "border-amber" : "border-line hover:border-control-edge"}`}
-              >
-                {p === "none" ? (
-                  <div aria-hidden className="aspect-[9/5] bg-raised" />
-                ) : (
-                  <img src={`/caption-styles/${p}.jpg`} alt="" className="block aspect-[9/5] w-full object-cover" />
-                )}
-                <span className={`block px-2 py-1.5 text-sm ${on ? "font-semibold" : ""}`}>{CAPTION_LABELS[p]}</span>
-              </button>
-            );
-          })}
-        </div>
-      </Section>
-      {!off && (
-        <Section title="Look">
-          <Segmented
-            label="Where"
-            value={style.position}
-            options={[
-              { value: "high", label: "Top" },
-              { value: "middle", label: "Middle" },
-              { value: "low", label: "Bottom" },
-            ]}
-            onChange={(v) => setStyle("Moved the captions", { position: v })}
-          />
-          <Slider label="Size" value={Math.round(style.size * 100)} min={60} max={160} step={5} defaultValue={100} unit="%"
-            onChange={(v) => setStyle("Changed the caption size", { size: v / 100 }, "caption-size")} onCommit={() => store.getState().endGroup()} />
-          <Toggle label="Capital letters" checked={style.uppercase} onChange={(v) => setStyle(v ? "Captions in capitals" : "Captions in normal letters", { uppercase: v })} />
-          <ColorPicker label="Word being said" value={style.highlightColor || CAPTION_HIGHLIGHT_DEFAULT} swatches={CAPTION_HIGHLIGHTS}
-            onChange={(c) => setStyle("Changed the highlight color", { highlightColor: c.toUpperCase() }, "caption-highlight")} />
-          <ColorPicker label="Other words" value={style.textColor || CAPTION_TEXT_DEFAULT} swatches={CAPTION_TEXT_COLORS}
-            onChange={(c) => setStyle("Changed the caption color", { textColor: c.toUpperCase() }, "caption-text")} />
-        </Section>
-      )}
-      <Section title="Fix a word">
-        <p className="text-sm text-muted">Click a word to change its spelling. It stays at the same moment. Leave it empty to hide it.</p>
-        {heard.length === 0 ? (
-          <p className="text-muted">No words were heard in this clip.</p>
-        ) : (
-          <div role="group" aria-label="Words in this clip" className="max-h-[22rem] overflow-y-auto rounded-md border border-line p-3 leading-8">
-            {heard.map((w, n) => {
-              const key = String(w.i);
-              const fixed = key in track.wordEdits;
-              const shownText = fixed ? track.wordEdits[key] : w.text.trim();
-              if (editing?.i === w.i) {
-                return (
-                  <input
-                    key={`${key}-${n}`}
-                    autoFocus
-                    aria-label={`New spelling for “${w.text.trim()}”`}
-                    value={editing.value}
-                    onChange={(e) => setEditing({ i: w.i, value: e.target.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        commit();
-                      } else if (e.key === "Escape") setEditing(null);
-                    }}
-                    onBlur={commit}
-                    maxLength={60}
-                    className="mr-1 rounded-sm border border-amber bg-bay px-1"
-                    style={{ width: `${Math.max(4, editing.value.length + 2)}ch` }}
-                  />
-                );
-              }
-              return (
-                <button
-                  key={`${key}-${n}`}
-                  type="button"
-                  onClick={() => setEditing({ i: w.i, value: shownText })}
-                  title={fixed ? `Heard as “${w.text.trim()}”` : undefined}
-                  aria-label={fixed ? (shownText ? `${shownText}, changed from ${w.text.trim()}` : `${w.text.trim()}, hidden`) : undefined}
-                  className={`mr-1 rounded-sm px-0.5 hover:outline hover:outline-2 hover:outline-amber ${fixed ? (shownText ? "underline decoration-amber decoration-2 underline-offset-4" : "text-muted line-through") : ""}`}
-                >
-                  {shownText || w.text.trim()}
-                </button>
-              );
-            })}
-          </div>
-        )}
-      </Section>
     </div>
   );
 }

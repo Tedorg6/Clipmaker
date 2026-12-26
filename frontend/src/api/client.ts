@@ -36,6 +36,10 @@ export type TimelineOut = S["TimelineOut"];
 export type SnapshotOut = S["SnapshotOut"];
 export type RegistryEntry = S["RegistryEntry"];
 export type MediaInfo = S["MediaInfo"];
+export type AssetOut = S["AssetOut"];
+export type FontMetricsOut = S["FontMetricsOut"];
+export type EmojiSuggestion = S["EmojiSuggestion"];
+export type CaptionLook = S["CaptionLookOut"];
 
 export class ApiError extends Error {
   friendly: FriendlyError;
@@ -124,6 +128,25 @@ export const api = {
   timelineCaptions: (id: number, document: S["TimelineDoc"], signal?: AbortSignal) =>
     request<CaptionLayout>("POST", `/api/clips/${id}/timeline-captions`, { document }, signal),
   registry: () => request<RegistryEntry[]>("GET", "/api/registry"),
+  assets: (projectId: number, kind?: "image" | "font") =>
+    request<AssetOut[]>("GET", `/api/assets?project_id=${projectId}${kind ? `&kind=${kind}` : ""}`),
+  deleteAsset: (id: number, force = false) => request<AssetOut | null>("DELETE", `/api/assets/${id}${force ? "?force=true" : ""}`),
+  fontMetrics: (url: string, chars?: string) =>
+    request<FontMetricsOut>("GET", chars === undefined ? url : `${url}?chars=${encodeURIComponent(chars)}`),
+  captionEmoji: (id: number, document: S["TimelineDoc"]) => request<EmojiSuggestion[]>("POST", `/api/clips/${id}/caption-emoji`, { document }),
+  captionLooks: () => request<CaptionLook[]>("GET", "/api/caption-looks"),
+  saveCaptionLook: (name: string, style: Record<string, unknown>) => request<CaptionLook[]>("POST", "/api/caption-looks", { name, style }),
+  deleteCaptionLook: (name: string) => request<CaptionLook[]>("DELETE", `/api/caption-looks/${encodeURIComponent(name)}`),
+  importAsset: async (projectId: number, kind: "image" | "font", file: File): Promise<AssetOut> => {
+    const res = await fetch(`/api/assets?project_id=${projectId}&kind=${kind}&filename=${encodeURIComponent(file.name)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: file,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new ApiError(data?.detail?.title ? data.detail : toFriendly(new Error(res.statusText)), res.status);
+    return data as AssetOut;
+  },
   settings: () => request<SettingsOut>("GET", "/api/settings"),
   about: () => request<AboutOut>("GET", "/api/about"),
   saveSettings: (s: SettingsUpdate) => request<SettingsOut>("PUT", "/api/settings", s),

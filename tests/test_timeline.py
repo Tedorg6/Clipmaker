@@ -14,7 +14,7 @@ MEDIA = MediaInfo(duration=600, width=1920, height=1080, coded_width=1920, coded
 
 def doc(**changes):
     d = {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "canvas": {"width": 1080, "height": 1920, "fps": 30},
         "assets": {"src": {"kind": "video", "source": "project"}, "song": {"kind": "audio", "source": "library", "libraryId": 3},
                    "logo": {"kind": "image", "source": "library", "libraryId": 4}},
@@ -118,12 +118,24 @@ def test_upgrade_steps_run_in_order(monkeypatch):
     monkeypatch.setattr(upgrade, "SCHEMA_VERSION", 3)
     monkeypatch.setitem(upgrade.UPGRADES, 1, lambda old: {**old, "schemaVersion": 2, "steps": ["1 to 2"]})
     monkeypatch.setitem(upgrade.UPGRADES, 2, lambda old: {**old, "schemaVersion": 3, "steps": [*old.get("steps", []), "2 to 3"]})
-    out = upgrade.upgrade(doc())
+    out = upgrade.upgrade({**doc(), "schemaVersion": 1})
     assert out["schemaVersion"] == 3 and out["steps"] == ["1 to 2", "2 to 3"]
-    assert upgrade.upgrade({**doc(), "schemaVersion": 2})["steps"] == ["2 to 3"]
+    assert upgrade.upgrade(doc())["steps"] == ["2 to 3"]
     monkeypatch.delitem(upgrade.UPGRADES, 2)
     with pytest.raises(upgrade.Unreadable, match="no way to read document version 2"):
         upgrade.upgrade(doc())
+
+
+def test_version_1_documents_are_upgraded():
+    """Version 1 text had bold and italic switches and a font name; version 2 uses font ids."""
+    old = {**doc(), "schemaVersion": 1}
+    old["tracks"] = [*old["tracks"], {"id": "t-old-text", "kind": "overlay", "items": [
+        {"id": "x-old", "type": "text", "start": 0, "duration": 2, "text": "Hi",
+         "style": {"font": "Anton", "bold": True, "italic": False, "size": 80}}]}]
+    d = upgrade.load(old)
+    assert d.schema_version == 2
+    style = d.tracks[-1].items[0].style
+    assert style.font == "anton" and style.size == 80 and not hasattr(style, "bold")
 
 
 def _clip(**kw):

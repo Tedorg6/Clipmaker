@@ -8,7 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 Length = Literal["auto", "short", "medium", "long"]
 Shape = Literal["9:16", "1:1", "4:5", "16:9"]
-CaptionPreset = Literal["bold", "clean", "box", "pop", "minimal", "none"]
+CaptionPreset = Literal["bold", "clean", "box", "pop", "karaoke", "typewriter", "minimal", "none"]
 FramingMode = Literal["auto", "face", "center", "fit", "split", "manual"]
 Count = Union[Literal["auto"], int]
 
@@ -107,6 +107,14 @@ class CaptionStyle(BaseModel):
     size: float = Field(1.0, ge=0.6, le=1.6)
     position: Literal["low", "middle", "high"] = "low"
     uppercase: bool = True
+    # The editor's own choices (the same fields as the timeline document's caption style).
+    font: Optional[str] = None
+    outline: Optional[float] = Field(None, ge=0, le=30)
+    outline_color: str = "#000000"
+    background: Optional[str] = None
+    background_opacity: float = Field(0.75, ge=0, le=1)
+    y: Optional[float] = Field(None, ge=0.05, le=1.0)
+    words_per_group: Optional[int] = Field(None, ge=1, le=12)
 
 
 def _on_wheel(v: int) -> int:
@@ -423,12 +431,39 @@ class CaptionGroup(Out):
     font_size: int
 
 
+class CaptionEmoji(Out):
+    """An emoji above a caption, from its word on: a picture, in the preview and the export."""
+
+    word: int  # timeline word number
+    char: str
+    cp: str  # served from /api/emoji/<cp>
+    x: float  # centre, canvas pixels
+    y: float
+    size: float
+    start: float
+    end: float
+
+
+class CaptionLook(Out):
+    """How the captions are drawn, beyond the layout (the preview draws from this, not its own copy)."""
+
+    mode: Literal["highlight", "karaoke", "typewriter"] = "highlight"
+    outline: float = 0.0  # pixels on the canvas
+    outline_color: str = "#000000"
+    shadow: float = 0.0
+    box: bool = False
+    box_color: str = "#000000"
+    box_opacity: float = 0.75
+    pop: int = 100  # % size of the spoken word
+
+
 class CaptionLayout(Out):
     width: int
     height: int
     font_family: str
-    font_file: str  # served from /fonts/<font_file>
+    font_file: str  # served from /fonts/<font_file>; an imported font from /api/assets/<id>/file
     font_size: int  # ASS font size; CSS font-size = font_size * em_scale
+    font_bold: bool = False  # asked for as bold in the ASS file (libass picks that face of the family)
     em_scale: float
     ascent: float = 0.8  # baseline position within a line (share of the line height)
     margin_v: int
@@ -438,6 +473,10 @@ class CaptionLayout(Out):
     rtl: bool = False
     groups: list[CaptionGroup]
     texts: dict[str, str]  # word index -> display text
+    look: CaptionLook = Field(default_factory=CaptionLook)
+    font_asset: Optional[str] = None  # set: the captions use this imported font
+    emoji: list[CaptionEmoji] = Field(default_factory=list)
+    sources: dict[str, int] = Field(default_factory=dict)  # timeline word number -> word number in the transcript
 
 
 class LicenseOut(Out):

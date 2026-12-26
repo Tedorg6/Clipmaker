@@ -22,6 +22,7 @@ export function toFrame(t: number, fps: number): number {
 
 /** Put main-track items end to end again (after any change), keep transitions possible, set the length. */
 export function relayout(doc: Doc): void {
+  const before = doc.duration;
   const items = mainTrack(doc).items;
   let t = 0;
   items.forEach((it, i) => {
@@ -37,6 +38,27 @@ export function relayout(doc: Doc): void {
   });
   const last = items[items.length - 1];
   doc.duration = last ? r3(itemEnd(last)) : 0;
+  fitLayers(doc, before);
+}
+
+/** Keep text, stickers and the rest inside the clip after its length changed. A progress bar that ran the
+ * whole clip keeps running the whole clip. */
+function fitLayers(doc: Doc, before: number): void {
+  const len = doc.duration;
+  if (len <= 0) return;
+  for (const t of doc.tracks) {
+    if (t.kind !== "overlay") continue;
+    for (const it of t.items) {
+      if (it.type === "progress" && it.start < 0.01 && Math.abs(it.start + it.duration - before) < 0.01) {
+        it.duration = len;
+        continue;
+      }
+      if (it.start + it.duration <= len + EPS) continue;
+      const d = Math.min(it.duration, len);
+      it.start = r3(Math.max(0, Math.min(it.start, len - d)));
+      it.duration = r3(Math.min(d, len - it.start));
+    }
+  }
 }
 
 /** The main-track item playing at timeline time `t` (the later one during a transition). */

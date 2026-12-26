@@ -19,7 +19,7 @@ from backend.errors import Cancelled, ClipMakerError, friendly
 from backend.models import (
     Candidate, ClipOptions, CropPlan, MediaInfo, Signals, Transcript, VideoInfo,
 )
-from backend.services import ffmpeg, proc, storage
+from backend.services import assets, ffmpeg, proc, storage
 
 log = logging.getLogger("clipmaker.runner")
 
@@ -761,9 +761,11 @@ def make_clip(clip_id: int, pdir: Path, media: MediaInfo, transcript: Transcript
         temp = pdir / "temp" / f"clip{clip_id}"
         shutil.rmtree(temp, ignore_errors=True)
         temp.mkdir(parents=True, exist_ok=True)
-        ctx = compiler.Context(files={"src": src}, media={"src": media}, plans=plans, transcript=transcript,
+        with db.db() as conn:
+            found = assets.resolve(conn, doc, clip["project_id"])
+        ctx = compiler.Context(files={"src": src, **found.files}, media={"src": media}, plans=plans, transcript=transcript,
                                ffmpeg_major=compiler.ffmpeg_major(ffmpeg.tools().version), tonemap=probe.tonemap_filter(),
-                               has_eq=ffmpeg.has_filter("eq"))
+                               has_eq=ffmpeg.has_filter("eq"), fonts=found.fonts, image_sizes=found.sizes)
         # Plain subtitles of what is heard, on the clip's own time (also across cuts).
         words, origin = compiler.timeline_words(doc, transcript, "src")
         capt = doc.captions()

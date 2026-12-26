@@ -3,14 +3,18 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import { Pause, Play, SkipBack, SkipForward, SquareDashed } from "lucide-react";
 import type { CaptionLayout, CaptionStyle, CropPlan } from "../api/client";
-import CaptionOverlay from "./CaptionOverlay";
+import CaptionOverlay, { captionFontUrl } from "./CaptionOverlay";
+import type { Env } from "./overlay-draw";
+import { beginMove, clipPoint, dragMove, hitLayer, LayerChrome, OverlayCanvases, type Guide, type MoveDrag } from "./OverlayLayer";
 import { clamp, formatClock, frameAt } from "./geometry";
 import { IconButton, Spinner } from "../ui";
 import { captionsTrack, mainTrack, shapeOf, type Doc, type VideoItem } from "./doc";
+import { isLayer } from "./overlay-ops";
 import { framingOf, layoutFor } from "./framing";
 import { activeAt, setLayout, sourceTimeAt } from "./ops";
 import { PreviewEngine } from "./preview/engine";
 import { shownDoc, useEditor, type EditorStore } from "./store";
+import { TEST_HOOKS } from "./test-hooks";
 
 const TRANSPORT_H = 52;
 
@@ -18,7 +22,11 @@ export function captionStyleOf(doc: Doc): CaptionStyle {
   const t = captionsTrack(doc);
   if (!t || t.hidden) return { preset: "none" };
   const s = t.style;
-  return { preset: s.preset, text_color: s.textColor, highlight_color: s.highlightColor, size: s.size, position: s.position, uppercase: s.uppercase };
+  return {
+    preset: s.preset, text_color: s.textColor, highlight_color: s.highlightColor, size: s.size, position: s.position, uppercase: s.uppercase,
+    font: s.font, outline: s.outline, outline_color: s.outlineColor, background: s.background, background_opacity: s.backgroundOpacity,
+    y: s.y, words_per_group: s.wordsPerGroup,
+  };
 }
 
 /** Times where pieces meet, for jumping cut to cut. */
@@ -33,6 +41,7 @@ export default function Preview({
   getPlan,
   plansVersion,
   captions,
+  env,
   onEngine,
 }: {
   store: EditorStore;
@@ -40,6 +49,7 @@ export default function Preview({
   getPlan: (it: VideoItem) => CropPlan;
   plansVersion: number;
   captions: CaptionLayout | null;
+  env: Env;
   onEngine: (e: PreviewEngine | null) => void;
 }) {
   const shown = useEditor(store, shownDoc);
@@ -61,7 +71,7 @@ export default function Preview({
     const e = new PreviewEngine(c, previewUrl, () => shownDoc(store.getState()), (it) => planRef.current(it));
     setEngine(e);
     onEngine(e);
-    if (import.meta.env.DEV) (window as unknown as { __studio?: PreviewEngine }).__studio = e; // for checks in development
+    if (TEST_HOOKS) (window as unknown as { __studio?: PreviewEngine }).__studio = e;
     let last = 0;
     const off = e.subscribe((t, isPlaying) => {
       setPlaying(isPlaying);
@@ -113,10 +123,37 @@ export default function Preview({
     const mode = framingOf(a.a.layout);
     return mode === "fit" || mode === "split" ? null : a.a;
   };
+  const layerDrag = useRef<MoveDrag | null>(null);
+  const [layerGuides, setLayerGuides] = useState<Guide[]>([]);
+  const [editingText, setEditingText] = useState<string | null>(null);
+  const captionDrag = useRef<{ y0: number; v0: number; group: string } | null>(null);
   const onDown = (e: RPointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || !engine || mainTrack(store.getState().doc).locked) return;
+    if (e.button !== 0 || !engine) return;
+    // The captions are selected and the press is on them: drag up or down to place them. What is selected
+    // wins over a layer that happens to be under the pointer.
+    const cap = captionDragFrom(e);
+    if (cap !== null) {
+      engine.pause();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      captionDrag.current = { y0: e.clientY, v0: cap, group: `caption-y-${e.timeStamp}` };
+      return;
+    }
+    // A text, sticker, picture or shape under the pointer: select it, and drag to move it.
+    const layer = hitLayer(store, engine, env, e, e.currentTarget);
+    if (layer) {
+      engine.pause();
+      store.getState().select([layer.id]);
+      const [x, y] = clipPoint(store.getState().doc, e, e.currentTarget);
+      layerDrag.current = beginMove(store.getState().doc, env, engine.time, layer.id, x, y, e.timeStamp);
+      if (layerDrag.current) e.currentTarget.setPointerCapture(e.pointerId);
+      return;
+    }
+    if (mainTrack(store.getState().doc).locked) return;
     const it = pieceAt();
-    if (!it) return;
+    if (!it) {
+      if (store.getState().selection.length) store.getState().select([]);
+      return;
+    }
     const doc = store.getState().doc;
     const plan = getPlan(it);
     const f = frameAt(plan, sourceTimeAt(it, engine.time), doc.canvas.width, doc.canvas.height);
@@ -127,6 +164,20 @@ export default function Preview({
     drag.current = { id: it.id, x0: e.clientX, y0: e.clientY, cx: f.x0 + f.cw / 2, cy: f.y0 + f.ch / 2, cw: f.cw, ch: f.ch, sw: plan.src_w, sh: plan.src_h, group: `frame-${e.timeStamp}` };
   };
   const onMove = (e: RPointerEvent<HTMLDivElement>) => {
+    if (layerDrag.current && engine) {
+      const [x, y] = clipPoint(store.getState().doc, e, e.currentTarget);
+      setLayerGuides(dragMove(store, env, engine.time, layerDrag.current, x, y, e.altKey, frameW / store.getState().doc.canvas.width));
+      return;
+    }
+    if (captionDrag.current) {
+      const c = captionDrag.current;
+      const y = Math.round(clamp(c.v0 + (e.clientY - c.y0) / frameH, 0.12, 0.96) * 1000) / 1000;
+      store.getState().edit("Moved the captions", (d) => {
+        const t = captionsTrack(d);
+        if (t) t.style.y = y;
+      }, c.group);
+      return;
+    }
     const d = drag.current;
     if (!d) {
       if (e.pointerType === "mouse") setGrabbable(!!pieceAt());
@@ -138,8 +189,33 @@ export default function Preview({
     store.getState().edit("Framed the picture by hand", (doc) => setLayout(doc, [d.id], layoutFor("manual", Math.round((cx / d.sw) * 1e4) / 1e4, Math.round((cy / d.sh) * 1e4) / 1e4)), d.group);
   };
   const onUp = () => {
-    if (drag.current) store.getState().endGroup();
+    if (drag.current || layerDrag.current || captionDrag.current) store.getState().endGroup();
     drag.current = null;
+    layerDrag.current = null;
+    captionDrag.current = null;
+    setLayerGuides([]);
+  };
+  const onDouble = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!engine) return;
+    const layer = hitLayer(store, engine, env, e, e.currentTarget);
+    if (layer && layer.type === "text") setEditingText(layer.id);
+  };
+  /** Where the bottom of the captions is now (a share of the height), when the press is on them. */
+  const captionDragFrom = (e: RPointerEvent<HTMLDivElement>): number | null => {
+    const doc = store.getState().doc;
+    const track = captionsTrack(doc);
+    if (!captions || !track || track.hidden || track.locked || !store.getState().selection.includes("captions")) return null;
+    const r = e.currentTarget.getBoundingClientRect();
+    const y = (e.clientY - r.top) / r.height;
+    const H = captions.height;
+    const tall = Math.max(1, ...captions.groups.map((g) => g.lines.length)) * (captions.groups[0]?.font_size ?? H * 0.05);
+    let bottom: number;
+    if (captions.alignment === 8) bottom = captions.margin_v + tall;
+    else if (captions.alignment === 5) bottom = H / 2 + tall / 2;
+    else bottom = H - captions.margin_v;
+    const v = bottom / H;
+    const top = (bottom - tall) / H;
+    return y >= top - 0.04 && y <= v + 0.04 ? v : null;
   };
   const seekCut = (dir: -1 | 1) => {
     if (!engine) return;
@@ -152,6 +228,8 @@ export default function Preview({
   };
 
   const showSafe = guides && shapeOf(shown) === "9:16";
+  const selection = useEditor(store, (s) => s.selection);
+  const selectedLayer = selection.length === 1 && isLayer(shown, selection[0]);
   const style = captionStyleOf(shown);
 
   return (
@@ -164,10 +242,17 @@ export default function Preview({
         onPointerUp={onUp}
         onPointerCancel={onUp}
         onPointerLeave={() => setGrabbable(false)}
+        onDoubleClick={onDouble}
+        data-preview-frame
       >
         <canvas ref={canvas} className="block h-full w-full" aria-label="Preview of the clip" role="img" />
+        {engine && <OverlayCanvases store={store} engine={engine} env={env} width={frameW} height={frameH} captions={style.preset !== "none" ? captions : null} />}
         {engine && captions && style.preset !== "none" && (
-          <CaptionOverlay layout={captions} style={style} width={frameW} clock={engine} layoutStart={0} clipStart={0} clipEnd={shown.duration} />
+          <CaptionOverlay layout={captions} style={style} width={frameW} clock={engine} layoutStart={0} clipStart={0} clipEnd={shown.duration}
+            fontUrl={captionFontUrl(captions, captions.font_asset ? shown.assets[captions.font_asset]?.libraryId : null)} />
+        )}
+        {engine && selectedLayer && (
+          <LayerChrome store={store} engine={engine} env={env} width={frameW} editing={editingText} setEditing={setEditingText} guides={layerGuides} />
         )}
         {showSafe && (
           <div aria-hidden className="pointer-events-none absolute inset-0">

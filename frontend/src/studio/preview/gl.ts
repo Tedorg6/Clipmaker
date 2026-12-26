@@ -44,7 +44,14 @@ void main() {
   o = vec4(sum / total, 1.0);
 }`;
 
-// p is ffmpeg's progress: 1 when the transition starts, 0 when it ends. a is the clip going out.
+// The export's transitions are ffmpeg's xfade filter. These shaders are written here to give the same pictures
+// (frontend/e2e/parity.spec.ts compares them with the export); no ffmpeg code is used. p is the progress as
+// xfade counts it: 1 when the transition starts, 0 when it ends. a is the clip going out.
+// - xfade works on 8-bit limited-range YUV and dips to Y 0 (black) or Y 255 (white), with chroma 127; those are
+//   past video black and white, so a dip reaches full black or white before its middle. The dips are worked
+//   out the same way here: to YUV (BT.601, which is how the untagged export is read), ffmpeg's sums, each
+//   result cut down to a whole number as C does, and back. Near black, a level or two shows.
+// - zoomin takes the nearest pixel at ceil(u * (w - 1)) of the zoomed position, not a smoothed one.
 const XFADE = `#version 300 es
 precision highp float;
 in vec2 v_uv;
@@ -56,24 +63,35 @@ uniform vec2 u_size;
 out vec4 o;
 vec3 A(vec2 uv) { return texture(u_a, uv).rgb; }
 vec3 B(vec2 uv) { return texture(u_b, uv).rgb; }
-vec3 dip(vec3 bg) {
-  vec3 ma = mix(bg, A(v_uv), smoothstep(0.8, 1.0, u_p));
-  vec3 mb = mix(bg, B(v_uv), 1.0 - smoothstep(0.2, 1.0, u_p));
-  return mix(mb, ma, u_p);
+vec3 toYuv(vec3 c) {
+  float y = dot(c, vec3(0.299, 0.587, 0.114));
+  return floor(vec3(16.0 + 219.0 * y, 128.0 + 224.0 * (c.b - y) / 1.772, 128.0 + 224.0 * (c.r - y) / 1.402) + 0.5);
+}
+vec3 toRgb(vec3 v) {
+  float y = (v.x - 16.0) / 219.0, u = (v.y - 128.0) / 224.0, w = (v.z - 128.0) / 224.0;
+  return vec3(y + 1.402 * w, y - 0.344136 * u - 0.714136 * w, y + 1.772 * u);
+}
+vec3 dip(float luma) {
+  vec3 bg = vec3(luma, 127.0, 127.0);
+  vec3 a = toYuv(A(v_uv)), b = toYuv(B(v_uv));
+  float sa = smoothstep(0.8, 1.0, u_p), sb = smoothstep(0.2, 1.0, u_p);
+  vec3 r = (a * sa + bg * (1.0 - sa)) * u_p + (bg * sb + b * (1.0 - sb)) * (1.0 - u_p);
+  return toRgb(floor(r));
 }
 void main() {
   vec2 uv = v_uv;
   float p = u_p;
   vec3 c;
   if (u_kind == 0) c = mix(B(uv), A(uv), p);                       // fade
-  else if (u_kind == 1) c = dip(vec3(0.0));                         // fadeblack
-  else if (u_kind == 2) c = dip(vec3(1.0));                         // fadewhite
+  else if (u_kind == 1) c = dip(0.0);                               // fadeblack
+  else if (u_kind == 2) c = dip(255.0);                             // fadewhite
   else if (u_kind == 3) { float z = uv.x - p; c = z >= 0.0 ? B(vec2(z, uv.y)) : A(vec2(z + 1.0, uv.y)); }  // slideleft
   else if (u_kind == 4) { float z = uv.y - p; c = z >= 0.0 ? B(vec2(uv.x, z)) : A(vec2(uv.x, z + 1.0)); }  // slideup
   else if (u_kind == 5) c = uv.x > p ? B(uv) : A(uv);              // wipeleft
   else if (u_kind == 6) {                                           // zoomin
     float zf = smoothstep(0.5, 1.0, p);
-    vec3 zoomed = A((uv - 0.5) * zf + 0.5);
+    vec2 q = 0.5 + (floor(uv * u_size) / u_size - 0.5) * zf;       // this pixel, numbered as ffmpeg does
+    vec3 zoomed = A((ceil(q * (u_size - 1.0)) + 0.5) / u_size);
     c = mix(B(uv), zoomed, smoothstep(0.0, 0.5, p));
   } else {                                                          // circleopen
     vec2 px = uv * u_size;
@@ -81,7 +99,7 @@ void main() {
     float s = smoothstep(0.0, 1.0, clamp(dist + (p - 0.5) * 3.0, 0.0, 1.0));
     c = mix(B(uv), A(uv), s);
   }
-  o = vec4(c, 1.0);
+  o = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
 
 export const XFADE_KINDS: Record<string, number> = { fade: 0, fadeblack: 1, fadewhite: 2, slideleft: 3, slideup: 4, wipeleft: 5, zoomin: 6, circleopen: 7 };
@@ -252,7 +270,9 @@ export class Compositor {
   }
 
   /** Mix two framed clips; `progress` is ffmpeg's (1 at the start of the transition, 0 at the end). */
-  mix(a: Target, b: Target, target: Target | null, kind: string, progress: number): void {
+  /** `size`: the export's frame in pixels. The formulas that pick pixels (zoomin) work on its grid, so they
+   * pick the same pixels as the export does whatever size the preview is. */
+  mix(a: Target, b: Target, target: Target | null, kind: string, progress: number, size: [number, number]): void {
     const gl = this.gl;
     this.bindTarget(target);
     this.use(this.xfade, target, [0, 0, 1, 1], [0, 0, 1, 1]);
@@ -264,7 +284,7 @@ export class Compositor {
     gl.uniform1i(this.xfade.loc("u_b"), 1);
     gl.uniform1f(this.xfade.loc("u_p"), progress);
     gl.uniform1i(this.xfade.loc("u_kind"), XFADE_KINDS[kind] ?? 0);
-    gl.uniform2f(this.xfade.loc("u_size"), a.w, a.h);
+    gl.uniform2f(this.xfade.loc("u_size"), size[0], size[1]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.activeTexture(gl.TEXTURE0);
   }

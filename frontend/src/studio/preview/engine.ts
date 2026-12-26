@@ -23,6 +23,7 @@ export class PreviewEngine {
   /** The preview copy couldn't be played (missing or broken file). */
   failed = false;
   private listeners = new Set<TimeListener>();
+  private frameListeners = new Set<(time: number) => void>();
   private slots: Slot[] = [];
   private gl: Compositor | null = null;
   private ctx2d: CanvasRenderingContext2D | null = null;
@@ -68,6 +69,7 @@ export class PreviewEngine {
       });
       v.addEventListener("seeked", () => {
         redraw();
+        this.emit(); // a seek into video not yet loaded made it not ready for a moment: say it is again
         // Seeking isn't frame-exact: draw again once the frame is really on screen.
         v.requestVideoFrameCallback?.(() => (this.dirty = true));
       });
@@ -78,6 +80,18 @@ export class PreviewEngine {
       this.slots.push(slot);
     }
     this.raf = requestAnimationFrame(this.tick);
+  }
+
+  /** For tests: the picture on screen is the one for the current time (no seek under way, nothing to redraw). */
+  settled(): boolean {
+    const doc = this.getDoc();
+    const active = activeAt(doc, this.time);
+    if (!active || this.dirty) return !this.dirty;
+    const frame = 1 / (doc.canvas.fps * 2);
+    return [active.a, ...(active.b ? [active.b] : [])].every((it) => {
+      const s = this.slots.find((x) => x.item === it.id);
+      return !!s && !s.video.seeking && s.video.readyState >= 2 && Math.abs(s.video.currentTime - sourceTimeAt(it, this.time)) <= frame;
+    });
   }
 
   /** The videos (for tests and for showing loading). */
@@ -154,6 +168,14 @@ export class PreviewEngine {
     this.gl?.dispose();
     void this.audio?.close();
     this.listeners.clear();
+    this.frameListeners.clear();
+  }
+
+  /** Called after every new picture, with its time: layers drawn over the video follow the same frames. */
+  onFrame(fn: (time: number) => void): () => void {
+    this.frameListeners.add(fn);
+    this.dirty = true;
+    return () => this.frameListeners.delete(fn);
   }
 
   // --- the clock and the videos ----------------------------------------------------------------------
@@ -176,6 +198,7 @@ export class PreviewEngine {
     if (this.dirty) {
       this.dirty = false;
       this.draw();
+      for (const fn of this.frameListeners) fn(this.time);
     }
     this.raf = requestAnimationFrame(this.tick);
   };
@@ -276,7 +299,7 @@ export class PreviewEngine {
         const b = this.frame(active.b, "b");
         if (b) {
           const kind = active.transition.id;
-          gl.mix(a, b, null, XFADE_OF[kind] ?? "fade", 1 - active.mix);
+          gl.mix(a, b, null, XFADE_OF[kind] ?? "fade", 1 - active.mix, [doc.canvas.width, doc.canvas.height]);
           return;
         }
       }

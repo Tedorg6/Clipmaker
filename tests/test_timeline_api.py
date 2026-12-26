@@ -40,7 +40,7 @@ def test_an_old_clip_gets_its_document_once(client, clip_id):
     assert t["version"] == 1 and t["clip_id"] == clip_id
     doc = t["document"]
     item = doc["tracks"][0]["items"][0]
-    assert (doc["schemaVersion"], doc["canvas"]["fps"], doc["duration"]) == (1, 25, 30)
+    assert (doc["schemaVersion"], doc["canvas"]["fps"], doc["duration"]) == (2, 25, 30)
     assert (item["sourceIn"], item["sourceOut"], item["layout"]["mode"]) == (20, 50, "fit")
     assert doc["tracks"][1]["style"]["preset"] == "box" and doc["tracks"][1]["wordEdits"] == {"4": "fixed"}
     assert client.get(f"/api/clips/{clip_id}/timeline").json()["version"] == 1
@@ -166,6 +166,9 @@ def test_preview_captions_follow_the_unsaved_edit(client, clip_id):
     # Word 40 (40.0-40.4 s in the video) is the first word after the cut, at 5 s on the timeline.
     after_cut = next(t for t in times if t[1] >= 5 - 1e-6)
     assert lay["texts"][str(after_cut[0])] == "w40" and abs(after_cut[1] - 5.0) < 1e-3
+    # Every word on the timeline says which transcript word it is, so the editor can fix and retime it.
+    assert lay["sources"][str(after_cut[0])] == 40
+    assert all(lay["texts"][n] == ("fixed" if i == 4 else f"w{i}") for n, i in lay["sources"].items())
     doc["tracks"][1]["hidden"] = True
     assert client.post(f"/api/clips/{clip_id}/timeline-captions", json={"document": doc}).json() is None
     r = client.post(f"/api/clips/{clip_id}/timeline-captions", json={"document": {"schemaVersion": 1}})

@@ -1,0 +1,194 @@
+{
+  "about": "Written by frontend/e2e/parity.spec.ts: for each entry, the lowest SSIM (of the brightness) and the largest colour difference (CIELAB chroma, 99th percentile; tests/parity_compare.py) between the editor's preview and the export.",
+  "measured_on": "2026-12-26",
+  "entries": {
+    "animation:fade": {
+      "ssim": 0.9253,
+      "colour": 0.08,
+      "checks": 3
+    },
+    "animation:pop": {
+      "ssim": 0.9275,
+      "colour": 0.08,
+      "checks": 3
+    },
+    "animation:slide-left": {
+      "ssim": 0.929,
+      "colour": 0.08,
+      "checks": 3
+    },
+    "animation:slide-right": {
+      "ssim": 0.9297,
+      "colour": 0.08,
+      "checks": 3
+    },
+    "animation:slide-up": {
+      "ssim": 0.9311,
+      "colour": 0.08,
+      "checks": 3
+    },
+    "animation:slide-down": {
+      "ssim": 0.9235,
+      "colour": 0.08,
+      "checks": 3
+    },
+    "animation:typewriter": {
+      "ssim": 0.8904,
+      "colour": 0.08,
+      "checks": 3
+    },
+    "animation:fade-out": {
+      "ssim": 0.9276,
+      "colour": 0.08,
+      "checks": 3
+    },
+    "animation:pop-out": {
+      "ssim": 0.9243,
+      "colour": 0.08,
+      "checks": 3
+    },
+    "animation:slide-left-out": {
+      "ssim": 0.9306,
+      "colour": 0.08,
+      "checks": 3
+    },
+    "animation:slide-right-out": {
+      "ssim": 0.9311,
+      "colour": 0.08,
+      "checks": 3
+    },
+    "animation:slide-up-out": {
+      "ssim": 0.9242,
+      "colour": 0.08,
+      "checks": 3
+    },
+    "animation:slide-down-out": {
+      "ssim": 0.9305,
+      "colour": 0.08,
+      "checks": 3
+    },
+    "animation:bounce": {
+      "ssim": 0.8981,
+      "colour": 0.08,
+      "checks": 4
+    },
+    "animation:wiggle": {
+      "ssim": 0.9483,
+      "colour": 0.08,
+      "checks": 4
+    },
+    "transition:crossfade": {
+      "ssim": 0.9903,
+      "colour": 7.47,
+      "checks": 3
+    },
+    "transition:dip-black": {
+      "ssim": 0.9942,
+      "colour": 3.69,
+      "checks": 3
+    },
+    "transition:dip-white": {
+      "ssim": 0.9974,
+      "colour": 8.83,
+      "checks": 3
+    },
+    "transition:slide-left": {
+      "ssim": 0.9917,
+      "colour": 7.47,
+      "checks": 3
+    },
+    "transition:slide-up": {
+      "ssim": 0.9955,
+      "colour": 10.2,
+      "checks": 3
+    },
+    "transition:wipe-left": {
+      "ssim": 0.9874,
+      "colour": 15,
+      "checks": 3
+    },
+    "transition:zoom-in": {
+      "ssim": 0.9977,
+      "colour": 5.39,
+      "checks": 3
+    },
+    "transition:circle-open": {
+      "ssim": 0.9911,
+      "colour": 8.63,
+      "checks": 3
+    },
+    "caption:bold": {
+      "ssim": 0.9816,
+      "colour": 5.05,
+      "checks": 5
+    },
+    "caption:clean": {
+      "ssim": 0.9776,
+      "colour": 5.48,
+      "checks": 5
+    },
+    "caption:box": {
+      "ssim": 0.9517,
+      "colour": 4.17,
+      "checks": 5
+    },
+    "caption:pop": {
+      "ssim": 0.9726,
+      "colour": 5.21,
+      "checks": 5
+    },
+    "caption:karaoke": {
+      "ssim": 0.979,
+      "colour": 5.09,
+      "checks": 5
+    },
+    "caption:typewriter": {
+      "ssim": 0.9536,
+      "colour": 6.6,
+      "checks": 5
+    },
+    "caption:minimal": {
+      "ssim": 0.9633,
+      "colour": 4.77,
+      "checks": 5
+    }
+  },
+  "controls": {
+    "animations": {
+      "ssim": 0.7364,
+      "off_by": "3 px"
+    },
+    "transitions": {
+      "ssim": 0.8841,
+      "off_by": "3 frames"
+    },
+    "caption-bold": {
+      "ssim": 0.6921,
+      "off_by": "3 px"
+    },
+    "caption-clean": {
+      "ssim": 0.7386,
+      "off_by": "3 px"
+    },
+    "caption-box": {
+      "ssim": 0.7782,
+      "off_by": "3 px"
+    },
+    "caption-pop": {
+      "ssim": 0.7161,
+      "off_by": "3 px"
+    },
+    "caption-karaoke": {
+      "ssim": 0.7686,
+      "off_by": "3 px"
+    },
+    "caption-typewriter": {
+      "ssim": 0.6105,
+      "off_by": "3 px"
+    },
+    "caption-minimal": {
+      "ssim": 0.6955,
+      "off_by": "3 px"
+    }
+  }
+}

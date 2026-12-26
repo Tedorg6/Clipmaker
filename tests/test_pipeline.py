@@ -50,7 +50,7 @@ def test_upload_to_finished_clips(client, tmp_path, fake_listening):
     assert 1 <= len(clips) <= 3
     with db.db() as conn:
         row = dict(conn.execute("SELECT * FROM projects WHERE id=?", (project["id"],)).fetchone())
-        outputs = {r["id"]: Path(r["output_path"]) for r in conn.execute("SELECT id, output_path FROM clips")}
+        outputs = {r["id"]: Path(r["output_path"]) for r in conn.execute("SELECT id, output_path FROM clips WHERE project_id=?", (project["id"],))}
     pdir = storage.project_dir(row)
     transcript = Transcript.model_validate_json((pdir / "transcript.json").read_text())
     words = transcript.words

@@ -5,9 +5,11 @@ software fallback when the hardware encoder fails.
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import re
+import shutil
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -30,9 +32,17 @@ def _encoder_args(use_hw: bool) -> list[str]:
     return ["-c:v", "libx264", "-preset", "medium", "-crf", str(config.CRF), "-profile:v", "high"]
 
 
-def _write(temp: Path, files: dict[str, str]) -> None:
+def _write(temp: Path, files: dict[str, str], fonts: set[Path] | None = None) -> None:
     for name, text in files.items():
         (temp / name).write_text(text, encoding="utf-8", newline="\n")  # the same bytes on every system
+    if fonts:
+        # libass loads every font in its folder, so the folder holds just the ones this export uses.
+        folder = temp / "fonts"
+        folder.mkdir(exist_ok=True)
+        for f in fonts:
+            dest = folder / f.name
+            if not dest.exists() or dest.stat().st_size != f.stat().st_size:
+                shutil.copyfile(f, dest)
 
 
 def _has_sound(doc: TimelineDoc, ctx: compiler.Context) -> bool:
@@ -71,6 +81,7 @@ def render_timeline(doc: TimelineDoc, ctx: compiler.Context, temp: Path, cancel:
     """Export the document into `temp` (which also holds the graph and captions files). Returns the MP4."""
     out = temp / "clip.mp4"
     report = on_progress or (lambda f: None)
+    ctx = dataclasses.replace(ctx, fonts_dir=temp / "fonts")  # filled by _write with the fonts this export uses
     try:
         compiler.compile_export(doc, ctx, compiler.Encoder([]))  # fails early, with a plain reason, before any work
     except compiler.CompileError as exc:
@@ -87,7 +98,7 @@ def render_timeline(doc: TimelineDoc, ctx: compiler.Context, temp: Path, cancel:
     last_error: Optional[Exception] = None
     for video_args in attempts:
         cmd = compiler.compile_export(doc, ctx, compiler.Encoder(video_args), output=out.name, measured=measured)
-        _write(temp, cmd.files)
+        _write(temp, cmd.files, cmd.fonts)
         try:
             ffmpeg.run_ffmpeg(cmd.args, cwd=temp, cancel=cancel, duration=cmd.duration,
                               on_progress=lambda f: report(0.05 + 0.95 * f))

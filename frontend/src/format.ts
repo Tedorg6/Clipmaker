@@ -67,6 +67,8 @@ export const CAPTION_LABELS: Record<string, string> = {
   clean: "Clean",
   box: "Box",
   pop: "Pop",
+  karaoke: "Karaoke",
+  typewriter: "Typewriter",
   minimal: "Minimal",
   none: "No captions",
 };

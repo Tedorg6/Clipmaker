@@ -23,3 +23,24 @@ export const CAPTION_TEXT_COLORS = [
   { value: "#FFD60A", label: "Yellow" },
   { value: "#E5E7EB", label: "Light grey" },
 ];
+
+/** Colors for text, shapes and bars put on the video (the editor's layers). */
+export const LAYER = {
+  white: "#FFFFFF",
+  black: "#000000",
+  ink: "#111111",
+  yellow: "#FFD60A",
+  green: "#22C55E",
+  red: "#EF4444",
+};
+
+export const LAYER_SWATCHES = [
+  { value: "#FFFFFF", label: "White" },
+  { value: "#111111", label: "Black" },
+  { value: "#FFD60A", label: "Yellow" },
+  { value: "#4ADE80", label: "Green" },
+  { value: "#38BDF8", label: "Blue" },
+  { value: "#F472B6", label: "Pink" },
+  { value: "#FB923C", label: "Orange" },
+  { value: "#EF4444", label: "Red" },
+];

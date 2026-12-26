@@ -101,6 +101,11 @@ CATALOGUE: dict[str, tuple[str, str, str, str]] = {
         "",
         "upload", "Choose another file",
     ),
+    "bad_asset": (
+        "That file can't be used.",
+        "",
+        "upload", "Choose another file",
+    ),
     "download_failed": (
         "The video didn't download.",
         "The site stopped sending it. This is often temporary.",

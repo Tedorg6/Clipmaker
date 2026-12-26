@@ -167,8 +167,9 @@ The user said "just go" to every recommended answer, so these are decided:
   hardware-encoder fallback; `runner.make_clip` works out the framing per main item and renders.
 - **The old renderer is gone** from the app; a frozen copy in `tests/legacy_render.py` is the reference
   for `tests/test_timeline_render.py` (SSIM old versus timeline, must average above 0.98; it is 1.0).
-- **Registry** (`timeline/registry.py`, `GET /api/registry`): transitions so far (xfade names); looks,
-  effects and animations join in milestone 8 with preview code and the parity test.
+- **Registry** (`timeline/registry.py`, `GET /api/registry`): transitions (xfade names), text animations,
+  caption styles, fonts and stickers; looks and effects join in milestone 8. Entries that fail the parity
+  test are hidden (see "Text, captions and stickers").
 - **Routes:** `GET/PUT /api/clips/{id}/timeline` (`{version, document}`), `GET /api/clips/{id}/snapshots`,
   `POST /api/clips/{id}/snapshots/{sid}/restore`. Tables `assets`, `templates` and `exports` exist for
   later milestones.
@@ -193,12 +194,12 @@ The user said "just go" to every recommended answer, so these are decided:
 - **Preview** (`preview/engine.ts`, `preview/gl.ts`): three `<video>` elements (current, next, spare)
   follow the timeline; drift over 0.25 s seeks, smaller drift nudges playbackRate; a new seek replaces
   one still running. WebGL2 draws framing, the blurred or colored background (quarter size, sigma 10,
-  -0.06 brightness, as the export) and xfade transitions with the same formulas as ffmpeg; a 2D canvas
-  is the fallback. Sound goes through WebAudio gains (volume, mute, crossfades). Framing plans that
+  -0.06 brightness, as the export) and the transitions, with shaders written to give the same pictures as
+  ffmpeg's xfade (no ffmpeg code: the brief asks for our own); a 2D canvas is the fallback. Sound goes through WebAudio gains (volume, mute, crossfades). Framing plans that
   follow faces come from the server (`framing.ts`, cached per piece); manual, middle and whole picture
   are worked out locally exactly as the backend does. Captions come from `POST
   /api/clips/{id}/timeline-captions` with the unsaved document. In development `window.__studio` is the
-  engine and `window.__store` the store.
+  engine and `window.__store` the store (also in a build, with `?test-hooks` in the address; `test-hooks.ts`).
 - **Parity checked by hand in M6:** preview frame versus exported frame SSIM 0.98 (one piece, fit) and
   0.96 to 0.97 (two pieces with a crossfade, before, during and after it).
 - **Export** flushes the save, then `POST /api/clips/{id}/render`; features a later milestone adds are
@@ -206,6 +207,45 @@ The user said "just go" to every recommended answer, so these are decided:
 - **Accessibility:** pieces are Tab stops (arrows move, Alt+arrows trim), trim handles are sliders, the
   selection is announced with its start and end, icon buttons have labels, Escape closes a phone tool.
 - **Speed:** measured numbers are in the README (`How long it takes`).
+
+## Text, captions and stickers (brief section 5.6, milestone 7)
+
+- **Document version 2** (`SCHEMA_VERSION = 2`, step in `upgrade.py`): overlay tracks hold text, sticker
+  (emoji), image, shape and progress items, each with a transform, keyframes and in/out/loop animations.
+  The captions track adds per-word fixes (`wordEdits`), retimes (`wordTimes`, source seconds), breaks,
+  emoji and a saved look. Edit by text cuts the main track (`caption-ops.ts`: `cutSource`, `restoreSource`;
+  a cut runs from just before the first word to just after the last, never into a neighbour).
+- **One layout, two copies:** `timeline/overlays.py` wraps text, sizes boxes and shapes and works out
+  motion; `frontend/src/studio/overlays.ts` is the preview's copy. `tests/test_overlays.py` writes its cases
+  to `tests/golden/overlay_cases.json` and `overlays.test.ts` checks the TS copy gives the same answers.
+- **Export** (`timeline/overlay_export.py`): text, shapes and the progress bar become ASS for libass (the
+  bundled fonts folder, plus the project's imported fonts); emoji and pictures are overlaid as images;
+  gradient text is its own pass. Both ASS headers say `Kerning: yes` (libass leaves kerning out unless
+  told; the browser kerns).
+- **Preview drawing:** layers on a canvas (`overlay-draw.ts`, outlines under the letters as libass does).
+  Captions are drawn on a canvas too (`caption-draw.ts`), copying libass: each line is as tall as the
+  font's ascent plus descent at its biggest word, lines stack from the margin, the shadow and the box are
+  one shape each, karaoke fills each word's ink on libass's centisecond clock. HTML text can't match
+  libass's line boxes, so don't go back to DOM captions.
+- **Fonts** (`backend/assets/fonts`, OFL or Apache 2.0, licenses in `backend/assets/licenses`):
+  `services/fonts.py` parses TTF/OTF itself and refuses a broken file with a message; imported fonts are
+  checked, kept in the project's assets folder and listed by `/api/fonts/.../metrics` for the layout.
+  **Emoji:** 500 Noto Emoji (Apache 2.0) as WebP in `backend/assets/emoji` (`scripts/fetch_emoji.py`).
+- **Parity test** (`frontend/e2e/parity.spec.ts`, part of the normal browser tests, about 6 minutes):
+  every transition, text animation and caption style is shown in the preview and made by the real export,
+  and `tests/parity_compare.py` compares exact frames: SSIM of the brightness (not of each colour channel:
+  near zero a channel's ratio blows a level or two up) and the colour difference (CIELAB chroma, 99th
+  percentile, after smoothing). Thresholds and the colour limit are in `registry.py` (pictures 0.92, text
+  0.88). Each fixture also measures a wrong picture (text moved 3 px, a transition 3 frames late) that must
+  fail. Results go to `backend/timeline/parity.json`; the app reads it at start (restart to see a change).
+  Transitions are measured on a 360 x 640 canvas with pieces that alternately fit and fill the frame.
+  `PARITY_CLIP=<id>` reuses a clip, `PARITY_ONLY=caption|animation|transition` measures one kind (and
+  doesn't write the file).
+- **Transitions in the preview** reproduce what xfade does: dips work on 8-bit limited-range YUV
+  (BT.601, as the untagged export is read) towards Y 0 or 255 with chroma 127, cutting each result down
+  to a whole number; zoom-in picks the nearest pixel on the export's own pixel grid.
+- **Accessibility:** layers are Tab stops in the Layers lane (arrows move, Alt+arrows trim), the selection
+  is announced, the words drawer is a listbox. Caption retime handles are mouse-only (known gap).
 
 ## Rules (from the brief, section 16)
 

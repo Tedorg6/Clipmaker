@@ -2,7 +2,7 @@
 // The clip is a timeline document (backend/timeline/document.py); every change is undoable and saved on
 // its own a moment later. Export renders the saved document into the clip's video file.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Captions, Copy, Crop, Download as DownloadIcon, History as HistoryIcon, Redo2, Scissors, SlidersHorizontal, Trash2, Undo2, X, ZoomIn, ZoomOut, Maximize2, type LucideIcon } from "lucide-react";
+import { Captions, Copy, Crop, Download as DownloadIcon, FileText, History as HistoryIcon, Redo2, Scissors, SlidersHorizontal, Smile, Trash2, Type, Undo2, X, ZoomIn, ZoomOut, Maximize2, type LucideIcon } from "lucide-react";
 import { api, ApiError, toFriendly, type CaptionLayout, type ClipOut, type FriendlyError, type ProjectDetail, type RegistryEntry, type TimelineOut } from "../api/client";
 import { useMedia } from "../hooks/useMedia";
 import { useProject } from "../hooks/useProject";
@@ -20,10 +20,22 @@ import type { PreviewEngine } from "./preview/engine";
 import { useStrip, useWave, useWords, wordEdges } from "./sources";
 import { createEditorStore, redo, rememberMode, shownDoc, undo, useEditor, useHistory, type EditorStore } from "./store";
 import Timeline, { TIMELINE_MIN } from "./Timeline";
+import { stickerIndex } from "./assets";
+import { duplicateLayer, isLayer } from "./overlay-ops";
+import type { Env } from "./overlay-draw";
+import StickersDrawer from "./StickersDrawer";
+import TextDrawer from "./TextDrawer";
+import TranscriptDrawer from "./TranscriptDrawer";
 import { CAPTION_HIGHLIGHT_DEFAULT, CAPTION_TEXT_DEFAULT } from "../content/colors";
+import { TEST_HOOKS } from "./test-hooks";
 
-type Tool = "history";
-const DRAWERS: { id: Tool; label: string; icon: LucideIcon }[] = [{ id: "history", label: "History", icon: HistoryIcon }];
+type Tool = "text" | "stickers" | "words" | "history";
+const DRAWERS: { id: Tool; label: string; icon: LucideIcon }[] = [
+  { id: "text", label: "Text", icon: Type },
+  { id: "stickers", label: "Stickers", icon: Smile },
+  { id: "words", label: "Words", icon: FileText },
+  { id: "history", label: "History", icon: HistoryIcon },
+];
 const TL_KEY = "clipmaker-timeline-height";
 
 function Page({ children }: { children: ReactNode }) {
@@ -85,7 +97,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
   const wide = useMedia("(min-width: 768px)");
   const roomy = useMedia("(min-width: 1024px)");
   const store = useMemo(() => createEditorStore(clip.id, timeline.document as Doc, timeline.version, clip.title), [clip.id, timeline]); // eslint-disable-line react-hooks/exhaustive-deps
-  if (import.meta.env.DEV) (window as unknown as { __store?: EditorStore }).__store = store; // for checks in development
+  if (TEST_HOOKS) (window as unknown as { __store?: EditorStore }).__store = store;
   const doc = useEditor(store, (s) => s.doc);
   const shown = useEditor(store, shownDoc);
   const mode = useEditor(store, (s) => s.mode);
@@ -145,10 +157,15 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
   const strip = useStrip(project);
   const words = useWords(project, doc);
   const edges = useMemo(() => wordEdges(doc, words?.words ?? []), [doc, words]);
-  const [transitions, setTransitions] = useState<RegistryEntry[]>([]);
+  // What the editor offers (transitions, animations, fonts, stickers). Entries whose preview doesn't match the
+  // export closely enough are marked hidden by the server and left out.
+  const [registry, setRegistry] = useState<RegistryEntry[]>([]);
   useEffect(() => {
-    api.registry().then((r) => setTransitions(r.filter((e) => e.kind === "transition"))).catch(() => undefined);
+    api.registry().then((r) => setRegistry(r.filter((e) => !e.hidden))).catch(() => undefined);
   }, []);
+  const transitions = useMemo(() => registry.filter((e) => e.kind === "transition"), [registry]);
+  const stickers = useMemo(() => registry.filter((e) => e.kind === "sticker"), [registry]);
+  const env = useMemo<Env>(() => ({ fonts: registry.filter((e) => e.kind === "font"), stickers: stickerIndex(registry) }), [registry]);
 
   // Captions laid out by the server, exactly as the export will draw them, for what the preview shows.
   const [captions, setCaptions] = useState<CaptionLayout | null>(null);
@@ -257,7 +274,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
 
   // --- layout --------------------------------------------------------------------------------------------------------
   const [tool, setTool] = useState<Tool | null>(null);
-  const [sheet, setSheet] = useState<"captions" | "piece" | "clip" | "history" | null>(null);
+  const [sheet, setSheet] = useState<"captions" | "piece" | "clip" | "history" | "text" | "stickers" | "words" | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!sheet) return;
@@ -269,6 +286,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
   const [tlHeight, setTlHeight] = useState(() => Number(localStorage.getItem(TL_KEY)) || TIMELINE_MIN);
   const tlH = wide ? Math.min(Math.max(TIMELINE_MIN, tlHeight), Math.max(TIMELINE_MIN, Math.round(window.innerHeight * 0.5))) : TIMELINE_MIN;
   const pieceIds = selection.filter((s) => s !== "captions");
+  const layerSelected = pieceIds.length === 1 && !mainTrack(doc).items.some((i) => i.id === pieceIds[0]);
   const notice = (
     <>
       {!project.has_source && (
@@ -314,10 +332,17 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
   );
 
   const preview = (
-    <Preview store={store} previewUrl={project.preview_url!} getPlan={plans.get} plansVersion={plans.version} captions={hasSpeech ? captions : null} onEngine={setEngine} />
+    <Preview store={store} previewUrl={project.preview_url!} getPlan={plans.get} plansVersion={plans.version} captions={hasSpeech ? captions : null} env={env} onEngine={setEngine} />
   );
-  const inspector = <Inspector store={store} sourceDuration={media.duration} words={words?.words ?? []} transitions={transitions} advanced={advanced} compact={!wide} />;
-  const drawer = (t: Tool) => (t === "history" ? <History store={store} onFirstCut={() => void firstCut()} /> : null);
+  const inspector = (
+    <Inspector store={store} sourceDuration={media.duration} words={words?.words ?? []} transitions={transitions} advanced={advanced} compact={!wide}
+      registry={registry} projectId={project.id} clipId={clip.id} />
+  );
+  const drawer = (t: Tool) =>
+    t === "history" ? <History store={store} onFirstCut={() => void firstCut()} />
+    : t === "text" ? <TextDrawer store={store} engine={engine} fonts={env.fonts} projectId={project.id} />
+    : t === "words" ? <TranscriptDrawer store={store} engine={engine} words={words?.words ?? []} hasSpeech={hasSpeech} />
+    : <StickersDrawer store={store} engine={engine} stickers={stickers} projectId={project.id} />;
 
   const bar = (
     <StudioBar
@@ -357,8 +382,11 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
   if (!wide) {
     // Phone: preview on top, a short timeline, a row of tools; tools open as sheets from the bottom.
     const sheets: { id: NonNullable<typeof sheet>; label: string; icon: LucideIcon }[] = [
-      { id: "piece", label: "Piece", icon: SlidersHorizontal },
+      { id: "piece", label: layerSelected ? "Layer" : "Piece", icon: SlidersHorizontal },
+      { id: "text", label: "Text", icon: Type },
+      { id: "stickers", label: "Stickers", icon: Smile },
       { id: "captions", label: "Captions", icon: Captions },
+      { id: "words", label: "Words", icon: FileText },
       { id: "clip", label: "Shape", icon: Crop },
       { id: "history", label: "History", icon: HistoryIcon },
     ];
@@ -387,7 +415,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
               <span className="font-display font-semibold">{sheets.find((s) => s.id === sheet)?.label}</span>
               <IconButton label="Close" icon={X} onClick={() => setSheet(null)} />
             </div>
-            {sheet === "history" ? <History store={store} onFirstCut={() => void firstCut()} /> : inspector}
+            {sheet === "history" || sheet === "text" || sheet === "stickers" || sheet === "words" ? drawer(sheet) : inspector}
           </div>
         )}
         <div className="flex shrink-0 gap-0.5 overflow-x-auto border-t border-line bg-panel px-1 py-2" role="toolbar" aria-label="Tools">
@@ -534,16 +562,28 @@ function StudioBar({
 
 function TimelineBar({ store, engine, onCantSplit }: { store: EditorStore; engine: PreviewEngine | null; onCantSplit: () => void }) {
   const selection = useEditor(store, (s) => s.selection);
-  const pieces = selection.filter((s) => s !== "captions");
-  const total = useEditor(store, (s) => mainTrack(s.doc).items.length);
+  const doc = useEditor(store, (s) => s.doc);
+  const ids = selection.filter((s) => s !== "captions");
+  const layers = ids.filter((id) => isLayer(doc, id));
+  const pieces = ids.filter((id) => !layers.includes(id));
+  const total = mainTrack(doc).items.length;
   return (
     <div className="flex h-10 shrink-0 items-center gap-1 border-t border-line bg-panel px-2" role="toolbar" aria-label="Timeline tools">
       <IconButton size="sm" label="Split at the playhead" shortcut="S" icon={Scissors} onClick={() => !splitAtPlayhead(store, engine) && onCantSplit()} />
-      <IconButton size="sm" label="Duplicate" shortcut="Ctrl+D" icon={Copy} disabled={pieces.length !== 1} onClick={() => store.getState().edit("Duplicated a piece", (d) => {
-        const id = duplicateItem(d, pieces[0], newId(d, "v"));
-        if (id) store.getState().select([id]);
-      })} />
-      <IconButton size="sm" label="Delete" shortcut="Delete" icon={Trash2} disabled={!pieces.length || pieces.length >= total} onClick={() => deleteSelected(store)} />
+      <IconButton size="sm" label="Duplicate" shortcut="Ctrl+D" icon={Copy} disabled={ids.length !== 1} onClick={() => {
+        if (layers.length) {
+          store.getState().edit("Duplicated a layer", (d) => {
+            const id = duplicateLayer(d, layers[0]);
+            if (id) store.getState().select([id]);
+          });
+          return;
+        }
+        store.getState().edit("Duplicated a piece", (d) => {
+          const id = duplicateItem(d, pieces[0], newId(d, "v"));
+          if (id) store.getState().select([id]);
+        });
+      }} />
+      <IconButton size="sm" label="Delete" shortcut="Delete" icon={Trash2} disabled={!layers.length && (!pieces.length || pieces.length >= total)} onClick={() => deleteSelected(store)} />
       <span className="flex-1" />
       <IconButton size="sm" label="Zoom out" shortcut="-" icon={ZoomOut} onClick={() => zoomTimeline("out")} />
       <IconButton size="sm" label="Zoom in" shortcut="+" icon={ZoomIn} onClick={() => zoomTimeline("in")} />

@@ -8,6 +8,8 @@ comparison in tests/test_timeline_render.py.
 
 from __future__ import annotations
 
+import json
+
 from typing import Any, Optional
 
 from backend import config, db
@@ -85,6 +87,15 @@ def caption_style(track: Optional[CaptionsTrack]) -> CaptionStyle:
     return CaptionStyle(**track.style.model_dump())
 
 
+_FIRST_FIELDS = {"preset", "text_color", "highlight_color", "size", "position", "uppercase"}
+
+
+def _style_json(style: CaptionStyle) -> str:
+    """The clip's caption style: the first version's fields always, the editor's own only when they're set."""
+    return json.dumps({**style.model_dump(include=_FIRST_FIELDS),
+                       **style.model_dump(exclude=_FIRST_FIELDS, exclude_defaults=True)}, separators=(",", ":"))
+
+
 def clip_fields(doc: TimelineDoc) -> dict[str, Any]:
     """The old clip fields a document implies, kept up to date so older code still reads them."""
     main = doc.main()
@@ -98,6 +109,6 @@ def clip_fields(doc: TimelineDoc) -> dict[str, Any]:
         "shape": shape,
         "framing_mode": framing,
         "manual_crop": db.dumps(manual) if manual else None,
-        "caption_style": caption_style(capt).model_dump_json(),
+        "caption_style": _style_json(caption_style(capt)),
         "caption_words": db.dumps(capt.word_edits) if capt and capt.word_edits else None,
     }

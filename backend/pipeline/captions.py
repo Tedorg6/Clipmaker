@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 
 from backend import config
-from backend.models import CaptionGroup, CaptionLayout, CaptionLine, CaptionStyle, Transcript, Word
+from backend.models import CaptionGroup, CaptionLayout, CaptionLine, CaptionLook, CaptionStyle, Transcript, Word
 from backend.services import fonts
 
 
@@ -22,6 +22,8 @@ class Preset:
     border_style: int = 1  # 1 outline + shadow, 3 opaque box
     pop_scale: int = 100  # % size of the word being spoken
     strip_punct: bool = True
+    mode: str = "highlight"  # highlight: the spoken word changes colour; karaoke: it fills as it's spoken;
+    #                          typewriter: words appear as they're spoken
 
 
 PRESETS: dict[str, Preset] = {
@@ -29,6 +31,8 @@ PRESETS: dict[str, Preset] = {
     "pop": Preset(em_px=86, max_words=2, max_lines=1, outline=6, shadow=0, pop_scale=115),
     "box": Preset(em_px=50, max_words=7, max_lines=2, outline=14, shadow=0, border_style=3),
     "clean": Preset(em_px=50, max_words=8, max_lines=2, outline=3, shadow=2, strip_punct=False),
+    "karaoke": Preset(em_px=64, max_words=5, max_lines=2, outline=6, shadow=2, mode="karaoke"),
+    "typewriter": Preset(em_px=58, max_words=6, max_lines=2, outline=5, shadow=2, mode="typewriter"),
     "minimal": Preset(em_px=42, max_words=10, max_lines=2, outline=3, shadow=2, strip_punct=False),
     "none": Preset(em_px=50, max_words=8, max_lines=2, outline=3, shadow=2, strip_punct=False),
 }
@@ -72,11 +76,28 @@ def _areas(w: int, h: int, style: CaptionStyle) -> tuple[int, int, int, int]:
     tall = h > w * 1.5
     margin_l = round(w * 0.07)
     margin_r = round(w * (config.SAFE_RIGHT if tall else 0.07))
+    if style.y is not None:  # dragged on the preview: the bottom edge sits there
+        return margin_l, margin_r, round(h * (1 - style.y)), 2
     if style.position == "high":
         return margin_l, margin_r, round(h * config.SAFE_TOP) + 10, 8
     if style.position == "middle":
         return margin_l, margin_r, 0, 5
     return margin_l, margin_r, round(h * (config.SAFE_BOTTOM if tall else 0.08)) + 10, 2
+
+
+def look(style: CaptionStyle, w: int, h: int) -> CaptionLook:
+    """Outline, shadow, box and highlight mode: the preset's, changed by the editor's own choices."""
+    preset = PRESETS.get(style.preset, PRESETS["bold"])
+    scale = min(w, h) / 1080
+    boxed = preset.border_style == 3 or style.background is not None
+    outline = preset.outline if style.outline is None else style.outline
+    return CaptionLook(
+        mode=preset.mode,  # type: ignore[arg-type]
+        outline=round(outline * scale, 2), outline_color=style.outline_color if HEX.match(style.outline_color) else "#000000",
+        shadow=0.0 if boxed else round(preset.shadow * scale, 2), box=boxed,
+        box_color=style.background if style.background and HEX.match(style.background) else "#000000",
+        box_opacity=style.background_opacity if style.background else 0.75, pop=preset.pop_scale,
+    )
 
 
 def layout(
@@ -87,10 +108,19 @@ def layout(
     h: int,
     style: CaptionStyle,
     edits: dict[str, str] | None = None,
+    breaks: set[int] | None = None,
+    joins: set[int] | None = None,
+    font: fonts.FontChoice | None = None,
 ) -> CaptionLayout:
-    """Split the clip's words into caption groups that fit the frame, with their timings."""
+    """Split the clip's words into caption groups that fit the frame, with their timings.
+
+    `breaks` are word indexes that always start a new caption and `joins` ones that never do (unless the
+    caption would not fit). `font` replaces the preset's font for text in Latin script."""
     edits = edits or {}
+    breaks = breaks or set()
+    joins = joins or set()
     preset = PRESETS.get(style.preset, PRESETS["bold"])
+    max_words = style.words_per_group or preset.max_words
     words = clip_words(transcript, start, end)
     texts: dict[str, str] = {}
     shown: list[tuple[int, Word]] = []
@@ -102,14 +132,18 @@ def layout(
             shown.append((i, word))
 
     sample = " ".join(texts.values()) or "A"
-    font = fonts.choose(style.preset, sample)
+    chosen = fonts.choose(style.preset, sample)
+    if font is not None and fonts.script_font(sample) is None:
+        chosen = font
+    font = chosen
     em_scale = fonts.em_scale(font)
     scale = min(w, h) / 1080
     base_size = max(8, round(preset.em_px * style.size * scale / em_scale))
     margin_l, margin_r, margin_v, alignment = _areas(w, h, style)
     max_width = (w - margin_l - margin_r) * (100 / preset.pop_scale)
-    if preset.border_style == 3:
-        max_width -= 2 * preset.outline * scale
+    lk = look(style, w, h)
+    if lk.box:
+        max_width -= 2 * lk.outline
     joiner = "" if transcript.language in ("ja", "zh", "th", "lo", "my", "km") else " "
 
     def width(text: str, size: int) -> float:
@@ -129,7 +163,8 @@ def layout(
         if current_words:
             prev_i, prev = current_words[-1]
             ends_sentence = bool(SENTENCE_END.search(edits.get(str(prev_i), prev.text).strip()))
-            if len(current_words) >= preset.max_words or ends_sentence or word.start - prev.end >= GROUP_PAUSE:
+            natural = len(current_words) >= max_words or ends_sentence or word.start - prev.end >= GROUP_PAUSE
+            if i in breaks or (natural and i not in joins):
                 flush()
         line = current[-1]
         candidate = joiner.join(texts[str(k)] for k in [*line, i])
@@ -154,10 +189,11 @@ def layout(
     groups = [g for g in groups if g.end > g.start]
 
     return CaptionLayout(
-        width=w, height=h, font_family=font.family, font_file=font.file, font_size=base_size, em_scale=round(em_scale, 4),
+        width=w, height=h, font_family=font.family, font_file=font.file, font_bold=font.bold, font_size=base_size,
+        em_scale=round(em_scale, 4),
         ascent=round(fonts.ascent_share(font), 4),
         margin_v=margin_v, margin_l=margin_l, margin_r=margin_r, alignment=alignment, rtl=font.rtl,
-        groups=groups, texts=texts,
+        groups=groups, texts=texts, look=lk,
     )
 
 
@@ -201,15 +237,13 @@ def _ass_escape(text: str) -> str:
 
 
 def build_ass(lay: CaptionLayout, style: CaptionStyle) -> str:
-    preset = PRESETS.get(style.preset, PRESETS["bold"])
-    scale = min(lay.width, lay.height) / 1080
+    lk = lay.look
     primary = _ass_color(style.text_color, "#FFFFFF")
     highlight = _ass_color(style.highlight_color, "#FFD60A")
-    if preset.border_style == 3:
-        outline_colour, back_colour = "&H40000000", "&H40000000"
-    else:
-        outline_colour, back_colour = "&H00000000", "&H80000000"
-    bold = -1 if fonts.choose(style.preset, " ".join(lay.texts.values()) or "A").bold else 0
+    outline_colour = _ass_color(lk.outline_color, "#000000")
+    box_colour = _ass_color(lk.box_color, "#000000", alpha=round(255 * (1 - lk.box_opacity)))
+    shadow_colour = "&H80000000"
+    b = -1 if lay.font_bold else 0
     header = [
         "[Script Info]",
         "ScriptType: v4.00+",
@@ -217,25 +251,26 @@ def build_ass(lay: CaptionLayout, style: CaptionStyle) -> str:
         f"PlayResY: {lay.height}",
         "WrapStyle: 2",
         "ScaledBorderAndShadow: yes",
+        "Kerning: yes",  # libass leaves kerning out unless asked; the preview (a browser canvas) kerns
         "YCbCr Matrix: TV.709",
         "",
         "[V4+ Styles]",
         "Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "
         "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, "
         "MarginV, Encoding",
-        f"Style: Main,{lay.font_family},{lay.font_size},{primary},{primary},{outline_colour},{back_colour},{bold},0,0,0,"
-        f"100,100,0,0,{preset.border_style},{preset.outline * scale:.1f},{preset.shadow * scale:.1f},{lay.alignment},"
-        f"{lay.margin_l},{lay.margin_r},{lay.margin_v},1",
     ]
-    boxed = preset.border_style == 3
-    if boxed:
+    where = f"{lay.alignment},{lay.margin_l},{lay.margin_r},{lay.margin_v},1"
+    if lk.box:
         # The box goes on its own layer, drawn once per caption from the plain text. Drawing it with the
         # words (which change colour one by one) would box each piece separately, and the boxes would
         # overlap into darker patches.
-        header[-1] = (f"Style: Main,{lay.font_family},{lay.font_size},{primary},{primary},&H00000000,&H00000000,{bold},0,0,0,"
-                      f"100,100,0,0,1,0,0,{lay.alignment},{lay.margin_l},{lay.margin_r},{lay.margin_v},1")
-        header.append(f"Style: Box,{lay.font_family},{lay.font_size},&HFF000000,&HFF000000,{outline_colour},{back_colour},{bold},0,0,0,"
-                      f"100,100,0,0,3,{preset.outline * scale:.1f},0,{lay.alignment},{lay.margin_l},{lay.margin_r},{lay.margin_v},1")
+        header.append(f"Style: Main,{lay.font_family},{lay.font_size},{primary},{primary},&H00000000,&H00000000,{b},0,0,0,"
+                      f"100,100,0,0,1,0,0,{where}")
+        header.append(f"Style: Box,{lay.font_family},{lay.font_size},&HFF000000,&HFF000000,{box_colour},{box_colour},{b},0,0,0,"
+                      f"100,100,0,0,3,{lk.outline:.1f},0,{where}")
+    else:
+        header.append(f"Style: Main,{lay.font_family},{lay.font_size},{primary},{primary},{outline_colour},{shadow_colour},{b},0,0,0,"
+                      f"100,100,0,0,1,{lk.outline:.1f},{lk.shadow:.1f},{where}")
     header += [
         "",
         "[Events]",
@@ -246,31 +281,65 @@ def build_ass(lay: CaptionLayout, style: CaptionStyle) -> str:
     for g in lay.groups:
         prefix = "" if g.font_size == lay.font_size else f"{{\\fs{g.font_size}}}"
         times = g.word_times
-        if boxed:
+        if lk.box:
             plain = "\\N".join(joiner.join(_ass_escape(lay.texts[str(i)]) for i in line.words) for line in g.lines)
             events.append(f"Dialogue: 0,{_ass_time(g.start)},{_ass_time(g.end)},Box,,0,0,0,,{prefix}{plain}")
+        if lk.mode == "karaoke":
+            text = _karaoke_text(g, lay.texts, joiner)
+            events.append(f"Dialogue: 1,{_ass_time(g.start)},{_ass_time(g.end)},Main,,0,0,0,,"
+                          f"{{\\1c{highlight}\\2c{primary}}}{prefix}{text}")
+            continue
         for k, (word_index, w_start, _w_end) in enumerate(times):
             seg_start = g.start if k == 0 else w_start
             seg_end = times[k + 1][1] if k + 1 < len(times) else g.end
             if seg_end - seg_start < 0.01:
                 continue
-            text = _group_text(g, lay.texts, joiner, active=word_index, highlight=highlight, pop=preset.pop_scale)
+            text = _group_text(g, lay.texts, joiner, active=word_index, highlight=highlight, pop=lk.pop,
+                               hide_after=lk.mode == "typewriter")
             events.append(f"Dialogue: 1,{_ass_time(seg_start)},{_ass_time(seg_end)},Main,,0,0,0,,{prefix}{text}")
     return "\n".join(header + events) + "\n"
 
 
-def _group_text(g: CaptionGroup, texts: dict[str, str], joiner: str, active: int, highlight: str, pop: int) -> str:
+def _group_text(g: CaptionGroup, texts: dict[str, str], joiner: str, active: int, highlight: str, pop: int,
+                hide_after: bool = False) -> str:
+    """The caption with the spoken word highlighted. With `hide_after`, the words not yet spoken are there
+    (so nothing moves) but invisible."""
+    lines = []
+    hiding = False
+    order = [i for line in g.lines for i in line.words]
+    later = set(order[order.index(active) + 1:]) if hide_after and active in order else set()
+    for line in g.lines:
+        parts = []
+        for n, i in enumerate(line.words):
+            t = _ass_escape(texts[str(i)])
+            sep = joiner if n else ""
+            if i in later and not hiding:
+                hiding = True
+                parts.append("{\\alpha&HFF&}" + sep + t)
+            elif i == active:
+                grow = f"\\fscx{pop}\\fscy{pop}" if pop != 100 else ""
+                parts.append(f"{sep}{{\\1c{highlight}{grow}}}{t}{{\\r}}")
+            else:
+                parts.append(sep + t)
+        lines.append("".join(parts))
+    return "\\N".join(lines)
+
+
+def _karaoke_text(g: CaptionGroup, texts: dict[str, str], joiner: str) -> str:
+    """Each word fills from left to right while it's spoken (\\kf), the pauses between are instant (\\k)."""
+    at = {i: (s, e) for i, s, e in g.word_times}
+    cursor = g.start
     lines = []
     for line in g.lines:
         parts = []
-        for i in line.words:
-            t = _ass_escape(texts[str(i)])
-            if i == active:
-                grow = f"\\fscx{pop}\\fscy{pop}" if pop != 100 else ""
-                parts.append(f"{{\\1c{highlight}{grow}}}{t}{{\\r}}")
-            else:
-                parts.append(t)
-        lines.append(joiner.join(parts))
+        for n, i in enumerate(line.words):
+            s_, e_ = at.get(i, (cursor, cursor))
+            gap = max(0, round((s_ - cursor) * 100))
+            dur = max(1, round((max(e_, s_) - max(s_, cursor)) * 100))
+            sep = joiner if n else ""
+            parts.append(f"{{\\k{gap}}}{sep}{{\\kf{dur}}}{_ass_escape(texts[str(i)])}")
+            cursor = max(cursor, s_) + dur / 100
+        lines.append("".join(parts))
     return "\\N".join(lines)
 
 

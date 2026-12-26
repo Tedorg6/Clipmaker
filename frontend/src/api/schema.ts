@@ -24,6 +24,120 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Assets */
+        get: operations["list_assets_api_assets_get"];
+        put?: never;
+        /**
+         * Import Asset
+         * @description Import a picture or a font into a project (the raw file as the request body).
+         */
+        post: operations["import_asset_api_assets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{asset_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Asset
+         * @description Remove an imported file. If a saved edit uses it, nothing is removed and the clips are listed, unless
+         *     `force` is set (those edits then show the file as missing).
+         */
+        delete: operations["delete_asset_api_assets__asset_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{asset_id}/file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Asset File */
+        get: operations["asset_file_api_assets__asset_id__file_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{asset_id}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Asset Font Metrics */
+        get: operations["asset_font_metrics_api_assets__asset_id__metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/caption-looks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Caption Looks
+         * @description Caption looks the user saved, to use on any clip.
+         */
+        get: operations["list_caption_looks_api_caption_looks_get"];
+        put?: never;
+        /** Save Caption Look */
+        post: operations["save_caption_look_api_caption_looks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/caption-looks/{name}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Caption Look */
+        delete: operations["delete_caption_look_api_caption_looks__name__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clips/{clip_id}": {
         parameters: {
             query?: never;
@@ -44,6 +158,27 @@ export interface paths {
          * @description Save edits (or a draft). Rendering happens only when /render is called.
          */
         patch: operations["edit_clip_api_clips__clip_id__patch"];
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/caption-emoji": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Caption Emoji
+         * @description Emoji that fit the words of an (unsaved) document, at most one every 2.5 seconds. Nothing changes until
+         *     the editor applies the ones the user keeps.
+         */
+        post: operations["caption_emoji_api_clips__clip_id__caption_emoji_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/clips/{clip_id}/caption-layout": {
@@ -212,6 +347,43 @@ export interface paths {
          * @description The captions of an unsaved document, laid out on timeline time exactly as the export will draw them.
          */
         post: operations["timeline_captions_api_clips__clip_id__timeline_captions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/emoji/{cp}.webp": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Emoji File */
+        get: operations["emoji_file_api_emoji__cp__webp_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fonts/{file}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Font Metrics
+         * @description Measurements of a bundled font (a video font, a caption font or one of the fonts for other scripts).
+         */
+        get: operations["font_metrics_api_fonts__file__metrics_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -534,7 +706,8 @@ export interface paths {
         };
         /**
          * Get Registry
-         * @description Transitions (and later looks, effects and text animations) the editor can offer.
+         * @description Everything the editor can offer: transitions, text animations, caption styles, fonts and stickers (later
+         *     looks and effects too). Entries whose preview doesn't match the export closely enough come marked hidden.
          */
         get: operations["get_registry_api_registry_get"];
         put?: never;
@@ -754,12 +927,58 @@ export interface components {
         /** Animations */
         Animations: {
             in?: components["schemas"]["Animation"] | null;
+            loop?: components["schemas"]["Animation"] | null;
             out?: components["schemas"]["Animation"] | null;
         };
         /** ApiKeyRequest */
         ApiKeyRequest: {
             /** Key */
             key: string;
+        };
+        /** AssetOut */
+        AssetOut: {
+            /** Created At */
+            created_at: number;
+            /**
+             * Family
+             * @default
+             */
+            family: string;
+            /**
+             * Height
+             * @default 0
+             */
+            height: number;
+            /** Id */
+            id: number;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "image" | "font";
+            /** License Note */
+            license_note: string;
+            /** Name */
+            name: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Transparent
+             * @default false
+             */
+            transparent: boolean;
+            /** Url */
+            url: string;
+            /**
+             * Used By
+             * @default []
+             */
+            used_by: number[];
+            /**
+             * Width
+             * @default 0
+             */
+            width: number;
         };
         /**
          * AssetRef
@@ -903,6 +1122,28 @@ export interface components {
             /** Width */
             width: number;
         };
+        /**
+         * CaptionEmoji
+         * @description An emoji above a caption, from its word on: a picture, in the preview and the export.
+         */
+        CaptionEmoji: {
+            /** Char */
+            char: string;
+            /** Cp */
+            cp: string;
+            /** End */
+            end: number;
+            /** Size */
+            size: number;
+            /** Start */
+            start: number;
+            /** Word */
+            word: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** CaptionGroup */
         CaptionGroup: {
             /** End */
@@ -931,6 +1172,15 @@ export interface components {
             ascent: number;
             /** Em Scale */
             em_scale: number;
+            /** Emoji */
+            emoji: components["schemas"]["CaptionEmoji"][];
+            /** Font Asset */
+            font_asset: string | null;
+            /**
+             * Font Bold
+             * @default false
+             */
+            font_bold: boolean;
             /** Font Family */
             font_family: string;
             /** Font File */
@@ -941,6 +1191,7 @@ export interface components {
             groups: components["schemas"]["CaptionGroup"][];
             /** Height */
             height: number;
+            look: components["schemas"]["CaptionLook"];
             /** Margin L */
             margin_l: number;
             /** Margin R */
@@ -952,6 +1203,10 @@ export interface components {
              * @default false
              */
             rtl: boolean;
+            /** Sources */
+            sources: {
+                [key: string]: number;
+            };
             /** Texts */
             texts: {
                 [key: string]: string;
@@ -982,13 +1237,94 @@ export interface components {
             /** Words */
             words: number[];
         };
+        /**
+         * CaptionLook
+         * @description How the captions are drawn, beyond the layout (the preview draws from this, not its own copy).
+         */
+        CaptionLook: {
+            /**
+             * Box
+             * @default false
+             */
+            box: boolean;
+            /**
+             * Box Color
+             * @default #000000
+             */
+            box_color: string;
+            /**
+             * Box Opacity
+             * @default 0.75
+             */
+            box_opacity: number;
+            /**
+             * Mode
+             * @default highlight
+             * @enum {string}
+             */
+            mode: "highlight" | "karaoke" | "typewriter";
+            /**
+             * Outline
+             * @default 0
+             */
+            outline: number;
+            /**
+             * Outline Color
+             * @default #000000
+             */
+            outline_color: string;
+            /**
+             * Pop
+             * @default 100
+             */
+            pop: number;
+            /**
+             * Shadow
+             * @default 0
+             */
+            shadow: number;
+        };
+        /** CaptionLookIn */
+        CaptionLookIn: {
+            /** Name */
+            name: string;
+            /** Style */
+            style: {
+                [key: string]: unknown;
+            };
+        };
+        /** CaptionLookOut */
+        CaptionLookOut: {
+            /** Name */
+            name: string;
+            /** Style */
+            style: {
+                [key: string]: unknown;
+            };
+        };
         /** CaptionStyle */
         CaptionStyle: {
+            /** Background */
+            background?: string | null;
+            /**
+             * Background Opacity
+             * @default 0.75
+             */
+            background_opacity?: number;
+            /** Font */
+            font?: string | null;
             /**
              * Highlight Color
              * @default #FFD60A
              */
             highlight_color?: string;
+            /** Outline */
+            outline?: number | null;
+            /**
+             * Outline Color
+             * @default #000000
+             */
+            outline_color?: string;
             /**
              * Position
              * @default low
@@ -1000,7 +1336,7 @@ export interface components {
              * @default bold
              * @enum {string}
              */
-            preset?: "bold" | "clean" | "box" | "pop" | "minimal" | "none";
+            preset?: "bold" | "clean" | "box" | "pop" | "karaoke" | "typewriter" | "minimal" | "none";
             /**
              * Size
              * @default 1
@@ -1016,14 +1352,34 @@ export interface components {
              * @default true
              */
             uppercase?: boolean;
+            /** Words Per Group */
+            words_per_group?: number | null;
+            /** Y */
+            y?: number | null;
         };
         /** CaptionStyleDoc */
         CaptionStyleDoc: {
+            /** Background */
+            background?: string | null;
+            /**
+             * Backgroundopacity
+             * @default 0.75
+             */
+            backgroundOpacity?: number;
+            /** Font */
+            font?: string | null;
             /**
              * Highlightcolor
              * @default #FFD60A
              */
             highlightColor?: string;
+            /** Outline */
+            outline?: number | null;
+            /**
+             * Outlinecolor
+             * @default #000000
+             */
+            outlineColor?: string;
             /**
              * Position
              * @default low
@@ -1035,7 +1391,7 @@ export interface components {
              * @default bold
              * @enum {string}
              */
-            preset?: "bold" | "clean" | "box" | "pop" | "minimal" | "none";
+            preset?: "bold" | "clean" | "box" | "pop" | "karaoke" | "typewriter" | "minimal" | "none";
             /**
              * Size
              * @default 1
@@ -1051,6 +1407,10 @@ export interface components {
              * @default true
              */
             uppercase?: boolean;
+            /** Wordspergroup */
+            wordsPerGroup?: number | null;
+            /** Y */
+            y?: number | null;
         };
         /** CaptionsRequest */
         CaptionsRequest: {
@@ -1061,6 +1421,12 @@ export interface components {
         };
         /** CaptionsTrack */
         CaptionsTrack: {
+            /** Breaks */
+            breaks?: number[];
+            /** Emoji */
+            emoji?: {
+                [key: string]: string;
+            };
             /**
              * Hidden
              * @default false
@@ -1068,6 +1434,8 @@ export interface components {
             hidden?: boolean;
             /** Id */
             id: string;
+            /** Joins */
+            joins?: number[];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -1087,6 +1455,10 @@ export interface components {
             /** Wordedits */
             wordEdits?: {
                 [key: string]: string;
+            };
+            /** Wordtimes */
+            wordTimes?: {
+                [key: string]: number[];
             };
         };
         /** Chapter */
@@ -1160,7 +1532,7 @@ export interface components {
              * @default bold
              * @enum {string}
              */
-            caption_style?: "bold" | "clean" | "box" | "pop" | "minimal" | "none";
+            caption_style?: "bold" | "clean" | "box" | "pop" | "karaoke" | "typewriter" | "minimal" | "none";
             /** Clip Length */
             clip_length?: (components["schemas"]["AutoLength"] | components["schemas"]["TargetLength"] | components["schemas"]["RangeLength"]) | null;
             /**
@@ -1362,6 +1734,41 @@ export interface components {
              */
             start?: number;
         };
+        /** EmojiSuggestion */
+        EmojiSuggestion: {
+            /** Emoji */
+            emoji: string;
+            /** Text */
+            text: string;
+            /** Word */
+            word: number;
+        };
+        /**
+         * FontMetricsOut
+         * @description What the preview needs to wrap text exactly as the export does.
+         */
+        FontMetricsOut: {
+            /** Advances */
+            advances: {
+                [key: string]: number;
+            };
+            /** Ascent */
+            ascent: number;
+            /** Complete */
+            complete: boolean;
+            /** Default Advance */
+            default_advance: number;
+            /** Em Scale */
+            em_scale: number;
+            /** Family */
+            family: string;
+            /** File */
+            file: string;
+            /** Units Per Em */
+            units_per_em: number;
+            /** Url */
+            url: string;
+        };
         /** FramingPreviewRequest */
         FramingPreviewRequest: {
             /** End */
@@ -1474,6 +1881,11 @@ export interface components {
              * @enum {string}
              */
             type: "image";
+            /**
+             * Width
+             * @default 432
+             */
+            width?: number;
         };
         /** InspectRequest */
         InspectRequest: {
@@ -1708,7 +2120,7 @@ export interface components {
             /** Id */
             id: string;
             /** Items */
-            items?: (components["schemas"]["TextItem"] | components["schemas"]["StickerItem"] | components["schemas"]["ImageItem"])[];
+            items?: (components["schemas"]["TextItem"] | components["schemas"]["StickerItem"] | components["schemas"]["ImageItem"] | components["schemas"]["ShapeItem"] | components["schemas"]["ProgressItem"])[];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -1724,6 +2136,55 @@ export interface components {
              * @default
              */
             name?: string;
+        };
+        /**
+         * ProgressItem
+         * @description A thin bar along the top or bottom edge that fills from left to right while the item shows.
+         */
+        ProgressItem: {
+            animation?: components["schemas"]["Animations"];
+            /**
+             * Color
+             * @default #FFD60A
+             */
+            color?: string;
+            /** Duration */
+            duration: number;
+            /** Id */
+            id: string;
+            /** Keyframes */
+            keyframes?: {
+                [key: string]: components["schemas"]["Keyframe"][];
+            };
+            /**
+             * Position
+             * @default bottom
+             * @enum {string}
+             */
+            position?: "top" | "bottom";
+            /** Start */
+            start: number;
+            /**
+             * Thickness
+             * @default 12
+             */
+            thickness?: number;
+            /**
+             * Trackcolor
+             * @default #FFFFFF
+             */
+            trackColor?: string;
+            /**
+             * Trackopacity
+             * @default 0.25
+             */
+            trackOpacity?: number;
+            transform?: components["schemas"]["Transform"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "progress";
         };
         /** ProjectDetail */
         ProjectDetail: {
@@ -1848,6 +2309,11 @@ export interface components {
         /** RegistryEntry */
         RegistryEntry: {
             /**
+             * Description
+             * @default
+             */
+            description?: string;
+            /**
              * Hidden
              * @default false
              */
@@ -1858,11 +2324,21 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "transition" | "look" | "effect" | "animation";
+            kind: "transition" | "look" | "effect" | "animation" | "caption" | "font" | "sticker";
+            /** Measured */
+            measured?: number | null;
+            /** Meta */
+            meta?: {
+                [key: string]: string | number | boolean;
+            };
             /** Name */
             name: string;
+            /** Parity Threshold */
+            parity_threshold?: number | null;
             /** Settings */
             settings?: components["schemas"]["Setting"][];
+            /** Slot */
+            slot?: ("in" | "out" | "loop") | null;
             /** Xfade */
             xfade?: string | null;
         };
@@ -2013,6 +2489,85 @@ export interface components {
             /** Running */
             running: boolean;
         };
+        /**
+         * Shadow
+         * @description A hard shadow under the text and its outline, offset in canvas pixels.
+         */
+        Shadow: {
+            /**
+             * Color
+             * @default #000000
+             */
+            color?: string;
+            /**
+             * Opacity
+             * @default 0.6
+             */
+            opacity?: number;
+            /**
+             * X
+             * @default 0
+             */
+            x?: number;
+            /**
+             * Y
+             * @default 6
+             */
+            y?: number;
+        };
+        /**
+         * ShapeItem
+         * @description A drawn shape: lines with round ends, `thickness` pixels wide. `drawOn` draws it in over that many seconds.
+         */
+        ShapeItem: {
+            animation?: components["schemas"]["Animations"];
+            /**
+             * Color
+             * @default #FFD60A
+             */
+            color?: string;
+            /**
+             * Drawon
+             * @default 0
+             */
+            drawOn?: number;
+            /** Duration */
+            duration: number;
+            /**
+             * Height
+             * @default 120
+             */
+            height?: number;
+            /** Id */
+            id: string;
+            /** Keyframes */
+            keyframes?: {
+                [key: string]: components["schemas"]["Keyframe"][];
+            };
+            /**
+             * Shape
+             * @enum {string}
+             */
+            shape: "arrow" | "circle" | "rect" | "underline" | "highlight" | "check" | "cross";
+            /** Start */
+            start: number;
+            /**
+             * Thickness
+             * @default 12
+             */
+            thickness?: number;
+            transform?: components["schemas"]["Transform"];
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "shape";
+            /**
+             * Width
+             * @default 360
+             */
+            width?: number;
+        };
         /** SnapshotOut */
         SnapshotOut: {
             /** Created At */
@@ -2040,6 +2595,11 @@ export interface components {
             keyframes?: {
                 [key: string]: components["schemas"]["Keyframe"][];
             };
+            /**
+             * Size
+             * @default 240
+             */
+            size?: number;
             /** Start */
             start: number;
             transform?: components["schemas"]["Transform"];
@@ -2094,6 +2654,37 @@ export interface components {
             /** Seconds */
             seconds: number;
         };
+        /**
+         * TextBox
+         * @description A box behind the whole text block, with padding and rounded corners. `tail` adds a callout pointer.
+         */
+        TextBox: {
+            /**
+             * Color
+             * @default #000000
+             */
+            color?: string;
+            /**
+             * Opacity
+             * @default 0.75
+             */
+            opacity?: number;
+            /**
+             * Padding
+             * @default 24
+             */
+            padding?: number;
+            /**
+             * Radius
+             * @default 16
+             */
+            radius?: number;
+            /**
+             * Tail
+             * @default false
+             */
+            tail?: boolean;
+        };
         /** TextItem */
         TextItem: {
             animation?: components["schemas"]["Animations"];
@@ -2125,32 +2716,46 @@ export interface components {
              * @enum {string}
              */
             align?: "left" | "center" | "right";
-            /**
-             * Bold
-             * @default false
-             */
-            bold?: boolean;
+            box?: components["schemas"]["TextBox"] | null;
             /**
              * Fill
              * @default #FFFFFF
              */
             fill?: string;
+            /** Fill2 */
+            fill2?: string | null;
             /**
              * Font
-             * @default Anton
+             * @default anton
              */
             font?: string;
             /**
-             * Italic
-             * @default false
+             * Letterspacing
+             * @default 0
              */
-            italic?: boolean;
+            letterSpacing?: number;
+            /**
+             * Lineheight
+             * @default 1.1
+             */
+            lineHeight?: number;
+            shadow?: components["schemas"]["Shadow"] | null;
             /**
              * Size
              * @default 96
              */
             size?: number;
             stroke?: components["schemas"]["Stroke"];
+            /**
+             * Uppercase
+             * @default false
+             */
+            uppercase?: boolean;
+            /**
+             * Width
+             * @default 0.84
+             */
+            width?: number;
         };
         /** TimelineDoc */
         TimelineDoc: {
@@ -2168,10 +2773,10 @@ export interface components {
             markers?: components["schemas"]["Marker"][];
             /**
              * Schemaversion
-             * @default 1
+             * @default 2
              * @constant
              */
-            schemaVersion?: 1;
+            schemaVersion?: 2;
             /** Tracks */
             tracks: (components["schemas"]["VideoTrack"] | components["schemas"]["OverlayTrack"] | components["schemas"]["CaptionsTrack"] | components["schemas"]["AudioTrack"])[];
         };
@@ -2476,6 +3081,252 @@ export interface operations {
             };
         };
     };
+    list_assets_api_assets_get: {
+        parameters: {
+            query: {
+                project_id: number;
+                kind?: ("image" | "font") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_asset_api_assets_post: {
+        parameters: {
+            query: {
+                project_id: number;
+                kind: "image" | "font";
+                filename: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_asset_api_assets__asset_id__delete: {
+        parameters: {
+            query?: {
+                force?: boolean;
+            };
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    asset_file_api_assets__asset_id__file_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    asset_font_metrics_api_assets__asset_id__metrics_get: {
+        parameters: {
+            query?: {
+                chars?: string | null;
+            };
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FontMetricsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_caption_looks_api_caption_looks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptionLookOut"][];
+                };
+            };
+        };
+    };
+    save_caption_look_api_caption_looks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptionLookIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptionLookOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_caption_look_api_caption_looks__name__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CaptionLookOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_clip_api_clips__clip_id__get: {
         parameters: {
             query?: never;
@@ -2560,6 +3411,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClipOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    caption_emoji_api_clips__clip_id__caption_emoji_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmojiSuggestion"][];
                 };
             };
             /** @description Validation Error */
@@ -2889,6 +3775,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaptionLayout"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    emoji_file_api_emoji__cp__webp_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                cp: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    font_metrics_api_fonts__file__metrics_get: {
+        parameters: {
+            query?: {
+                chars?: string | null;
+            };
+            header?: never;
+            path: {
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FontMetricsOut"];
                 };
             };
             /** @description Validation Error */

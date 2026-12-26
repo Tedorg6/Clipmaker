@@ -20,8 +20,25 @@ class Unreadable(ValueError):
     """Not a timeline document, or a broken one."""
 
 
-# version N -> function that turns a version-N document into version N+1. Empty while there is only 1.
-UPGRADES: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {}
+def _v1_to_v2(doc: dict[str, Any]) -> dict[str, Any]:
+    """Version 2 adds text styling, shapes, progress bars and caption editing; all new fields have defaults.
+    Text styles lose bold and italic (the video fonts come in one weight each, so they did nothing)."""
+    for track in doc.get("tracks", []):
+        if track.get("kind") != "overlay":
+            continue
+        for item in track.get("items", []):
+            style = item.get("style")
+            if isinstance(style, dict):
+                style.pop("bold", None)
+                style.pop("italic", None)
+                if style.get("font") == "Anton":
+                    style["font"] = "anton"
+    doc["schemaVersion"] = 2
+    return doc
+
+
+# version N -> function that turns a version-N document into version N+1.
+UPGRADES: dict[int, Callable[[dict[str, Any]], dict[str, Any]]] = {1: _v1_to_v2}
 
 
 def upgrade(data: Any) -> dict[str, Any]:

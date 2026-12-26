@@ -3,13 +3,15 @@
 `compile_export` is a pure function. Everything it needs comes in as arguments: the document, what each
 file is (MediaInfo), where the face finder put the crop for each main-track clip (CropPlan), the
 transcript for the captions, and the encoder settings. It returns the arguments, the filter graph and
-the small files the command reads (graph.txt, captions.ass, crop*.cmd); the caller writes those into
-the job's temp folder and runs ffmpeg there. Golden-file tests in tests/test_compiler.py pin the output.
+the small files the command reads (graph.txt, captions.ass, overlay*.ass, crop*.cmd) and the font files the
+ASS files use; the caller writes those into the job's temp folder (fonts into its "fonts" folder) and runs
+ffmpeg there. Golden-file tests in tests/test_compiler.py pin the output.
 
 Each main-track clip gets its own input, cut with input seeking (-ss/-t before -i, which is frame
 exact when re-encoding). Its picture is framed (crop, Fit over a blurred copy, or two people stacked),
-then sped up or slowed down. Clips are joined end to end, or with an xfade transition. Captions are
-burned in last, through an ASS file and libass with the bundled fonts. The sound of each clip is
+then sped up or slowed down. Clips are joined end to end, or with an xfade transition. Text, shapes,
+stickers and pictures go on next, bottom to top (overlay_export.py), and captions last, through ASS files
+and libass with the same font files the preview loads; emoji are always overlaid as pictures. The sound of each clip is
 resampled to 48 kHz first, joined the same way (with 10 ms fades at plain cuts so they don't click),
 mixed with music and sound effects at full level (amix normalize=0) and finished with two-pass loudnorm.
 """
@@ -23,8 +25,9 @@ from typing import Optional
 
 from backend import config
 from backend.models import CaptionLayout, CaptionStyle, CropKey, CropPlan, CropSegment, MediaInfo, Transcript, Word
-from backend.timeline import registry
-from backend.timeline.document import AudioItem, AudioTrack, CaptionsTrack, OverlayTrack, TimelineDoc, VideoItem
+from backend.services import fonts as fontlib
+from backend.timeline import overlay_export, registry
+from backend.timeline.document import AudioItem, AudioTrack, CaptionsTrack, TimelineDoc, VideoItem
 from backend.timeline.migrate import caption_style
 
 CUT_FADE = 0.01  # seconds of fade out and in at a plain cut, so the sound doesn't click
@@ -53,6 +56,8 @@ class Context:
     ffmpeg_major: int = 6
     tonemap: Optional[str] = None  # the HDR-to-SDR filter chain, if this ffmpeg has one
     has_eq: bool = True
+    fonts: dict[str, fontlib.FontChoice] = field(default_factory=dict)  # font asset id -> the imported font
+    image_sizes: dict[str, tuple[int, int]] = field(default_factory=dict)  # image asset id -> width, height
 
 
 @dataclass
@@ -61,6 +66,7 @@ class Command:
     graph: str
     files: dict[str, str] = field(default_factory=dict)  # name -> text, written next to the output first
     duration: float = 0.0
+    fonts: set[Path] = field(default_factory=set)  # font files the ASS files use: copy them into fonts_dir
 
 
 # --- small helpers ------------------------------------------------------------------------------------
@@ -241,15 +247,25 @@ def timeline_words(doc: TimelineDoc, transcript: Transcript, asset: str) -> tupl
     """The words heard in the export, on timeline time, and where each one sits in the real transcript.
 
     A word belongs to a clip when its middle is inside the clip's part of the source. A word used by two
-    clips (the same moment twice) appears twice."""
+    clips (the same moment twice) appears twice. Words retimed in the caption editor use their new times."""
     words: list[Word] = []
     origin: dict[int, int] = {}
+    track = doc.captions()
+    retimed = track.word_times if track else {}
+    source = list(transcript.words)
+    if retimed:
+        source = [w.model_copy(update={"start": retimed[str(i)][0], "end": retimed[str(i)][1]}) if str(i) in retimed else w
+                  for i, w in enumerate(source)]
+    order = sorted(range(len(source)), key=lambda i: source[i].start) if retimed else range(len(source))
     for item in doc.main().items:
         if item.asset_id != asset:
             continue
-        for i, w in enumerate(transcript.words):
+        for i in order:
+            w = source[i]
             mid = (w.start + w.end) / 2
             if mid > item.source_out:
+                if retimed:
+                    continue
                 break
             if mid < item.source_in:
                 continue
@@ -260,19 +276,27 @@ def timeline_words(doc: TimelineDoc, transcript: Transcript, asset: str) -> tupl
     return Transcript(language=transcript.language, words=words), origin
 
 
+def caption_font(doc: TimelineDoc, ctx: Context, lay: CaptionLayout) -> fontlib.FontChoice:
+    """The font file the captions are drawn with."""
+    if lay.font_asset and lay.font_asset in ctx.fonts:
+        return ctx.fonts[lay.font_asset]
+    return fontlib.FontChoice(lay.font_family, lay.font_file, lay.font_bold)
+
+
 def caption_files(doc: TimelineDoc, ctx: Context) -> tuple[Optional[str], Optional[CaptionLayout]]:
     """The ASS file for the captions track, or None when there are no captions to show."""
     from backend.pipeline import captions
 
     if ctx.transcript is None:
         return None, None
-    lay, style = caption_layout(doc, ctx.transcript, ctx.caption_asset)
+    lay, style = caption_layout(doc, ctx.transcript, ctx.caption_asset, ctx.fonts)
     if lay is None or not lay.groups:
         return None, None
     return captions.build_ass(lay, style), lay
 
 
-def caption_layout(doc: TimelineDoc, transcript: Transcript, asset: str = "src") -> tuple[Optional[CaptionLayout], CaptionStyle]:
+def caption_layout(doc: TimelineDoc, transcript: Transcript, asset: str = "src",
+                   imported: Optional[dict[str, fontlib.FontChoice]] = None) -> tuple[Optional[CaptionLayout], CaptionStyle]:
     """Where every caption sits and when, on timeline time: the export draws this, the editor's preview too."""
     from backend.pipeline import captions
 
@@ -281,8 +305,72 @@ def caption_layout(doc: TimelineDoc, transcript: Transcript, asset: str = "src")
     if track is None or style.preset == "none":
         return None, style
     words, origin = timeline_words(doc, transcript, asset)
+    by_source: dict[int, list[int]] = {}
+    for n, i in origin.items():
+        by_source.setdefault(i, []).append(n)
     edits = {str(n): track.word_edits[str(i)] for n, i in origin.items() if str(i) in track.word_edits}
-    return captions.layout(words, 0.0, doc.duration, doc.canvas.width, doc.canvas.height, style, edits), style
+    breaks = {n for i in track.breaks for n in by_source.get(i, [])}
+    joins = {n for i in track.joins for n in by_source.get(i, [])}
+    font, font_asset = None, None
+    if style.font:
+        vf = fontlib.VIDEO_FONTS.get(style.font)
+        if vf is not None:
+            font = fontlib.FontChoice(vf.family, vf.file, vf.bold)
+        elif imported and style.font in imported:
+            font, font_asset = imported[style.font], style.font
+    lay = captions.layout(words, 0.0, doc.duration, doc.canvas.width, doc.canvas.height, style, edits, breaks, joins, font)
+    if font_asset and lay.font_file == font.file:
+        lay.font_asset = font_asset
+    lay.emoji = caption_emoji(lay, {n: track.emoji[str(i)] for n, i in origin.items() if track.emoji.get(str(i))})
+    lay.sources = {str(n): i for n, i in origin.items()}
+    return lay, style
+
+
+EMOJI_SIZE = 1.25  # an emoji over a caption is this many times the caption's line height
+
+
+def caption_emoji(lay: CaptionLayout, picked: dict[int, str]) -> list:
+    """Emoji above their captions: from the word on, until the next emoji in that caption or its end."""
+    from backend.models import CaptionEmoji
+    from backend.services import emoji
+
+    out: list[CaptionEmoji] = []
+    W, H = lay.width, lay.height
+    cx = (lay.margin_l + (W - lay.margin_r)) / 2
+    for g in lay.groups:
+        lines = len(g.lines)
+        if lay.alignment == 8:
+            top = lay.margin_v
+        elif lay.alignment == 5:
+            top = H / 2 - lines * g.font_size / 2
+        else:
+            top = H - lay.margin_v - lines * g.font_size
+        size = EMOJI_SIZE * g.font_size
+        mine = [(n, s) for n, s, _ in g.word_times if n in picked and emoji.file_for(picked[n])]
+        for k, (n, start) in enumerate(mine):
+            end = mine[k + 1][1] if k + 1 < len(mine) else g.end
+            if end - start < 0.05:
+                continue
+            ch = emoji.normalize(picked[n])
+            cp = emoji.file_for(ch).stem  # type: ignore[union-attr]
+            out.append(CaptionEmoji(word=n, char=ch, cp=cp, x=round(cx, 2), y=round(top - size * 0.6, 2),
+                                    size=round(size, 2), start=start, end=end))
+    return out
+
+
+def caption_pictures(doc: TimelineDoc, lay: Optional[CaptionLayout]) -> list[overlay_export.Picture]:
+    """The caption emoji as pictures that pop in (the preview builds the same items from the layout)."""
+    from backend.timeline.document import Animation, Animations, StickerItem, Transform
+
+    if lay is None:
+        return []
+    out = []
+    for k, e in enumerate(lay.emoji):
+        item = StickerItem(id=f"caption-emoji-{k}", start=e.start, duration=e.end - e.start, emoji=e.char, size=e.size,
+                           transform=Transform(x=e.x / lay.width, y=e.y / lay.height),
+                           animation=Animations(**{"in": Animation(id="pop", duration=0.15)}))
+        out.append(overlay_export.picture(item, doc, {}, {}))
+    return out
 
 
 # --- the command --------------------------------------------------------------------------------------
@@ -292,8 +380,8 @@ def unsupported(doc: TimelineDoc) -> list[str]:
     """Parts of the document that later milestones add to the export. Named, so the editor can say why."""
     out: list[str] = []
     for t in doc.tracks:
-        if isinstance(t, OverlayTrack) and t.items and not t.hidden:
-            out.append("text, stickers and pictures")
+        if getattr(t, "kind", "") == "overlay" and not t.hidden and any(sum(len(k) for k in it.keyframes.values()) for it in t.items):
+            out.append("keyframed motion")
         if isinstance(t, AudioTrack):
             if any(i.duck.enabled for i in t.items):
                 out.append("music that gets quieter under speech")
@@ -348,6 +436,12 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
         if asset not in ctx.files:
             raise CompileError(f"the file for {asset!r} is missing")
         inputs.extend(["-ss", _t(start), "-t", _t(length), "-i", str(ctx.files[asset])])
+        n_in += 1
+        return n_in - 1
+
+    def add_picture(path: Path, length: float) -> int:
+        nonlocal n_in
+        inputs.extend(["-loop", "1", "-framerate", f"{fps:.6g}", "-t", _t(length), "-i", str(path)])
         n_in += 1
         return n_in - 1
 
@@ -439,11 +533,42 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
     chains.append(f"{voice}{loudnorm(measured)}[aout]")
 
     video = join(video_labels, "v")
-    ass, _ = caption_files(doc, ctx)
+    font_files: set[Path] = set()
+    fontsdir = filter_path(ctx.fonts_dir)
+    try:
+        layers = overlay_export.plan(doc, ctx.files, ctx.image_sizes, ctx.fonts)
+    except overlay_export.OverlayError as exc:
+        raise CompileError(str(exc)) from exc
+    files.update(layers.files)
+    font_files |= layers.fonts
+    W, H = doc.canvas.width, doc.canvas.height
+    for k, ps in enumerate(layers.passes):
+        out = f"ov{k}"
+        if isinstance(ps, overlay_export.AssPass):
+            chains.append(f"{video}ass=filename={ps.name}:fontsdir={fontsdir}[{out}]")
+        elif isinstance(ps, overlay_export.PicturePass):
+            n = add_picture(ps.pic.file, ps.pic.mo.end - ps.pic.mo.start + 0.1)
+            chains += overlay_export.picture_chain(ps.pic, f"[{n}:v:0]", out, video, fps)
+        else:
+            # A gradient fill: the bands and the letters are drawn on black, then the bands are painted
+            # onto the picture through the letters.
+            src = f"color=c=black:s={W}x{H}:r={fps:.6g}:d={duration:.6f}"
+            chains.append(f"{src},ass=filename={ps.bands}:fontsdir={fontsdir},format=gbrp[gb{k}]")
+            chains.append(f"{src},ass=filename={ps.mask}:fontsdir={fontsdir},format=gbrp[gm{k}]")
+            chains.append(f"{video}format=gbrp[gv{k}]")
+            chains.append(f"[gv{k}][gb{k}][gm{k}]maskedmerge[{out}]")
+        video = f"[{out}]"
+    ass, lay = caption_files(doc, ctx)
     if ass is not None:
         files["captions.ass"] = ass
-        chains.append(f"{video}ass=filename=captions.ass:fontsdir={filter_path(ctx.fonts_dir)}[capt]")
+        if lay is not None:
+            font_files.add(caption_font(doc, ctx, lay).path)
+        chains.append(f"{video}ass=filename=captions.ass:fontsdir={fontsdir}[capt]")
         video = "[capt]"
+        for k, pic in enumerate(caption_pictures(doc, lay)):
+            n = add_picture(pic.file, pic.mo.end - pic.mo.start + 0.1)
+            chains += overlay_export.picture_chain(pic, f"[{n}:v:0]", f"ce{k}", video, fps)
+            video = f"[ce{k}]"
     chains.append(f"{video}format=yuv420p[vout]")
 
     graph = ";\n".join(chains)
@@ -453,7 +578,7 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
     args = [*inputs, *_graph_arg(ctx), "-map", "[vout]", "-map", "[aout]", *encoder.video,
             "-c:a", "aac", "-b:a", encoder.audio_bitrate, "-ar", "48000", "-ac", "2",
             "-pix_fmt", "yuv420p", *color, "-t", _t(duration), "-map_metadata", "-1", "-movflags", "+faststart", output]
-    return Command(args=args, graph=graph, files=files, duration=duration)
+    return Command(args=args, graph=graph, files=files, duration=duration, fonts=font_files)
 
 
 def _graph_arg(ctx: Context) -> list[str]:

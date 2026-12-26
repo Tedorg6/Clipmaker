@@ -1,0 +1,256 @@
+"""Pictures and fonts the user imports: checked, stored in the project's assets folder, and found again at export.
+
+Every file is checked before it is kept. A picture must really be a PNG, JPEG or WebP (by its first bytes, not
+its name), no bigger than 8192 pixels a side, and must decode; it is then written again as a plain PNG, which
+keeps transparency and drops everything else in the file (camera details, location, comments). A font is read
+with the careful parser in fonts.py and kept as it is; a broken one is refused with the reason.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+import struct
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Optional
+
+from backend import db
+from backend.services import fonts, storage
+
+MAX_IMAGE_BYTES = 25 * 1024**2
+MAX_IMAGE_SIDE = 8192
+MAX_IMAGE_PIXELS = 40_000_000
+MAX_FONT_BYTES = fonts.MAX_FONT_BYTES
+FONT_NOTE = "Imported by you. Use fonts whose license allows them in videos you publish."
+IMAGE_NOTE = "Imported by you. Use pictures you own or have permission to use."
+
+
+class AssetError(ValueError):
+    """A file that can't be used, with the reason in plain words."""
+
+
+# --- pictures ------------------------------------------------------------------------------------------
+
+def sniff_image(data: bytes) -> Optional[str]:
+    """png, jpeg or webp, from the file's first bytes; None for anything else."""
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if data.startswith(b"\xff\xd8\xff"):
+        return "jpeg"
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def image_size(data: bytes, kind: str) -> tuple[int, int]:
+    """Width and height from the file's header, read before decoding so a huge picture is refused cheaply."""
+    try:
+        if kind == "png":
+            if data[12:16] != b"IHDR":
+                raise AssetError("the picture is damaged")
+            return struct.unpack(">II", data[16:24])
+        if kind == "webp":
+            chunk = data[12:16]
+            if chunk == b"VP8 ":
+                w, h = struct.unpack("<HH", data[26:30])
+                return w & 0x3FFF, h & 0x3FFF
+            if chunk == b"VP8L":
+                b = int.from_bytes(data[21:25], "little")
+                return (b & 0x3FFF) + 1, ((b >> 14) & 0x3FFF) + 1
+            if chunk == b"VP8X":
+                return int.from_bytes(data[24:27], "little") + 1, int.from_bytes(data[27:30], "little") + 1
+            raise AssetError("the picture is damaged")
+        # JPEG: walk the markers to the frame header.
+        i = 2
+        while i + 9 < len(data):
+            if data[i] != 0xFF:
+                raise AssetError("the picture is damaged")
+            marker = data[i + 1]
+            if marker in (0xD8, 0x01) or 0xD0 <= marker <= 0xD7:
+                i += 2
+                continue
+            length = struct.unpack(">H", data[i + 2:i + 4])[0]
+            if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
+                h, w = struct.unpack(">HH", data[i + 5:i + 9])
+                return w, h
+            i += 2 + length
+        raise AssetError("the picture is damaged")
+    except struct.error:
+        raise AssetError("the picture is damaged") from None
+
+
+def clean_image(data: bytes) -> tuple[bytes, int, int, bool]:
+    """Check a picture and write it again as a PNG. Returns the PNG, its size and whether it has transparency."""
+    if len(data) > MAX_IMAGE_BYTES:
+        raise AssetError("the picture is too big (the limit is 25 MB)")
+    kind = sniff_image(data)
+    if kind is None:
+        raise AssetError("that isn't a PNG, JPEG or WebP picture")
+    w, h = image_size(data, kind)
+    if w < 1 or h < 1:
+        raise AssetError("the picture is damaged")
+    if w > MAX_IMAGE_SIDE or h > MAX_IMAGE_SIDE or w * h > MAX_IMAGE_PIXELS:
+        raise AssetError(f"the picture is too large ({w} x {h}); the limit is {MAX_IMAGE_SIDE} pixels a side")
+    import cv2
+    import numpy as np
+
+    img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_UNCHANGED)
+    if img is None or img.size == 0:
+        raise AssetError("the picture is damaged")
+    if img.shape[0] != h or img.shape[1] != w:
+        h, w = img.shape[:2]
+    if img.dtype != np.uint8:
+        img = (img / 257).astype(np.uint8) if img.dtype == np.uint16 else img.astype(np.uint8)
+    if img.ndim == 2:
+        img = cv2.cvtColor(img, cv2.COLOR_GRAY2BGR)
+    elif img.shape[2] == 2:
+        gray, alpha = img[:, :, 0], img[:, :, 1]
+        img = cv2.merge([gray, gray, gray, alpha])
+    alpha = img.shape[2] == 4 and bool((img[:, :, 3] < 255).any())
+    if img.shape[2] == 4 and not alpha:
+        img = img[:, :, :3]
+    ok, png = cv2.imencode(".png", img, [cv2.IMWRITE_PNG_COMPRESSION, 6])
+    if not ok:
+        raise AssetError("the picture couldn't be saved")
+    return png.tobytes(), w, h, alpha
+
+
+# --- fonts ---------------------------------------------------------------------------------------------
+
+def check_font(data: bytes) -> fonts._Metrics:
+    try:
+        m = fonts.parse_font(data)
+    except fonts.FontError as exc:
+        raise AssetError(str(exc)) from None
+    if not m.family:
+        raise AssetError("the font has no name inside it, so it can't be used in a video")
+    if len(m.cmap) < 20:
+        raise AssetError("the font has almost no letters in it")
+    return m
+
+
+# --- storage -------------------------------------------------------------------------------------------
+
+@dataclass
+class Stored:
+    id: int
+    kind: str
+    name: str
+    path: Path
+    size_bytes: int
+    license_note: str
+    created_at: float
+    width: int = 0
+    height: int = 0
+    transparent: bool = False
+    family: str = ""
+
+
+def folder(project: dict) -> Path:
+    d = storage.project_dir(project) / "assets"
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+def add(conn: sqlite3.Connection, project: dict, kind: str, filename: str, data: bytes) -> Stored:
+    """Check and keep an imported picture or font. The same file twice gives the first one back."""
+    stem = storage.safe_filename(Path(filename).stem or kind, 60) or kind
+    meta: dict = {}
+    if kind == "image":
+        body, w, h, alpha = clean_image(data)
+        ext, note = ".png", IMAGE_NOTE
+        meta = {"width": w, "height": h, "transparent": alpha}
+    elif kind == "font":
+        m = check_font(data)
+        body = data
+        ext, note = (".otf" if data[:4] == b"OTTO" else ".ttf"), FONT_NOTE
+        meta = {"family": m.family}
+    else:
+        raise AssetError("only pictures and fonts can be imported here")
+    digest = hashlib.sha256(body).hexdigest()
+    row = conn.execute("SELECT * FROM assets WHERE project_id=? AND kind=? AND sha256=?", (project["id"], kind, digest)).fetchone()
+    if row is not None and Path(row["path"]).is_file():
+        return stored(dict(row))
+    cur = conn.execute(
+        "INSERT INTO assets(project_id, kind, name, path, size_bytes, sha256, source, license_note, created_at)"
+        " VALUES(?, ?, ?, '', ?, ?, 'import', ?, ?)",
+        (project["id"], kind, (Path(filename).stem or kind)[:120], len(body), digest, json.dumps({"note": note, **meta}), db.now()),
+    )
+    aid = int(cur.lastrowid)
+    path = folder(project) / f"{aid}-{stem}{ext}"
+    path.write_bytes(body)
+    conn.execute("UPDATE assets SET path=? WHERE id=?", (str(path), aid))
+    return stored(dict(conn.execute("SELECT * FROM assets WHERE id=?", (aid,)).fetchone()))
+
+
+def stored(row: dict) -> Stored:
+    meta = db.loads(row.get("license_note"), {}) or {}
+    if not isinstance(meta, dict):
+        meta = {"note": str(row.get("license_note") or "")}
+    return Stored(id=row["id"], kind=row["kind"], name=row["name"], path=Path(row["path"]), size_bytes=row["size_bytes"],
+                  license_note=meta.get("note", ""), created_at=row["created_at"], width=int(meta.get("width", 0)),
+                  height=int(meta.get("height", 0)), transparent=bool(meta.get("transparent", False)), family=meta.get("family", ""))
+
+
+def get(conn: sqlite3.Connection, asset_id: int, project_id: Optional[int] = None) -> Optional[Stored]:
+    row = conn.execute("SELECT * FROM assets WHERE id=?", (asset_id,)).fetchone()
+    if row is None or (project_id is not None and row["project_id"] not in (None, project_id)):
+        return None
+    s = stored(dict(row))
+    proj = conn.execute("SELECT * FROM projects WHERE id=?", (row["project_id"],)).fetchone() if row["project_id"] else None
+    root = storage.project_dir(dict(proj)) / "assets" if proj else None
+    if root is None or not storage.is_inside(s.path.resolve(), root.resolve()) or not s.path.is_file():
+        return None
+    return s
+
+
+def listing(conn: sqlite3.Connection, project_id: int, kind: Optional[str] = None) -> list[Stored]:
+    q = "SELECT * FROM assets WHERE project_id=? AND source='import'" + (" AND kind=?" if kind else "") + " ORDER BY created_at DESC"
+    rows = conn.execute(q, (project_id, kind) if kind else (project_id,)).fetchall()
+    return [s for s in (get(conn, r["id"], project_id) for r in rows) if s is not None]
+
+
+def users(conn: sqlite3.Connection, asset_id: int) -> list[int]:
+    """Clips whose saved edit uses this asset."""
+    out = []
+    for row in conn.execute("SELECT clip_id, document FROM timelines"):
+        doc = db.loads(row["document"], {}) or {}
+        for a in (doc.get("assets") or {}).values():
+            if isinstance(a, dict) and a.get("source") == "library" and a.get("libraryId") == asset_id:
+                out.append(row["clip_id"])
+                break
+    return out
+
+
+def remove(conn: sqlite3.Connection, s: Stored) -> None:
+    conn.execute("DELETE FROM assets WHERE id=?", (s.id,))
+    s.path.unlink(missing_ok=True)
+
+
+# --- at export and in the preview ----------------------------------------------------------------------
+
+@dataclass
+class Resolved:
+    files: dict  # document asset key -> file (pictures)
+    sizes: dict  # document asset key -> (width, height)
+    fonts: dict  # document asset key -> FontChoice
+
+
+def resolve(conn: sqlite3.Connection, doc, project_id: int) -> Resolved:
+    """The files a document's imported pictures and fonts point to. Missing ones are left out: the export then
+    names what's missing."""
+    out = Resolved({}, {}, {})
+    for key, a in doc.assets.items():
+        if a.source != "library" or a.library_id is None or a.kind not in ("image", "font"):
+            continue
+        s = get(conn, a.library_id, project_id)
+        if s is None or s.kind != a.kind:
+            continue
+        if a.kind == "image":
+            out.files[key] = s.path
+            out.sizes[key] = (s.width, s.height)
+        else:
+            out.fonts[key] = fonts.FontChoice(s.family, s.path.name, False, folder=s.path.parent)
+    return out

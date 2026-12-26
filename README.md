@@ -40,6 +40,12 @@ two pieces adds a crossfade or another transition. Click the captions lane for c
 **Settings on the right:** with nothing selected, the clip's title, shape and background; with a piece
 selected, its framing, timing, speed and sound; with captions selected, the style, place, size, colors
 and spelling of each word. Drag the picture to place it yourself.
+**Text** adds a title, subtitle, label, callout, lower third, hook or quote at the playhead (or press
+**T**); drag it on the preview, turn and resize it by its handles, double-click to type, and choose its
+font, colours and how it comes in and goes out. **Stickers** has 500 emoji, shapes, a progress bar and
+your own pictures. **Captions** sets the style (karaoke, typewriter and more), font, colours and place,
+suggests emoji for you to keep or drop, and saves a look to use again. **Words** shows what was said:
+select words and press **Delete** to cut them from the video (Delete again brings them back).
 Every change is saved a moment later, and **Undo** goes back step by step (**History** lists them and
 keeps restore points). **Export clip** makes the new video, then **Download** it.
 Keys: Space plays, ← → step a frame (Shift: a second), ↑ ↓ jump between cuts, S splits, Delete removes,
@@ -82,3 +88,10 @@ ClipMaker explains each problem it knows about, with a button for what to do nex
 
 To update, download the new version and move the `data` folder from the old one into it. To remove
 ClipMaker, delete this folder; your projects are in its `data` folder.
+
+## Thanks
+
+The video fonts are Anton, Archivo Black, Bricolage Grotesque, DM Serif Display, Inter, Montserrat and
+Noto Sans (SIL Open Font License) and Permanent Marker (Apache 2.0). The stickers are Noto Emoji
+(Apache 2.0). Icons are Lucide (ISC); the face finder is OpenCV's YuNet. The full licenses are in
+**Settings > About** and in `backend/assets/licenses`.

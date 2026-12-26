@@ -5,11 +5,12 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 from backend import db
 from backend.api.common import fail, get_clip_row, get_project_row
 from backend.models import CaptionLayout, Out
+from backend.services import assets
 from backend.timeline import registry, store, upgrade
 from backend.timeline.document import TimelineDoc
 
@@ -138,11 +139,99 @@ def timeline_captions(clip_id: int, body: CaptionsRequest) -> Optional[CaptionLa
     transcript = runner.load_transcript(storage.project_dir(project))
     if transcript is None:
         raise fail("unexpected", status=404, message="There's no transcript for this video yet.")
-    lay, _ = compiler.caption_layout(doc, transcript, "src")
+    with db.db() as conn:
+        found = assets.resolve(conn, doc, project["id"])
+    lay, _ = compiler.caption_layout(doc, transcript, "src", found.fonts)
     return lay  # None when the captions are off
+
+
+class EmojiSuggestion(Out):
+    word: int  # word number in the video's transcript
+    text: str
+    emoji: str
+
+
+@router.post("/clips/{clip_id}/caption-emoji", response_model=list[EmojiSuggestion])
+def caption_emoji(clip_id: int, body: CaptionsRequest) -> list[EmojiSuggestion]:
+    """Emoji that fit the words of an (unsaved) document, at most one every 2.5 seconds. Nothing changes until
+    the editor applies the ones the user keeps."""
+    from backend.pipeline import runner
+    from backend.services import emoji, storage
+
+    try:
+        doc = upgrade.load(body.document)
+    except (upgrade.Unreadable, upgrade.TooNew, ValidationError) as exc:
+        raise fail("timeline_invalid", status=422, message=_reason(exc))
+    with db.db() as conn:
+        clip = get_clip_row(conn, clip_id)
+        project = get_project_row(conn, clip["project_id"])
+    transcript = runner.load_transcript(storage.project_dir(project))
+    if transcript is None:
+        return []
+    track = doc.captions()
+    edits = track.word_edits if track else {}
+    spans = [(it.source_in, it.source_out) for it in doc.main().items]
+    out: list[EmojiSuggestion] = []
+    last = -1e9
+    for i, w in enumerate(transcript.words):
+        mid = (w.start + w.end) / 2
+        if not any(a <= mid <= b for a, b in spans) or w.start - last < 2.5:
+            continue
+        text = edits.get(str(i), w.text)
+        pick = emoji.suggest_for(text)
+        if pick:
+            out.append(EmojiSuggestion(word=i, text=text, emoji=pick))
+            last = w.start
+    return out
+
+
+class CaptionLookIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40)
+    style: dict
+
+
+class CaptionLookOut(Out):
+    name: str
+    style: dict
+
+
+def _looks() -> list[dict]:
+    v = db.get_setting("caption_looks")
+    return v if isinstance(v, list) else []
+
+
+@router.get("/caption-looks", response_model=list[CaptionLookOut])
+def list_caption_looks() -> list[CaptionLookOut]:
+    """Caption looks the user saved, to use on any clip."""
+    return [CaptionLookOut(**x) for x in _looks()]
+
+
+@router.post("/caption-looks", response_model=list[CaptionLookOut])
+def save_caption_look(body: CaptionLookIn) -> list[CaptionLookOut]:
+    from backend.timeline.document import CaptionStyleDoc
+
+    try:
+        style = CaptionStyleDoc.model_validate(body.style).model_dump(by_alias=True)
+    except ValidationError as exc:
+        raise fail("timeline_invalid", status=422, message=_reason(exc))
+    name = body.name.strip()
+    looks = [x for x in _looks() if x.get("name") != name]
+    if len(looks) >= 30:
+        raise fail("unexpected", message="You can keep 30 caption looks. Delete one first.")
+    looks.append({"name": name, "style": style})
+    db.set_setting("caption_looks", looks)
+    return [CaptionLookOut(**x) for x in looks]
+
+
+@router.delete("/caption-looks/{name}", response_model=list[CaptionLookOut])
+def delete_caption_look(name: str) -> list[CaptionLookOut]:
+    looks = [x for x in _looks() if x.get("name") != name]
+    db.set_setting("caption_looks", looks)
+    return [CaptionLookOut(**x) for x in looks]
 
 
 @router.get("/registry", response_model=list[registry.RegistryEntry])
 def get_registry() -> list[registry.RegistryEntry]:
-    """Transitions (and later looks, effects and text animations) the editor can offer."""
+    """Everything the editor can offer: transitions, text animations, caption styles, fonts and stickers (later
+    looks and effects too). Entries whose preview doesn't match the export closely enough come marked hidden."""
     return registry.public()

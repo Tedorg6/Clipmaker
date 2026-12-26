@@ -15,7 +15,7 @@ function item(id: string, sourceIn: number, sourceOut: number): VideoItem {
 
 function laidDoc(...items: VideoItem[]): Doc {
   const d: Doc = {
-    schemaVersion: 1, canvas: { width: 1080, height: 1920, fps: 30, background: { type: "blur", color: "#000000", color2: "#000000", assetId: null } },
+    schemaVersion: 2, canvas: { width: 1080, height: 1920, fps: 30, background: { type: "blur", color: "#000000", color2: "#000000", assetId: null } },
     duration: 0, assets: { src: { kind: "video", source: "project", libraryId: null, name: null } },
     tracks: [{ id: "t-main", kind: "video", main: true, name: "Video", hidden: false, locked: false, muted: false, items }],
     markers: [],

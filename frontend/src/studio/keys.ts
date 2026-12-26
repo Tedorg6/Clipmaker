@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { mainTrack } from "./doc";
 import { duplicateItem, newId, removeItems, split } from "./ops";
+import { addText, duplicateLayer, findLayer, isLayer, removeLayers, TEXT_PRESETS, updateLayer } from "./overlay-ops";
 import type { PreviewEngine } from "./preview/engine";
 import { redo, undo, type EditorStore } from "./store";
 
@@ -23,12 +24,28 @@ export function splitAtPlayhead(store: EditorStore, engine: PreviewEngine | null
 }
 
 export function deleteSelected(store: EditorStore): void {
-  const sel = store.getState().selection.filter((s) => s !== "captions");
+  const all0 = store.getState().selection.filter((s) => s !== "captions");
+  const doc0 = store.getState().doc;
+  const layers = all0.filter((id) => isLayer(doc0, id));
+  if (layers.length) {
+    store.getState().edit(layers.length > 1 ? "Deleted layers" : "Deleted a layer", (d) => void removeLayers(d, layers));
+    store.getState().select(all0.filter((id) => !layers.includes(id)));
+    return;
+  }
+  const sel = all0;
   if (!sel.length) return;
   const all = mainTrack(store.getState().doc).items.length;
   if (sel.length >= all) return; // a clip keeps at least one piece
   store.getState().edit(sel.length > 1 ? "Deleted pieces" : "Deleted a piece", (d) => void removeItems(d, sel));
   store.getState().select([]);
+}
+
+/** The one selected layer that can be moved (not a progress bar, not on a locked track). */
+function layerSelected(store: EditorStore): string | null {
+  const sel = store.getState().selection;
+  if (sel.length !== 1) return null;
+  const f = findLayer(store.getState().doc, sel[0]);
+  return f && !f.track.locked && f.item.type !== "progress" ? f.item.id : null;
 }
 
 export function useShortcuts(store: EditorStore, engine: PreviewEngine | null, onCantSplit: () => void): void {
@@ -48,6 +65,13 @@ export function useShortcuts(store: EditorStore, engine: PreviewEngine | null, o
         const sel = store.getState().selection.filter((s) => s !== "captions");
         if (sel.length !== 1) return;
         e.preventDefault();
+        if (isLayer(store.getState().doc, sel[0])) {
+          store.getState().edit("Duplicated a layer", (d) => {
+            const id = duplicateLayer(d, sel[0]);
+            if (id) store.getState().select([id]);
+          });
+          return;
+        }
         store.getState().edit("Duplicated a piece", (d) => {
           const id = duplicateItem(d, sel[0], newId(d, "v"));
           if (id) store.getState().select([id]);
@@ -58,7 +82,29 @@ export function useShortcuts(store: EditorStore, engine: PreviewEngine | null, o
       const target = e.target as HTMLElement | null;
       const role = target?.getAttribute?.("role") ?? "";
       const onControl = !!target && (target.tagName === "BUTTON" || target.tagName === "A" || ["radio", "tab", "checkbox", "switch", "menuitem", "menuitemradio"].includes(role));
+      // A layer is selected: arrows nudge it 1 pixel (10 with Shift) instead of moving the playhead.
+      const layer = layerSelected(store);
+      if (layer && key.startsWith("Arrow") && !["slider", "radio", "tab", "menuitem", "menuitemradio", "listbox", "option"].includes(role)) {
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx = key === "ArrowLeft" ? -step : key === "ArrowRight" ? step : 0;
+        const dy = key === "ArrowUp" ? -step : key === "ArrowDown" ? step : 0;
+        store.getState().edit("Nudged a layer", (d) => updateLayer(d, layer, (it) => {
+          it.transform.x = Math.round(((it.transform.x * d.canvas.width + dx) / d.canvas.width) * 1e5) / 1e5;
+          it.transform.y = Math.round(((it.transform.y * d.canvas.height + dy) / d.canvas.height) * 1e5) / 1e5;
+        }), `nudge-${layer}`);
+        return;
+      }
       switch (key) {
+        case "t":
+        case "T": {
+          e.preventDefault();
+          const t = engine?.time ?? store.getState().playhead;
+          let id = "";
+          store.getState().edit("Added a text", (d) => void (id = addText(d, TEXT_PRESETS[0], t)));
+          if (id) store.getState().select([id]);
+          return;
+        }
         case " ":
           if (onControl || role === "button") return;
           e.preventDefault();

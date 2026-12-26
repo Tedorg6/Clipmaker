@@ -1,5 +1,5 @@
-// The timeline: a ruler to scrub, the main video track (magnetic: clips sit end to end), the captions and
-// the original sound. Thumbnails and the waveform are drawn on one canvas covering what's on screen; the
+// The timeline: a ruler to scrub, the layers (text, stickers and the rest; one lane in Simple mode, a lane per
+// track in Advanced), the main video track (magnetic: clips sit end to end), the captions and the original sound. Thumbnails and the waveform are drawn on one canvas covering what's on screen; the
 // clips themselves are elements on top of it (only the visible ones), so a long edit stays smooth.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
@@ -8,17 +8,20 @@ import type { CaptionLayout, RegistryEntry } from "../api/client";
 import { formatClock } from "./geometry";
 import { token } from "../theme";
 import { IconButton, Menu } from "../ui";
-import { captionsTrack, itemDuration, itemEnd, mainTrack, type VideoItem } from "./doc";
+import { captionsTrack, itemDuration, itemEnd, mainTrack, type OverlayItem, type OverlayTrack, type VideoItem } from "./doc";
+import CaptionLane from "./CaptionLane";
+import LayerLane, { laneHeight, ROW_H } from "./LayerLane";
+import { findLayer, layerLabel, overlayTracks } from "./overlay-ops";
 import { clamp, dropIndex, moveItem, rulerStep, setTransition, snap, trimTo } from "./ops";
 import type { PreviewEngine } from "./preview/engine";
 import type { Strip, Wave } from "./sources";
 import { useEditor, type EditorStore } from "./store";
 
 export const RULER_H = 24;
-const BASE_LANES = { video: 56, captions: 34, audio: 40 } as const;
+const BASE_LANES = { layers: 8 + ROW_H, video: 56, captions: 34, audio: 40 } as const;
 const SCROLLBAR = 14;
 /** How tall the timeline is with every lane at its smallest; a taller timeline gives the video lane the room. */
-export const TIMELINE_MIN = RULER_H + BASE_LANES.video + BASE_LANES.captions + BASE_LANES.audio + SCROLLBAR + 2;
+export const TIMELINE_MIN = RULER_H + BASE_LANES.layers + BASE_LANES.video + BASE_LANES.captions + BASE_LANES.audio + SCROLLBAR + 2;
 const HEAD_W = { simple: 88, advanced: 168, narrow: 80 } as const;
 export const ZOOM_MIN = 2; // pixels per second
 export const ZOOM_MAX = 400;
@@ -72,7 +75,15 @@ export default function Timeline({
   const dragRef = useRef<Drag | null>(null);
   const [themeTick, setThemeTick] = useState(0);
   const headW = advanced ? HEAD_W.advanced : view.width < 360 ? HEAD_W.narrow : HEAD_W.simple;
-  const LANES = { ...BASE_LANES, video: Math.max(BASE_LANES.video, Math.min(160, height - TIMELINE_MIN + BASE_LANES.video)) };
+  // Layers: in Simple mode every layer shares one lane; in Advanced mode each overlay track has its own.
+  const oTracks = overlayTracks(doc);
+  const layerLanes: { key: string; name: string; tracks: OverlayTrack[]; items: OverlayItem[]; height: number }[] = advanced && oTracks.length
+    ? oTracks.map((t) => ({ key: t.id, name: t.name || "Layers", tracks: [t], items: t.items, height: laneHeight(t.items) }))
+    : [{ key: "layers", name: "Layers", tracks: oTracks, items: oTracks.filter((t) => !t.hidden).flatMap((t) => t.items), height: laneHeight(oTracks.flatMap((t) => t.items)) }];
+  const layersH = layerLanes.reduce((a, l) => a + l.height, 0);
+  const LANES = { ...BASE_LANES, video: Math.max(BASE_LANES.video, Math.min(160, height - TIMELINE_MIN + BASE_LANES.video - (layersH - BASE_LANES.layers))) };
+  // Many layers at once make the layers lane taller; the timeline grows for them rather than squeezing lanes.
+  const fullHeight = Math.max(height, TIMELINE_MIN + layersH - BASE_LANES.layers);
   const totalW = Math.max(view.width, doc.duration * zoom + 120);
   const x = (t: number) => t * zoom;
   const timeAtClient = (clientX: number) => {
@@ -414,25 +425,54 @@ export default function Timeline({
   }, [view, zoom, step, doc.duration]);
 
   const selectedItems = items.filter((i) => selection.includes(i.id));
+  const selectedLayer = selection.length === 1 ? findLayer(doc, selection[0])?.item : undefined;
   const announce = selectedItems.length === 1
     ? `Piece ${items.indexOf(selectedItems[0]) + 1} of ${items.length} selected, from ${formatClock(selectedItems[0].start)} to ${formatClock(itemEnd(selectedItems[0]))}.`
     : selectedItems.length > 1
       ? `${selectedItems.length} pieces selected.`
       : selection.includes("captions")
         ? "Captions selected."
-        : "";
+        : selectedLayer
+          ? `${layerLabel(selectedLayer)} selected, from ${formatClock(selectedLayer.start)} to ${formatClock(selectedLayer.start + selectedLayer.duration)}.`
+          : "";
 
-  const lanesTop = RULER_H;
+  const layersTop = RULER_H;
+  const lanesTop = layersTop + layersH; // the video lane
   const capTop = lanesTop + LANES.video;
   const audTop = capTop + LANES.captions;
   const trimming = drag?.kind === "trim" ? items.find((i) => i.id === drag.id) : undefined;
 
   return (
-    <div className="flex min-h-0 select-none border-t border-line bg-panel" style={{ height }} aria-label="Timeline" role="region">
+    <div className="flex min-h-0 shrink-0 select-none border-t border-line bg-panel" style={{ height: fullHeight }} aria-label="Timeline" role="region">
       <p className="sr-only" aria-live="polite">{announce}</p>
       {/* Lane names (and, in Advanced mode, their switches) */}
       <div className="shrink-0 border-r border-line text-sm" style={{ width: headW }}>
         <div style={{ height: RULER_H }} className="border-b border-line" />
+        {layerLanes.map((l) => {
+          const t = l.tracks.length === 1 && advanced ? l.tracks[0] : null;
+          return (
+            <LaneHead key={l.key} height={l.height} color="var(--track-text)" name={l.name} advanced={advanced} narrow={headW === HEAD_W.narrow}
+              onRename={t ? (n) => store.getState().edit("Renamed a track", (d) => {
+                const tr = overlayTracks(d).find((x) => x.id === t.id);
+                if (tr) tr.name = n;
+              }) : undefined}>
+              {t && (
+                <>
+                  <IconButton size="sm" label={t.hidden ? `Show ${l.name}` : `Hide ${l.name}`} icon={t.hidden ? EyeOff : Eye} pressed={t.hidden}
+                    onClick={() => store.getState().edit(t.hidden ? "Showed a track" : "Hid a track", (d) => {
+                      const tr = overlayTracks(d).find((x) => x.id === t.id);
+                      if (tr) tr.hidden = !tr.hidden;
+                    })} />
+                  <IconButton size="sm" label={t.locked ? `Unlock ${l.name}` : `Lock ${l.name}`} icon={t.locked ? Lock : LockOpen} pressed={t.locked}
+                    onClick={() => store.getState().edit(t.locked ? "Unlocked a track" : "Locked a track", (d) => {
+                      const tr = overlayTracks(d).find((x) => x.id === t.id);
+                      if (tr) tr.locked = !tr.locked;
+                    })} />
+                </>
+              )}
+            </LaneHead>
+          );
+        })}
         <LaneHead height={LANES.video} color="var(--track-video)" name={main.name || "Video"} advanced={advanced} narrow={headW === HEAD_W.narrow}
           onRename={(n) => store.getState().edit("Renamed a track", (d) => void (mainTrack(d).name = n))}>
           <IconButton size="sm" label={main.locked ? "Unlock the video track" : "Lock the video track"} icon={main.locked ? Lock : LockOpen} pressed={main.locked}
@@ -475,7 +515,7 @@ export default function Timeline({
           onUp();
         }}
       >
-        <div className="relative" style={{ width: totalW, height: height - 2 }}>
+        <div className="relative" style={{ width: totalW, height: fullHeight - 2 }}>
           {/* Ruler */}
           <div
             ref={ruler}
@@ -504,6 +544,14 @@ export default function Timeline({
           </div>
 
           <canvas ref={canvas} aria-hidden className="pointer-events-none absolute left-0" style={{ top: lanesTop, width: view.width, height: LANES.video + LANES.captions + LANES.audio }} />
+
+          {/* Layers: text, stickers, pictures, shapes, progress bars */}
+          {layerLanes.map((l, n) => (
+            <div key={l.key} className="absolute inset-x-0 border-b border-line/60" style={{ top: layersTop + layerLanes.slice(0, n).reduce((a, x) => a + x.height, 0), height: l.height }}>
+              <LayerLane store={store} engine={engine} items={l.items} tracks={l.tracks} top={0} height={l.height} zoom={zoom} fps={fps}
+                duration={doc.duration} selection={selection} viewLeft={view.left} viewWidth={view.width} />
+            </div>
+          ))}
 
           {/* Main video track */}
           {visible.map((it) => {
@@ -592,30 +640,8 @@ export default function Timeline({
           })}
 
           {/* Captions: the actual words, a box per caption */}
-          <div className="absolute inset-x-0" style={{ top: capTop, height: LANES.captions }}>
-            {capt && captions && !capt.hidden ? (
-              captions.groups
-                .filter((g) => g.end * zoom >= view.left - 50 && g.start * zoom <= view.left + view.width + 50)
-                .map((g, gi) => (
-                  <button
-                    key={`${g.start}-${gi}`}
-                    type="button"
-                    tabIndex={-1}
-                    onPointerDown={(e) => e.stopPropagation()}
-                    onClick={() => store.getState().select(["captions"])}
-                    className={`absolute top-1 truncate rounded border px-1 text-left text-xs leading-6 ${selection.includes("captions") ? "border-amber" : "border-[color:var(--track-captions)]"}`}
-                    style={{ left: x(g.start), width: Math.max(4, (g.end - g.start) * zoom - 2), height: LANES.captions - 8, background: "color-mix(in srgb, var(--track-captions) 18%, transparent)" }}
-                    title={g.lines.map((l) => l.words.map((w) => captions.texts[String(w)] ?? "").join(" ")).join(" ")}
-                  >
-                    {(g.end - g.start) * zoom > 40 ? g.lines.map((l) => l.words.map((w) => captions.texts[String(w)] ?? "").join(" ")).join(" ") : ""}
-                  </button>
-                ))
-            ) : (
-              <button type="button" tabIndex={-1} onClick={() => store.getState().select(["captions"])} className="absolute left-2 top-1 text-xs leading-6 text-muted hover:text-paper">
-                {capt?.hidden ? "Captions are hidden" : capt?.style.preset === "none" ? "Captions are off" : captions === null ? "No captions" : ""}
-              </button>
-            )}
-          </div>
+          <CaptionLane store={store} track={capt} captions={captions} top={capTop} height={LANES.captions} zoom={zoom}
+            selected={selection.includes("captions")} viewLeft={view.left} viewWidth={view.width} />
 
           {/* The sound lane: drawn on the canvas; clicking it selects the clip above */}
           <div className="absolute inset-x-0" style={{ top: audTop, height: LANES.audio }} onPointerDown={(e) => {

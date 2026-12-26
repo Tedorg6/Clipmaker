@@ -17,7 +17,7 @@ from typing import Annotated, Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 SPEED_MIN, SPEED_MAX = 0.25, 4.0
 EPS = 1e-3  # a thousandth of a second: closer than this counts as touching, not overlapping
 HEX = r"^#[0-9A-Fa-f]{6}$"
@@ -163,24 +163,49 @@ class Stroke(Doc):
     width: float = Field(0.0, ge=0, le=40)
 
 
+class Shadow(Doc):
+    """A hard shadow under the text and its outline, offset in canvas pixels."""
+
+    color: str = Field("#000000", pattern=HEX)
+    opacity: float = Field(0.6, ge=0, le=1)
+    x: float = Field(0.0, ge=-60, le=60)
+    y: float = Field(6.0, ge=-60, le=60)
+
+
+class TextBox(Doc):
+    """A box behind the whole text block, with padding and rounded corners. `tail` adds a callout pointer."""
+
+    color: str = Field("#000000", pattern=HEX)
+    opacity: float = Field(0.75, ge=0, le=1)
+    padding: float = Field(24.0, ge=0, le=200)
+    radius: float = Field(16.0, ge=0, le=200)
+    tail: bool = False
+
+
 class TextStyle(Doc):
-    font: str = "Anton"
-    size: float = Field(96, ge=8, le=600)  # pixels on the canvas
+    font: str = "anton"  # a built-in video font id (fonts.VIDEO_FONTS) or the id of a font asset
+    size: float = Field(96, ge=8, le=600)  # ASS font size on the canvas, before the item's scale
     fill: str = Field("#FFFFFF", pattern=HEX)
+    fill2: Optional[str] = Field(None, pattern=HEX)  # set: the fill is a gradient from `fill` (top) to this
     stroke: Stroke = Field(default_factory=Stroke)
+    shadow: Optional[Shadow] = None
+    box: Optional[TextBox] = None
+    letter_spacing: float = Field(0.0, ge=-20, le=100)  # extra pixels after every character
+    line_height: float = Field(1.1, ge=0.7, le=3)  # line distance as a share of the font size
     align: Literal["left", "center", "right"] = "center"
-    bold: bool = False
-    italic: bool = False
+    width: float = Field(0.84, ge=0.1, le=1.0)  # lines wrap at this share of the canvas width
+    uppercase: bool = False
 
 
 class Animation(Doc):
-    id: str
-    duration: float = Field(0.3, gt=0, le=5)
+    id: str  # a registry entry of kind "animation"; its slot (in, out, loop) must match where it is used
+    duration: float = Field(0.3, gt=0, le=5)  # for a loop: the length of one cycle
 
 
 class Animations(Doc):
     in_: Optional[Animation] = Field(None, alias="in")
     out: Optional[Animation] = None
+    loop: Optional[Animation] = None  # while showing
 
 
 class OverlayBase(Doc):
@@ -207,26 +232,59 @@ class StickerItem(OverlayBase):
 
     type: Literal["sticker"] = "sticker"
     emoji: str = Field(min_length=1, max_length=16)
+    size: float = Field(240.0, ge=8, le=4000)  # width and height on the canvas, before the item's scale
 
 
 class ImageItem(OverlayBase):
     type: Literal["image"] = "image"
     asset_id: str
+    width: float = Field(432.0, ge=8, le=8000)  # on the canvas, before the item's scale; the height keeps the picture's shape
 
 
-OverlayItem = Annotated[Union[TextItem, StickerItem, ImageItem], Field(discriminator="type")]
+class ShapeItem(OverlayBase):
+    """A drawn shape: lines with round ends, `thickness` pixels wide. `drawOn` draws it in over that many seconds."""
+
+    type: Literal["shape"] = "shape"
+    shape: Literal["arrow", "circle", "rect", "underline", "highlight", "check", "cross"]
+    width: float = Field(360.0, ge=4, le=8000)
+    height: float = Field(120.0, ge=4, le=8000)
+    color: str = Field("#FFD60A", pattern=HEX)
+    thickness: float = Field(12.0, ge=1, le=200)
+    draw_on: float = Field(0.0, ge=0, le=5)
+
+
+class ProgressItem(OverlayBase):
+    """A thin bar along the top or bottom edge that fills from left to right while the item shows."""
+
+    type: Literal["progress"] = "progress"
+    position: Literal["top", "bottom"] = "bottom"
+    color: str = Field("#FFD60A", pattern=HEX)
+    thickness: float = Field(12.0, ge=2, le=80)
+    track_color: str = Field("#FFFFFF", pattern=HEX)
+    track_opacity: float = Field(0.25, ge=0, le=1)
+
+
+OverlayItem = Annotated[Union[TextItem, StickerItem, ImageItem, ShapeItem, ProgressItem], Field(discriminator="type")]
 
 
 # --- captions and audio -----------------------------------------------------------------------------
 
 
 class CaptionStyleDoc(Doc):
-    preset: Literal["bold", "clean", "box", "pop", "minimal", "none"] = "bold"  # the same names as captions.py
+    # The same names as captions.PRESETS.
+    preset: Literal["bold", "clean", "box", "pop", "karaoke", "typewriter", "minimal", "none"] = "bold"
     text_color: str = Field("#FFFFFF", pattern=HEX)
     highlight_color: str = Field("#FFD60A", pattern=HEX)
     size: float = Field(1.0, ge=0.6, le=1.6)
     position: Literal["low", "middle", "high"] = "low"
     uppercase: bool = True
+    font: Optional[str] = None  # a built-in video font id or a font asset; empty: the preset's font
+    outline: Optional[float] = Field(None, ge=0, le=30)  # pixels at 1080; empty: the preset's
+    outline_color: str = Field("#000000", pattern=HEX)
+    background: Optional[str] = Field(None, pattern=HEX)  # set: a box of this colour behind the words
+    background_opacity: float = Field(0.75, ge=0, le=1)
+    y: Optional[float] = Field(None, ge=0.05, le=1.0)  # dragged on the preview: the captions' bottom edge, share of the height
+    words_per_group: Optional[int] = Field(None, ge=1, le=12)  # empty: the preset's
 
 
 class Duck(Doc):
@@ -288,13 +346,26 @@ class CaptionsTrack(TrackBase):
     style: CaptionStyleDoc = Field(default_factory=CaptionStyleDoc)
     # Corrected words, by their index in the transcript. An empty text hides the word (it is still heard).
     word_edits: dict[str, str] = Field(default_factory=dict)
+    # Retimed words: index -> [start, end] in seconds of the source video.
+    word_times: dict[str, Annotated[list[float], Field(min_length=2, max_length=2)]] = Field(default_factory=dict)  # [start, end], source seconds
+    breaks: list[int] = Field(default_factory=list)  # words that always start a new caption
+    joins: list[int] = Field(default_factory=list)  # words that never start one
+    emoji: dict[str, str] = Field(default_factory=dict)  # word index -> emoji shown above its caption from that word on
 
-    @field_validator("word_edits")
+    @field_validator("word_edits", "word_times", "emoji")
     @classmethod
-    def _indexes(cls, v: dict[str, str]) -> dict[str, str]:
+    def _indexes(cls, v: dict) -> dict:
         for k in v:
             if not k.isdigit():
-                raise ValueError("caption word edits are keyed by word number")
+                raise ValueError("caption word changes are keyed by word number")
+        return v
+
+    @field_validator("word_times")
+    @classmethod
+    def _times(cls, v: dict[str, list[float]]) -> dict[str, list[float]]:
+        for k, (a, b) in v.items():
+            if not (math.isfinite(a) and math.isfinite(b)) or a < 0 or b <= a:
+                raise ValueError(f"word {k} ends before it starts")
         return v
 
 
@@ -317,7 +388,7 @@ class Marker(Doc):
 
 
 class TimelineDoc(Doc):
-    schema_version: Literal[1] = SCHEMA_VERSION
+    schema_version: Literal[2] = SCHEMA_VERSION
     canvas: Canvas
     duration: float = 0.0  # set from the main track when the document is checked
     assets: dict[str, AssetRef]
@@ -404,8 +475,52 @@ def problems(doc: TimelineDoc) -> list[str]:
                     out.append(f"{it.id!r} has a time that isn't a number")
     if captions > 1:
         out.append("there can be only one captions track")
+    out += _overlay_problems(doc)
     if doc.canvas.background.type == "image":
         bg = doc.canvas.background.asset_id
         if not bg or bg not in doc.assets or doc.assets[bg].kind != "image":
             out.append("the background picture is missing")
+    return out
+
+
+def _font_known(doc: TimelineDoc, font: str) -> bool:
+    from backend.services import fonts
+
+    if font in fonts.VIDEO_FONTS:
+        return True
+    ref = doc.assets.get(font)
+    return ref is not None and ref.kind == "font"
+
+
+def _overlay_problems(doc: TimelineDoc) -> list[str]:
+    """Fonts, emoji and animations that this version doesn't have, and animations in the wrong place."""
+    from backend.services import emoji
+    from backend.timeline import registry
+
+    out: list[str] = []
+    for t in doc.tracks:
+        if isinstance(t, CaptionsTrack):
+            if t.style.font and not _font_known(doc, t.style.font):
+                out.append(f"the captions use an unknown font {t.style.font!r}")
+            for k, e in t.emoji.items():
+                if e and not emoji.known(e):
+                    out.append(f"caption word {k} has an emoji this version doesn't have")
+            continue
+        if not isinstance(t, OverlayTrack):
+            continue
+        for it in t.items:
+            if isinstance(it, TextItem) and not _font_known(doc, it.style.font):
+                out.append(f"{it.id!r} uses an unknown font {it.style.font!r}")
+            if isinstance(it, StickerItem) and not emoji.known(it.emoji):
+                out.append(f"{it.id!r} is an emoji this version doesn't have")
+            for slot in ("in_", "out", "loop"):
+                anim = getattr(it.animation, slot)
+                if anim is None:
+                    continue
+                entry = registry.get(anim.id, "animation")
+                want = slot.rstrip("_")
+                if entry is None or entry.slot != want:
+                    out.append(f"{it.id!r} has an unknown {want} animation {anim.id!r}")
+                elif entry.id == "typewriter" and not isinstance(it, TextItem):
+                    out.append(f"{it.id!r}: only text can type itself in")
     return out

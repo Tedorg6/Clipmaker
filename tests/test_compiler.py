@@ -123,13 +123,14 @@ def test_fit_on_a_colour_background():
 def test_what_this_version_cant_export_is_named():
     d = upgrade.load({**upgrade.dump(multi())})
     raw = upgrade.dump(d)
-    raw["tracks"].append({"id": "t-text", "kind": "overlay", "items": [{"id": "x1", "type": "text", "start": 0, "duration": 1, "text": "Hi"}]})
+    raw["tracks"].append({"id": "t-text", "kind": "overlay", "items": [{"id": "x1", "type": "text", "start": 0, "duration": 1, "text": "Hi",
+                                                                         "keyframes": {"x": [{"t": 0, "v": 0.2}, {"t": 1, "v": 0.8}]}}]})
     raw["tracks"][2]["items"][0]["duck"] = {"enabled": True}
     raw["tracks"][0]["items"][0]["look"] = {"id": "warm"}
     with pytest.raises(CompileError) as err:
         compile_export(upgrade.load(raw), ctx({}), ENC)
-    assert str(err.value) == ("this version can't export looks and effects, music that gets quieter under speech, "
-                              "text, stickers and pictures yet")
+    assert str(err.value) == ("this version can't export keyframed motion, looks and effects, music that gets quieter "
+                              "under speech yet")
     with pytest.raises(CompileError, match="framing for 'v1'"):
         compile_export(single(), ctx({}), ENC)
     with pytest.raises(CompileError, match="file for 'src' is missing"):
@@ -152,3 +153,57 @@ def test_speed_steps_and_words_on_the_timeline():
     w = next(n for n, i in origin.items() if i == 8 and n >= 8)
     assert words[w].start == pytest.approx(4.5 + (13.2 - 13) / 0.25)
     assert compiler.ffmpeg_major("7.1-full_build") == 7 and compiler.ffmpeg_major("n6.1.1") == 6 and compiler.ffmpeg_major("") == 6
+
+
+def layered():
+    """A clip with one of each kind of layer, and captions with emoji."""
+    d = upgrade.dump(single())
+    d["assets"]["logo"] = {"kind": "image", "source": "library", "libraryId": 2}
+    d["tracks"][1]["style"] = {"preset": "karaoke", "highlightColor": "#00E5FF"}
+    d["tracks"][1]["emoji"] = {"13": "🔥"}  # "sauce", 15.2 s in the video
+    d["tracks"].insert(1, {"id": "t-layers", "kind": "overlay", "items": [
+        {"id": "x1", "type": "text", "start": 0.2, "duration": 3, "text": "Nobody tells you {this}",
+         "transform": {"x": 0.5, "y": 0.25, "rotation": -3},
+         "style": {"font": "anton", "size": 110, "stroke": {"color": "#000000", "width": 6},
+                   "shadow": {"color": "#000000", "opacity": 0.5, "x": 0, "y": 8},
+                   "box": {"color": "#E11D48", "opacity": 0.9, "padding": 30, "radius": 24, "tail": True}},
+         "animation": {"in": {"id": "pop", "duration": 0.4}, "out": {"id": "slide-left-out", "duration": 0.3},
+                       "loop": {"id": "wiggle", "duration": 0.8}}},
+        {"id": "s1", "type": "shape", "shape": "check", "start": 1, "duration": 2, "drawOn": 0.3, "transform": {"x": 0.3, "y": 0.6}},
+        {"id": "e1", "type": "sticker", "emoji": "😂", "start": 1.5, "duration": 2, "size": 200, "transform": {"x": 0.75, "y": 0.6, "rotation": 10},
+         "animation": {"in": {"id": "slide-up", "duration": 0.3}, "loop": {"id": "bounce", "duration": 0.8}}},
+        {"id": "i1", "type": "image", "assetId": "logo", "start": 0, "duration": 6, "width": 240, "transform": {"x": 0.85, "y": 0.08, "opacity": 0.8}},
+        {"id": "p1", "type": "progress", "start": 0, "duration": 6, "position": "top"},
+        {"id": "x2", "type": "text", "start": 3.2, "duration": 2.5, "text": "the sauce", "transform": {"x": 0.5, "y": 0.8},
+         "style": {"font": "permanent-marker", "size": 90, "fill": "#FFD60A", "fill2": "#FF4D00", "uppercase": True},
+         "animation": {"in": {"id": "typewriter", "duration": 0.6}, "out": {"id": "fade-out", "duration": 0.3}}},
+    ]})
+    return upgrade.load(d)
+
+
+def test_text_shapes_stickers_pictures_and_caption_emoji():
+    root = str(Path(__file__).resolve().parent.parent)
+    c = ctx({"v1": plan(still())}, files={"src": Path("talk.mp4"), "logo": Path("logo.png")}, image_sizes={"logo": (600, 300)})
+    cmd = compile_export(layered(), c, ENC, measured=MEASURED)
+    cmd.args = [a.replace(root, "{ROOT}") for a in cmd.args]
+    assert sorted(f.name for f in cmd.fonts) == ["Anton-Regular.ttf", "Montserrat-Black.ttf", "PermanentMarker-Regular.ttf"]
+    assert all(f.exists() for f in cmd.fonts)
+    # Layers go on bottom to top, then captions, then the caption's emoji; pictures come in as looped stills.
+    g = cmd.graph
+    order = [g.index(s) for s in ("overlay0.ass", "[1:v:0]", "[2:v:0]", "overlay1.ass", "gradient2.ass", "captions.ass", "[3:v:0]")]
+    assert order == sorted(order)
+    assert cmd.args.count("-loop") == 3 and "{ROOT}/backend/assets/emoji/1f602.webp" in cmd.args
+    assert "maskedmerge" in g and r"\{this\}" in cmd.files["overlay0.ass"]
+    assert "\\kf" in cmd.files["captions.ass"]
+    check("layers", cmd, c)
+
+
+def test_missing_layer_files_are_named():
+    d = layered()
+    c = ctx({"v1": plan(still())}, files={"src": Path("talk.mp4")})
+    with pytest.raises(CompileError, match="the file for 'logo' is missing"):
+        compile_export(d, c, ENC)
+    d.tracks[1].items[0].style.font = "font-77"
+    c = ctx({"v1": plan(still())}, files={"src": Path("talk.mp4"), "logo": Path("logo.png")})
+    with pytest.raises(CompileError, match="the font file for 'font-77' is missing"):
+        compile_export(d, c, ENC)

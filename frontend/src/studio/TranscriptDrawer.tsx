@@ -1,0 +1,142 @@
+// Edit by text: the words of the clip in the order they were said. Select words (click, then Shift-click or
+// drag to the last one) and press Delete to cut them out of the video; cut words stay in the list, struck
+// through, so they can be brought back.
+import { useMemo, useRef, useState, type KeyboardEvent } from "react";
+import type { WindowWord } from "../api/client";
+import { Button, toast } from "../ui";
+import { clipWords, cutSource, isKept, restoreSource, spanOf } from "./caption-ops";
+import { mainTrack } from "./doc";
+import { timelineTimeOf } from "./ops";
+import type { PreviewEngine } from "./preview/engine";
+import { useEditor, type EditorStore } from "./store";
+
+export default function TranscriptDrawer({ store, engine, words, hasSpeech }: { store: EditorStore; engine: PreviewEngine | null; words: WindowWord[]; hasSpeech: boolean }) {
+  const doc = useEditor(store, (s) => s.doc);
+  const list = useMemo(() => clipWords(doc, words), [doc, words]);
+  const kept = useMemo(() => list.map((w) => isKept(doc, w)), [doc, list]);
+  const [sel, setSel] = useState<[number, number] | null>(null);
+  const anchor = useRef<number | null>(null);
+  const dragging = useRef(false);
+  const box = useRef<HTMLDivElement>(null);
+
+  if (!hasSpeech) return <p className="px-4 py-3 text-sm text-muted">No words were heard in this video, so there's nothing to edit by text.</p>;
+  if (!list.length) return <p className="px-4 py-3 text-sm text-muted">Loading the words…</p>;
+
+  const range = sel ? [Math.min(...sel), Math.max(...sel)] as const : null;
+  const inSel = (k: number) => !!range && k >= range[0] && k <= range[1];
+  const selKept = range ? kept.slice(range[0], range[1] + 1) : [];
+  const anyKept = selKept.some(Boolean);
+  const anyCut = selKept.some((k) => !k);
+
+  const seekTo = (w: WindowWord) => {
+    if (!engine) return;
+    const it = mainTrack(store.getState().doc).items.find((i) => w.start >= i.sourceIn - 0.01 && w.start <= i.sourceOut);
+    if (it) {
+      engine.pause();
+      engine.seek(Math.max(0, timelineTimeOf(it, Math.max(w.start, it.sourceIn))));
+    }
+  };
+
+  const cut = () => {
+    if (!range) return;
+    // Cut each run of words still in the clip; words already cut stay as they are.
+    const runs: [number, number][] = [];
+    for (let k = range[0]; k <= range[1]; k++) {
+      if (!kept[k]) continue;
+      const last = runs[runs.length - 1];
+      if (last && last[1] === k - 1) last[1] = k;
+      else runs.push([k, k]);
+    }
+    if (!runs.length) return;
+    let ok = true;
+    const n = runs.reduce((a, [x, y]) => a + y - x + 1, 0);
+    store.getState().edit(n === 1 ? "Cut a word" : `Cut ${n} words`, (d) => {
+      for (const [a, b] of [...runs].reverse()) {
+        const [s0, s1] = spanOf(list, a, b);
+        if (!cutSource(d, s0, s1)) ok = false;
+      }
+    });
+    if (!ok) toast("A clip needs at least a moment of video, so not everything was cut.");
+    setSel(null);
+  };
+
+  const bringBack = () => {
+    if (!range) return;
+    const runs: [number, number][] = [];
+    for (let k = range[0]; k <= range[1]; k++) {
+      if (kept[k]) continue;
+      const last = runs[runs.length - 1];
+      if (last && last[1] === k - 1) last[1] = k;
+      else runs.push([k, k]);
+    }
+    if (!runs.length) return;
+    const n = runs.reduce((a, [x, y]) => a + y - x + 1, 0);
+    store.getState().edit(n === 1 ? "Brought back a word" : `Brought back ${n} words`, (d) => {
+      for (const [a, b] of runs) {
+        const [s0, s1] = spanOf(list, a, b);
+        restoreSource(d, s0, s1);
+      }
+    });
+    setSel(null);
+  };
+
+  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
+    if ((e.key === "Delete" || e.key === "Backspace") && range) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (anyKept) cut();
+      else bringBack();
+    } else if (e.key === "Escape" && range) {
+      e.stopPropagation();
+      setSel(null);
+    }
+  };
+
+  return (
+    <div className="px-4 pb-6 pt-3">
+      <p className="mb-3 text-sm text-muted">Select words and press Delete to cut them from the video. Click a word to jump to it.</p>
+      <div
+        ref={box}
+        role="listbox"
+        aria-multiselectable="true"
+        aria-label="Words in this clip"
+        tabIndex={0}
+        onKeyDown={onKey}
+        onPointerUp={() => (dragging.current = false)}
+        onPointerLeave={() => (dragging.current = false)}
+        className="max-h-[calc(100dvh-16rem)] overflow-y-auto rounded-md px-1 leading-8 outline-none focus-visible:ring-2 focus-visible:ring-amber"
+      >
+        {list.map((w, k) => (
+          <span
+            key={w.i}
+            role="option"
+            aria-selected={inSel(k)}
+            aria-label={kept[k] ? w.text.trim() : `${w.text.trim()}, cut`}
+            onPointerDown={(e) => {
+              if (e.button !== 0) return;
+              box.current?.focus({ preventScroll: true });
+              if (e.shiftKey && anchor.current !== null) setSel([anchor.current, k]);
+              else {
+                anchor.current = k;
+                setSel([k, k]);
+                if (kept[k]) seekTo(w);
+              }
+              dragging.current = true;
+            }}
+            onPointerEnter={() => dragging.current && anchor.current !== null && setSel([anchor.current, k])}
+            className={`mr-1 inline-block cursor-pointer rounded-sm px-0.5 leading-7 ${inSel(k) ? "bg-amber-fill text-amber-ink" : "hover:bg-raised"} ${kept[k] ? "" : "text-muted line-through"}`}
+          >
+            {w.text.trim()}
+          </span>
+        ))}
+      </div>
+      {range && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {anyKept && <Button size="sm" variant="primary" onClick={cut}>Cut {range[1] - range[0] + 1 === 1 ? "this word" : "these words"}</Button>}
+          {anyCut && <Button size="sm" onClick={bringBack}>Bring back</Button>}
+          <Button size="sm" variant="quiet" onClick={() => setSel(null)}>Clear</Button>
+        </div>
+      )}
+    </div>
+  );
+}

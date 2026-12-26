@@ -17,6 +17,14 @@ export type VideoItem = VideoTrack["items"][number];
 export type Layout = VideoItem["layout"];
 export type Transition = NonNullable<VideoItem["transitionOut"]>;
 export type CaptionStyleDoc = CaptionsTrack["style"];
+export type OverlayItem = OverlayTrack["items"][number];
+export type TextItem = Extract<OverlayItem, { type: "text" }>;
+export type StickerItem = Extract<OverlayItem, { type: "sticker" }>;
+export type ImageItem = Extract<OverlayItem, { type: "image" }>;
+export type ShapeItem = Extract<OverlayItem, { type: "shape" }>;
+export type ProgressItem = Extract<OverlayItem, { type: "progress" }>;
+export type TextStyle = TextItem["style"];
+export type AnimationRef = NonNullable<TextItem["animation"]["in"]>;
 export type Background = Doc["canvas"]["background"];
 
 /** A complete document is a valid document as the API describes it (this fails to compile if they drift). */
