@@ -19,7 +19,9 @@ test("search, rename and delete a video", async ({ page, request }) => {
   await expect(page.getByRole("link", { name: target.title }).first()).toBeVisible();
   await search.fill("");
 
-  await page.getByRole("button", { name: `Rename “${target.title}”` }).click();
+  // Its own row (other videos can have the same title: several tests upload talk.mp4).
+  const row = page.getByRole("listitem").filter({ has: page.locator(`a[href="/project/${target.id}"]`) });
+  await row.getByRole("button", { name: `Rename “${target.title}”` }).click();
   const field = page.getByRole("textbox", { name: "New name" });
   await field.fill("Renamed in the browser test");
   await field.press("Enter");

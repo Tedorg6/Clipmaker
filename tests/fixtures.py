@@ -74,3 +74,43 @@ def make_video(path: Path, duration: float = 60, size: str = "640x360", fps: int
     cmd += ["-c:v", "libx264", "-preset", "ultrafast", "-crf", "35", "-pix_fmt", "yuv420p", *(extra or []), str(path)]
     subprocess.run(cmd, check=True, stdin=subprocess.DEVNULL)
     return path
+
+
+def drum_loop(bpm: float, seconds: float, offset: float) -> tuple["np.ndarray", list[float]]:
+    """A made-up drum loop (a kick on each beat, a hi-hat between) over a held note and a little hiss, at
+    the beat finder's rate; and when the kicks fall."""
+    import numpy as np
+
+    from backend.services import beats
+
+    R = beats.RATE
+    x = np.zeros(int(seconds * R) + R)
+    period = 60 / bpm
+    rng = np.random.default_rng(0)
+    n_kick, n_hat = int(0.15 * R), int(0.03 * R)
+    kick = np.sin(2 * np.pi * np.cumsum(np.geomspace(120, 45, n_kick)) / R) * np.exp(-np.arange(n_kick) / R / 0.05)
+    hat = rng.standard_normal(n_hat) * np.exp(-np.arange(n_hat) / R / 0.006)
+    t, truth = offset, []
+    while t < seconds - 0.5:
+        i = int(t * R)
+        x[i:i + n_kick] += kick
+        j = int((t + period / 2) * R)
+        x[j:j + n_hat] += 0.3 * hat
+        truth.append(t)
+        t += period
+    x = x[:int(seconds * R)]
+    return x + 0.2 * np.sin(2 * np.pi * 220 * np.arange(len(x)) / R) + 0.05 * rng.standard_normal(len(x)), truth
+
+
+def make_song(path: Path, seconds: float = 8.0, bpm: float = 120, fmt: str = "mp3") -> Path:
+    """drum_loop written as a song file (mp3, wav, m4a or aac) by ffmpeg."""
+    from backend.services import beats
+
+    x, _ = drum_loop(bpm, seconds, 0.25)
+    raw = path.with_suffix(".f32")
+    raw.write_bytes((0.5 * x).astype("<f4").tobytes())
+    codec = {"mp3": ["-c:a", "libmp3lame", "-b:a", "128k"], "wav": ["-c:a", "pcm_s16le"], "m4a": ["-c:a", "aac"], "aac": ["-c:a", "aac", "-f", "adts"]}[fmt]
+    subprocess.run([ffmpeg.tools().ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-f", "f32le", "-ar", str(beats.RATE), "-ac", "1",
+                    "-i", str(raw), *codec, str(path)], check=True)
+    raw.unlink()
+    return path

@@ -14,6 +14,7 @@ export type CaptionsTrack = Extract<Track, { kind: "captions" }>;
 export type AudioTrack = Extract<Track, { kind: "audio" }>;
 export type OverlayTrack = Extract<Track, { kind: "overlay" }>;
 export type VideoItem = VideoTrack["items"][number];
+export type AudioItem = AudioTrack["items"][number];
 export type Layout = VideoItem["layout"];
 export type Transition = NonNullable<VideoItem["transitionOut"]>;
 export type EffectRef = NonNullable<VideoItem["effects"]>[number];
@@ -65,4 +66,13 @@ export function itemDuration(it: VideoItem): number {
 
 export function itemEnd(it: VideoItem): number {
   return it.start + itemDuration(it);
+}
+
+/** How long a music, sound or detached-sound item plays on the timeline (a looping one: its set length). */
+export function soundDuration(it: AudioItem): number {
+  return it.loop && it.length ? it.length : (it.sourceOut - it.sourceIn) / it.speed;
+}
+
+export function audioTracks(doc: Doc): AudioTrack[] {
+  return doc.tracks.filter((t): t is AudioTrack => t.kind === "audio");
 }

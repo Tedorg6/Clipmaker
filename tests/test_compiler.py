@@ -116,6 +116,37 @@ def test_cuts_speed_a_transition_and_music():
     check("multi_measure", compile_export(d, c, ENC, measure=True), c)
 
 
+def test_sound_fades_ducking_loops_effects_and_a_cleaner_voice():
+    """Milestone 9: the pieces fade in and out, the voice is cleaned up, a looping song gets quieter under speech,
+    a built-in sound plays at 2 s, and the second piece's sound was moved to its own track (Detach audio)."""
+    raw = upgrade.dump(multi())
+    main = raw["tracks"][0]["items"]
+    main[0]["fadeIn"] = 0.4
+    main[1]["fadeOut"] = 0.3
+    main[1]["muted"] = True
+    raw["voice"] = {"clean": 0.5}
+    raw["assets"]["pop"] = {"kind": "audio", "source": "builtin", "name": "sound:pop"}
+    song = raw["tracks"][2]["items"][0]
+    song.update({"sourceIn": 5, "sourceOut": 9, "loop": True, "length": 16, "duck": {"enabled": True, "amountDb": -12}})
+    raw["tracks"][2]["items"].append({"id": "m2", "assetId": "song", "start": 3, "sourceIn": 0, "sourceOut": 4, "muted": True})
+    raw["tracks"].append({"id": "t-fx", "kind": "audio", "role": "effects", "items": [
+        {"id": "s1", "assetId": "pop", "start": 2, "sourceIn": 0, "sourceOut": 0.16, "volumeDb": -6}]})
+    raw["tracks"].append({"id": "t-voice", "kind": "audio", "role": "voice", "items": [
+        {"id": "a1", "assetId": "src", "start": 2.5, "sourceIn": 30, "sourceOut": 33, "speed": 1.5, "volumeDb": -3}]})
+    d = upgrade.load(raw)
+    p = plan(still())
+    c = ctx({"v1": p, "v2": p, "v3": p}, files={"src": Path("talk.mp4"), "song": Path("song.m4a"), "pop": Path("sounds/pop.wav")})
+    cmd = compile_export(d, c, ENC, measured=MEASURED)
+    g = cmd.graph
+    assert "afade=t=in:d=0.4[a0]" in g  # the first piece's own fade
+    assert "highpass=f=80:poles=2,afftdn=nr=15.0:nf=-50.0,acompressor" in g
+    assert "aloop=loop=-1:size=192000" in g and "atrim=end=15.500000" in g  # 4 s looped to the 15.5 s left
+    assert "volume='pow(10,-12.000*(" in g  # quieter under speech
+    assert "[4:a:0]" in g and "adelay=2000:all=1" in g  # the pop (inputs 0-2 are the pieces, 3 the song), at 2 s
+    assert g.count("amix=inputs=4") == 1  # voice + song + pop + detached sound (the muted song isn't there)
+    check("multi_sound", cmd, c)
+
+
 def test_newer_ffmpeg_hdr_and_a_silent_video():
     hdr = MEDIA.model_copy(update={"is_hdr": True, "fps": 59.94, "has_audio": False, "coded_width": 1080, "coded_height": 1920, "rotation": 90})
     c = ctx({"v1": plan(still())}, media={"src": hdr}, ffmpeg_major=7, tonemap="zscale=t=linear,tonemap=hable,zscale=t=bt709")
@@ -135,11 +166,11 @@ def test_what_this_version_cant_export_is_named():
     raw = upgrade.dump(d)
     raw["tracks"].append({"id": "t-text", "kind": "overlay", "items": [{"id": "x1", "type": "text", "start": 0, "duration": 1, "text": "Hi",
                                                                          "keyframes": {"x": [{"t": 0, "v": 0.2}, {"t": 1, "v": 0.8}]}}]})
-    raw["tracks"][2]["items"][0]["duck"] = {"enabled": True}
+    raw["tracks"][2]["items"][0]["duck"] = {"enabled": True}  # exports since milestone 9: not named
     raw["tracks"][0]["items"][0]["look"] = {"id": "warm"}  # looks export since milestone 8: not named
     with pytest.raises(CompileError) as err:
         compile_export(upgrade.load(raw), ctx({}), ENC)
-    assert str(err.value) == "this version can't export keyframed motion, music that gets quieter under speech yet"
+    assert str(err.value) == "this version can't export keyframed motion yet"
     with pytest.raises(CompileError, match="framing for 'v1'"):
         compile_export(single(), ctx({}), ENC)
     with pytest.raises(CompileError, match="file for 'src' is missing"):

@@ -14,7 +14,7 @@ from pathlib import Path
 def prepare(data: Path) -> None:
     from backend import config, db
     from backend.services import ffmpeg
-    from tests.fixtures import make_video
+    from tests.fixtures import make_song, make_video
     from tests.media import copy_base_model, speech_video
 
     config.ensure_dirs()
@@ -28,6 +28,8 @@ def prepare(data: Path) -> None:
         talk.write_bytes(speech_video().read_bytes())
     if not (media / "long.mp4").exists():
         make_video(media / "long.mp4", duration=300, size="960x540")
+    if not (media / "Drum Loop.mp3").exists():
+        make_song(media / "Drum Loop.mp3", seconds=12, bpm=100)
     (media / "not-a-video.mp4").write_text("This is a text file pretending to be a video.\n", encoding="utf-8")
     (media / "page.html").write_text("<!doctype html><title>A page</title><p>No video here.</p>\n", encoding="utf-8")
     assert ffmpeg.tools() is not None

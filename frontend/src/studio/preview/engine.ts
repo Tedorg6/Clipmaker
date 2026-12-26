@@ -7,6 +7,8 @@ import { frameValues } from "../effects";
 import { blurSigma, changesColour, GRAIN_FRAMES, grainAmp, grainNoise, grainSize, lut, LUT_SIZE, sharpenWeight, vignetteAngle } from "../grade";
 import { activeAt, sourceTimeAt } from "../ops";
 import { Compositor, type Rect, type Target } from "./gl";
+import { SoundMixer } from "./sound";
+import { dbToGain, fadeGain, type Segment } from "../audio";
 import { VIDEO_BLACK } from "../../content/colors";
 
 export type TimeListener = (time: number, playing: boolean) => void;
@@ -17,7 +19,7 @@ const SEEK_DRIFT = 0.25; // seconds off while playing before a seek (smaller dri
 
 type Slot = { video: HTMLVideoElement; item: string | null; gain: GainNode | null; ready: boolean };
 
-export const dbToGain = (db: number) => Math.pow(10, db / 20);
+export { dbToGain };
 
 export class PreviewEngine {
   time = 0;
@@ -30,6 +32,8 @@ export class PreviewEngine {
   private gl: Compositor | null = null;
   private ctx2d: CanvasRenderingContext2D | null = null;
   private audio: AudioContext | null = null;
+  private sound: SoundMixer | null = null;
+  private speech: Segment[] = [];
   private raf = 0;
   private last = 0;
   private dirty = true;
@@ -39,7 +43,7 @@ export class PreviewEngine {
 
   constructor(
     public canvas: HTMLCanvasElement,
-    previewUrl: string,
+    private previewUrl: string,
     private getDoc: () => Doc,
     private getPlan: (it: VideoItem) => CropPlan,
   ) {
@@ -170,6 +174,7 @@ export class PreviewEngine {
       s.video.load(); // lets the browser drop the decoder and its memory
     }
     this.gl?.dispose();
+    this.sound?.destroy();
     void this.audio?.close();
     this.listeners.clear();
     this.frameListeners.clear();
@@ -255,6 +260,19 @@ export class PreviewEngine {
       if (s.video.paused && Math.abs(s.video.currentTime - upcoming.sourceIn) > 0.05) s.video.currentTime = upcoming.sourceIn;
     }
     this.mixAudio(active.a, active.b, active.mix);
+    this.sound?.update(doc, this.time, this.playing, hard);
+  }
+
+  /** When people talk on the timeline (from the server, worked out as the export does): music marked to get
+   * quieter under speech follows it. */
+  setSpeech(segments: Segment[]): void {
+    this.speech = segments;
+    if (this.sound) this.sound.speech = segments;
+  }
+
+  /** The sound's level now (RMS and peak, 0 to 1), for the meter; null before anything has played. */
+  level(): { rms: number; peak: number } | null {
+    return this.sound && this.playing ? this.sound.level() : null;
   }
 
   private startAudio(): void {
@@ -264,11 +282,13 @@ export class PreviewEngine {
     }
     try {
       this.audio = new AudioContext();
+      this.sound = new SoundMixer(this.audio, this.previewUrl);
+      this.sound.speech = this.speech;
       for (const s of this.slots) {
         const src = this.audio.createMediaElementSource(s.video);
         s.gain = this.audio.createGain();
         s.gain.gain.value = 0;
-        src.connect(s.gain).connect(this.audio.destination);
+        src.connect(s.gain).connect(this.sound.voice);
         s.video.muted = false;
       }
     } catch {
@@ -284,7 +304,10 @@ export class PreviewEngine {
     for (const s of this.slots) {
       let g = 0;
       const it = s.item === a.id ? a : b && s.item === b.id ? b : null;
-      if (it && this.playing && !muted && !it.muted) g = dbToGain(it.volumeDb) * (b ? (it === a ? 1 - mix : mix) : 1);
+      if (it && this.playing && !muted && !it.muted) {
+        const d = itemDuration(it);
+        g = dbToGain(it.volumeDb) * (b ? (it === a ? 1 - mix : mix) : 1) * fadeGain(this.time - it.start, d, it.fadeIn, it.fadeOut);
+      }
       s.gain?.gain.setTargetAtTime(g, now, 0.01);
     }
   }

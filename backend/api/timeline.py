@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter
+from fastapi.responses import Response
 from pydantic import BaseModel, Field, ValidationError
 
 from backend import db
@@ -143,6 +144,94 @@ def timeline_captions(clip_id: int, body: CaptionsRequest) -> Optional[CaptionLa
         found = assets.resolve(conn, doc, project["id"])
     lay, _ = compiler.caption_layout(doc, transcript, "src", found.fonts)
     return lay  # None when the captions are off
+
+
+class SpeechOut(Out):
+    """When people talk on an unsaved edit's timeline (music marked to get quieter under speech follows this, in
+    the preview as in the export)."""
+
+    segments: list[tuple[float, float]]
+
+
+def _doc_of(body: CaptionsRequest) -> TimelineDoc:
+    try:
+        return upgrade.load(body.document)
+    except (upgrade.Unreadable, upgrade.TooNew, ValidationError) as exc:
+        raise fail("timeline_invalid", status=422, message=_reason(exc))
+
+
+@router.post("/clips/{clip_id}/timeline-speech", response_model=SpeechOut)
+def timeline_speech(clip_id: int, body: CaptionsRequest) -> SpeechOut:
+    from backend.pipeline import runner
+    from backend.services import storage
+    from backend.timeline import audio
+
+    doc = _doc_of(body)
+    with db.db() as conn:
+        clip = get_clip_row(conn, clip_id)
+        project = get_project_row(conn, clip["project_id"])
+    transcript = runner.load_transcript(storage.project_dir(project))
+    return SpeechOut(segments=audio.speech_segments(doc, transcript) if transcript else [])
+
+
+class VoiceSampleRequest(BaseModel):
+    document: dict
+    at: float = Field(0.0, ge=0, le=4 * 3600)  # timeline time: the sample starts at the piece playing here
+    clean: float = Field(0.5, gt=0, le=1)
+
+
+SAMPLE_SECONDS = 4.0
+
+
+@router.post("/clips/{clip_id}/voice-sample")
+def voice_sample(clip_id: int, body: VoiceSampleRequest) -> Response:
+    """Hear Clean up voice: a few seconds of the video's own sound as it is, a short pause, then the same seconds
+    through the export's exact steps. Both are brought to the same loudness, so only the cleaning differs."""
+    import subprocess
+
+    import numpy as np
+
+    from backend.pipeline import probe
+    from backend.services import ffmpeg, sounds, storage
+    from backend.timeline import audio
+
+    doc = _doc_of(CaptionsRequest(document=body.document))
+    with db.db() as conn:
+        clip = get_clip_row(conn, clip_id)
+        project = get_project_row(conn, clip["project_id"])
+    pdir = storage.project_dir(project)
+    src = storage.source_file(pdir)
+    if src is None:
+        raise fail("source_missing", status=404, message="The original video is gone.")
+    items = doc.main().items
+    piece = next((it for it in items if it.start <= body.at < it.start + it.duration), items[0])
+    start = piece.source_in + max(0.0, body.at - piece.start) * piece.speed
+    rate = sounds.RATE
+
+    def decode(steps: list[str]) -> np.ndarray:
+        chain = ",".join(["aresample=48000", *steps]) if steps else "aresample=48000"
+        out = subprocess.run([ffmpeg.tools().ffmpeg, "-hide_banner", "-nostdin", "-loglevel", "error", "-ss", f"{start:.3f}",
+                              "-t", f"{SAMPLE_SECONDS:.3f}", "-i", str(src), "-vn", "-af", chain, "-ac", "1", "-ar", str(rate),
+                              "-f", "f32le", "-"], capture_output=True, stdin=subprocess.DEVNULL, timeout=120)
+        if out.returncode != 0:
+            raise fail("unexpected", status=500, message="The sample couldn't be made.")
+        return np.frombuffer(out.stdout, dtype="<f4").astype(np.float64)
+
+    before = decode([])
+    floor = probe.noise_floor(src, [(it.source_in, it.source_out) for it in items])  # as the export will
+    after = decode(audio.clean_steps(body.clean, floor))
+    if before.size == 0 or not np.any(before):
+        raise fail("unexpected", status=422, message="There's no sound here to clean up.")
+
+    def level(x: np.ndarray) -> np.ndarray:
+        rms = float(np.sqrt(np.mean(x * x))) or 1.0
+        y = x * (10 ** (-20 / 20) / rms)
+        peak = float(np.max(np.abs(y))) or 1.0
+        return y / max(1.0, peak / 0.95)
+
+    pause = np.zeros(int(0.5 * rate))
+    return Response(content=sounds.wav_bytes(np.concatenate([level(before), pause, level(after)])), media_type="audio/wav",
+                    headers={"Cache-Control": "no-store"})
 
 
 class EmojiSuggestion(Out):

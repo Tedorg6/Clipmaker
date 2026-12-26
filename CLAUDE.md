@@ -162,6 +162,7 @@ The user said "just go" to every recommended answer, so these are decided:
   filters old clips used, then speed, `fps`, exact length (`tpad` + `trim`), joined with `concat` or
   `xfade` (offset = the next item's start). Sound: 48 kHz first, 10 ms fades at plain cuts, `atempo`
   steps of at most 2x, `amix normalize=0`, two-pass loudnorm (`measure=True` is the first pass).
+  Piece fades, music, sound effects, loops, ducking and Clean up voice are in the graph too (see Sound).
   Anything a later milestone adds raises `CompileError` naming it. Golden files in `tests/golden/`
   (`UPDATE_GOLDEN=1` to rewrite, then read the diff). `pipeline/render.render_timeline` runs it with the
   hardware-encoder fallback; `runner.make_clip` works out the framing per main item and renders.
@@ -195,7 +196,7 @@ The user said "just go" to every recommended answer, so these are decided:
   follow the timeline; drift over 0.25 s seeks, smaller drift nudges playbackRate; a new seek replaces
   one still running. WebGL2 draws framing, the blurred or colored background (quarter size, sigma 10,
   -0.06 brightness, as the export) and the transitions, with shaders written to give the same pictures as
-  ffmpeg's xfade (no ffmpeg code: the brief asks for our own); a 2D canvas is the fallback. Sound goes through WebAudio gains (volume, mute, crossfades). Framing plans that
+  ffmpeg's xfade (no ffmpeg code: the brief asks for our own); a 2D canvas is the fallback. Sound goes through WebAudio gains (volume, fades, mute, crossfades, ducking). Framing plans that
   follow faces come from the server (`framing.ts`, cached per piece); manual, middle and whole picture
   are worked out locally exactly as the backend does. Captions come from `POST
   /api/clips/{id}/timeline-captions` with the unsaved document. In development `window.__studio` is the
@@ -239,8 +240,12 @@ The user said "just go" to every recommended answer, so these are decided:
   0.88). Each fixture also measures a wrong picture (text moved 3 px, a transition 3 frames late) that must
   fail. Results go to `backend/timeline/parity.json`; the app reads it at start (restart to see a change).
   Transitions are measured on a 360 x 640 canvas with pieces that alternately fit and fill the frame.
+  The preview is always measured 1128 CSS px high (`FRAME_H`; the window is resized to fit), so a change
+  to the editor's layout doesn't move the scores: a smaller preview has fewer pixels for the same text.
+  The screenshot is a clip of the frame's exact bounding box (an element screenshot rounds out to whole
+  CSS pixels), and the export is shifted to line up only on a clear phase-correlation peak (`ALIGN_PEAK`).
   `PARITY_CLIP=<id>` reuses a clip, `PARITY_ONLY=caption|animation|transition|look|adjust|effect`
-  measures one kind (and doesn't write the file).
+  measures one kind and doesn't write the file: its scores are only in the `ok`/`LOW` lines it prints.
 - **Transitions in the preview** reproduce what xfade does: dips work on 8-bit limited-range YUV
   (BT.601, as the untagged export is read) towards Y 0 or 255 with chroma 127, cutting each result down
   to a whole number; zoom-in picks the nearest pixel on the export's own pixel grid.
@@ -274,6 +279,25 @@ The user said "just go" to every recommended answer, so these are decided:
   playhead, settings; reorder and on/off in Advanced mode). Edits are in `look-ops.ts`
   (`look-ops.test.ts`). They go on the selected pieces, or on the piece under the playhead. Hovering a
   look, an effect or a transition peeks at it. "Apply to all cuts" fits each cut's length to its pieces.
+- **Sound (M9):** `timeline/audio.py` (Python) and `studio/audio.ts` share the maths, tested on one golden
+  file (`tests/golden/audio_cases.json`). Speech times come from the transcript's words under each
+  unmuted piece (and detached voice items), merged across pauses under 0.6 s; the duck envelope ramps
+  0.25 s before speech and 0.5 s after. The export writes it as one `volume=...:eval=frame` expression
+  (after `asetnsamples=n=256`, so it is applied every 5 ms) with offsets written as `t-0.25` (never
+  `t--`) and the terms joined as a balanced tree of `max()`; the preview fetches the same segments from
+  `POST /clips/{id}/timeline-speech`. Clean up voice is `highpass=80` + `afftdn` + `acompressor`. ffmpeg's
+  `afftdn` noise tracking (`tn=1`) does nothing here, so `nf` is the measured noise floor: the quietest
+  tenth of 50 ms windows at full band (`probe.noise_floor`); the saved waveforms are 8 kHz and read hiss
+  about 6.6 dB low, so they are not used for it. Loops are `aloop=loop=-1:size=N` then `atrim`. Beats:
+  `services/beats.py`, log spectral flux (full band plus the bass band twice over for the phase), tempo
+  by autocorrelation leaning to 120 BPM, then beat by beat; no steady beat gives none. Built-in sounds:
+  `services/sounds.py` makes eight WAVs into `data/sounds` on first use (versioned, deterministic).
+  Imported audio is sniffed (RIFF/ftyp/ID3/ADTS/MPEG frame), probed (no video stream, at most 20
+  minutes), and gets a `.json` sidecar with its waveform and beats. In the editor: `sound-ops.ts`
+  (edits), `SoundLane.tsx` (lanes, knobs, drop target for `application/x-clipmaker-sound`),
+  `preview/sound.ts` (WebAudio mixer: buffers for music and effects, the voice chain approximating Clean
+  up voice, an analyser for the meter), `SoundPanel.tsx`, and the Audio drawer (Music and Sound effects
+  tabs). History moved to the top bar so the rail fits a 900 px tall window.
 - **Parity fixtures:** looks, adjustments and effects each get a piece of their own on a 360 x 640 canvas
   (manual framing, so nothing moves); the wrong picture is the next piece, caught by either measure. Zoom
   in is placed first among the transitions so its outgoing piece fills the frame: its middle frame is a

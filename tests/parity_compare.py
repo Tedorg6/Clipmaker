@@ -48,6 +48,9 @@ PAD = 10  # pixels around what is drawn
 # test can still tell.
 BLUR = 1.0
 CONTROL_SHIFT = 3  # pixels, for text
+# How clear the match must be (the peak of the phase correlation, about 1 for a sharp picture) before the
+# export is moved to line up: a blurred or plain middle band gives a peak near 0 and a made-up shift.
+ALIGN_PEAK = 0.3
 CONTROL_FRAMES = 3  # frames, for whole pictures
 
 
@@ -95,13 +98,15 @@ def region(prev: np.ndarray, exp: np.ndarray, kind: str, bg: tuple[int, int, int
 
 
 def align(prev: np.ndarray, exp: np.ndarray) -> np.ndarray:
-    """Line the export up with the screenshot. The page puts the preview at a fraction of a pixel, so the
-    screenshot can be up to a pixel off; the video in the middle of the frame (the same in both) says by how
-    much. Text and captions are not used for this, so an offset of theirs still counts."""
+    """Line the export up with the screenshot. The frame's size is rounded to whole pixels, so it isn't quite
+    the canvas's shape and the two can be a fraction of a pixel apart; the video in the middle of the frame
+    (the same in both) says by how much. Text and captions are not used for this, so an offset of theirs
+    still counts."""
     h, w = prev.shape[:2]
     gray = lambda im: cv2.cvtColor(im[round(0.36 * h):round(0.64 * h)], cv2.COLOR_BGR2GRAY).astype(np.float32)
-    (dx, dy), _ = cv2.phaseCorrelate(gray(exp), gray(prev))
-    if max(abs(dx), abs(dy)) > 3:  # more than a cropping slip: compare as they are
+    (dx, dy), peak = cv2.phaseCorrelate(gray(exp), gray(prev))
+    # No clear match (a blurred or plain picture), or more than a slip: compare as they are.
+    if peak < ALIGN_PEAK or max(abs(dx), abs(dy)) > 3:
         return exp
     move = np.float32([[1, 0, dx], [0, 1, dy]])
     return cv2.warpAffine(exp, move, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)

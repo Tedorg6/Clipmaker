@@ -1,7 +1,8 @@
 // What the timeline draws from: the source video's thumbnails and sound levels (made when the video was
-// opened), and its words with their times, fetched for the stretch of the video the clip uses.
+// opened), its words with their times, fetched for the stretch of the video the clip uses, and the waveforms
+// and beats of the music and sounds added to the clip.
 import { useEffect, useMemo, useState } from "react";
-import { api, type ProjectDetail, type WindowWord } from "../api/client";
+import { api, type BuiltinSound, type ProjectDetail, type WindowWord } from "../api/client";
 import { mainTrack, type Doc } from "./doc";
 
 export type StripInfo = { interval: number; tile_w: number; tile_h: number; cols: number; rows: number; count: number; sheets: string[] };
@@ -89,4 +90,65 @@ export function wordEdges(doc: Doc, words: WindowWord[]): number[] {
     }
   }
   return out;
+}
+
+// --- music and sounds ----------------------------------------------------------------------------------------
+
+/** What the timeline draws for a sound: its waveform (a peak every `step` seconds of the file) and its beats. */
+export type SoundInfo = { duration: number; step: number; peaks: number[]; beats: number[] };
+
+const soundInfos = new Map<string, Promise<SoundInfo | null>>();
+let builtins: Promise<BuiltinSound[]> | null = null;
+
+/** The built-in sound effects (made by the app on first run), loaded once. */
+export function builtinSounds(): Promise<BuiltinSound[]> {
+  builtins ??= api.sounds().catch(() => {
+    builtins = null;
+    return [];
+  });
+  return builtins;
+}
+
+function loadInfo(doc: Doc, assetId: string, wave: Wave | null, sourceDuration: number): Promise<SoundInfo | null> | null {
+  const a = doc.assets[assetId];
+  if (!a) return null;
+  if (a.source === "project") return wave ? Promise.resolve({ duration: sourceDuration, step: wave.step, peaks: wave.peaks, beats: [] }) : null;
+  const key = a.source === "library" ? `lib:${a.libraryId}` : `builtin:${a.name}`;
+  let p = soundInfos.get(key);
+  if (!p) {
+    if (a.source === "library" && a.libraryId != null) {
+      p = api.assetSound(a.libraryId).catch(() => null);
+    } else if (a.source === "builtin" && a.name?.startsWith("sound:")) {
+      const name = a.name.slice(6);
+      p = builtinSounds().then((all) => {
+        const b = all.find((x) => x.name === name);
+        return b ? { duration: b.duration, step: b.step, peaks: b.peaks, beats: [] } : null;
+      });
+    } else return null;
+    soundInfos.set(key, p);
+  }
+  return p;
+}
+
+/** The waveform and beats of every sound the document uses, by asset id (filled in as they arrive). */
+export function useSoundInfo(doc: Doc, wave: Wave | null, sourceDuration: number): Map<string, SoundInfo> {
+  const [infos, setInfos] = useState(() => new Map<string, SoundInfo>());
+  const ids = useMemo(
+    () => [...new Set(doc.tracks.flatMap((t) => (t.kind === "audio" ? t.items.map((i) => i.assetId) : [])))].sort().join("|"),
+    [doc.tracks],
+  );
+  useEffect(() => {
+    let alive = true;
+    const wanted = ids ? ids.split("|") : [];
+    Promise.all(wanted.map(async (id) => [id, await loadInfo(doc, id, wave, sourceDuration)] as const)).then((pairs) => {
+      if (!alive) return;
+      const next = new Map<string, SoundInfo>();
+      for (const [id, info] of pairs) if (info) next.set(id, info);
+      setInfos(next);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [ids, wave, sourceDuration]); // eslint-disable-line react-hooks/exhaustive-deps
+  return infos;
 }

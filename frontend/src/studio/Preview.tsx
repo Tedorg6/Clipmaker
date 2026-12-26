@@ -7,6 +7,7 @@ import CaptionOverlay, { captionFontUrl } from "./CaptionOverlay";
 import type { Env } from "./overlay-draw";
 import { beginMove, clipPoint, dragMove, hitLayer, LayerChrome, OverlayCanvases, type Guide, type MoveDrag } from "./OverlayLayer";
 import { clamp, formatClock, frameAt } from "./geometry";
+import Meter from "./Meter";
 import { IconButton, Spinner } from "../ui";
 import { captionsTrack, mainTrack, shapeOf, type Doc, type VideoItem } from "./doc";
 import { isLayer } from "./overlay-ops";
@@ -272,7 +273,7 @@ export default function Preview({
         )}
       </div>
 
-      <div className="flex items-center gap-1" style={{ height: TRANSPORT_H - 8 }}>
+      <div className="@container flex w-full items-center justify-center gap-1" style={{ height: TRANSPORT_H - 8 }}>
         <IconButton label="Previous cut" shortcut="ArrowUp" icon={SkipBack} onClick={() => seekCut(-1)} disabled={!ready} />
         <IconButton
           label={playing ? "Pause" : "Play"}
@@ -285,9 +286,10 @@ export default function Preview({
           disabled={!ready}
         />
         <IconButton label="Next cut" shortcut="ArrowDown" icon={SkipForward} onClick={() => seekCut(1)} disabled={!ready} />
-        <span className="ml-2 min-w-[8.5rem] text-sm tabular-nums" aria-label="Position in the clip">
+        <span className="ml-2 min-w-[8.5rem] text-sm tabular-nums @max-[22rem]:ml-1 @max-[22rem]:min-w-0" aria-label="Position in the clip">
           <span className="text-amber-text">{formatClock(now)}</span> <span className="text-muted">/ {formatClock(shown.duration)}</span>
         </span>
+        <Meter engine={engine} playing={playing} />
         {shapeOf(shown) === "9:16" && <IconButton label={guides ? "Hide the safe area" : "Show the safe area"} icon={SquareDashed} pressed={guides} onClick={() => setGuides((g) => !g)} />}
       </div>
     </div>

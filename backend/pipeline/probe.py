@@ -182,6 +182,41 @@ def audio_levels(src: Path, cancel: proc.CancelToken = proc.NEVER) -> tuple[list
     return db, peaks
 
 
+FLOOR_BUDGET = 120.0  # seconds of sound read at most to find the background's level
+
+
+def noise_floor(src: Path, ranges: list[tuple[float, float]], cancel: proc.CancelToken = proc.NEVER) -> float:
+    """How loud the steady background is in these parts of a file (for Clean up voice): read at full bandwidth,
+    as ffmpeg's noise reduction hears it (the saved levels are measured at 8 kHz and miss the top of a hiss)."""
+    from backend.timeline import audio
+
+    block = 2400  # 50 ms at 48 kHz
+    levels: list[float] = []
+    leftover = np.zeros(0, dtype=np.float32)
+
+    def take(chunk: bytes) -> None:
+        nonlocal leftover
+        x = np.frombuffer(chunk, dtype="<f4")
+        if leftover.size:
+            x = np.concatenate([leftover, x])
+        n = x.size // block
+        if n:
+            frames = x[: n * block].reshape(n, block).astype(np.float64)
+            levels.extend((20 * np.log10(np.maximum(np.sqrt(np.mean(frames * frames, axis=1)), 1e-9))).tolist())
+        leftover = x[n * block:]
+
+    budget = FLOOR_BUDGET
+    for a, b in ranges:
+        d = min(b - a, budget)
+        if d <= 0.05:
+            continue
+        budget -= d
+        leftover = np.zeros(0, dtype=np.float32)
+        ffmpeg.stream_raw(["-ss", f"{a:.3f}", "-t", f"{d:.3f}", "-i", str(src), "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "48000",
+                           "-f", "f32le", "-acodec", "pcm_f32le", "-"], on_chunk=take, cancel=cancel)
+    return audio.noise_floor(levels)
+
+
 def waveform(src: Optional[Path], dst: Path, duration: float, cancel: proc.CancelToken = proc.NEVER) -> None:
     """Save loudness levels (for finding moments) and a waveform (for the editor's timeline)."""
     if src is not None:

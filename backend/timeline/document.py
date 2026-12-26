@@ -119,6 +119,8 @@ class VideoItem(Doc):
     keep_pitch: bool = True
     volume_db: float = Field(0.0, ge=-60, le=12)
     muted: bool = False
+    fade_in: float = Field(0.0, ge=0, le=10)  # the piece's own sound, seconds
+    fade_out: float = Field(0.0, ge=0, le=10)
     layout: Layout = Field(default_factory=Layout)
     look: Optional[Look] = None
     adjust: dict[str, float] = Field(default_factory=dict)
@@ -294,26 +296,37 @@ class Duck(Doc):
 
 
 class AudioItem(Doc):
+    """Music, a sound effect, or a piece's own sound moved off the video ("Detach audio"). With `loop`, the part
+    from source_in to source_out plays again and again for `length` seconds of the timeline."""
+
     id: str
     type: Literal["audio"] = "audio"
     asset_id: str
     start: float = Field(ge=0)
     source_in: float = Field(ge=0)
     source_out: float
+    speed: float = Field(1.0, ge=SPEED_MIN, le=SPEED_MAX)  # a detached piece keeps its piece's speed
     volume_db: float = Field(0.0, ge=-60, le=12)
+    muted: bool = False
     fade_in: float = Field(0.0, ge=0, le=10)
     fade_out: float = Field(0.0, ge=0, le=10)
     duck: Duck = Field(default_factory=Duck)
+    loop: bool = False
+    length: Optional[float] = Field(None, gt=0, le=4 * 3600)
 
     @model_validator(mode="after")
     def _length(self) -> "AudioItem":
         if self.source_out - self.source_in <= EPS:
             raise ValueError(f"sound {self.id!r} ends before it starts")
+        if self.loop and self.length is None:
+            raise ValueError(f"looping sound {self.id!r} needs a length")
         return self
 
     @property
     def duration(self) -> float:
-        return self.source_out - self.source_in
+        if self.loop and self.length is not None:
+            return self.length
+        return (self.source_out - self.source_in) / self.speed
 
     @property
     def end(self) -> float:
@@ -388,6 +401,12 @@ class Marker(Doc):
 # --- the document -----------------------------------------------------------------------------------
 
 
+class Voice(Doc):
+    """Clean up voice: the people talking in the clip (the main track's sound and detached pieces). 0 is off."""
+
+    clean: float = Field(0.0, ge=0, le=1)
+
+
 class TimelineDoc(Doc):
     schema_version: Literal[2] = SCHEMA_VERSION
     canvas: Canvas
@@ -395,6 +414,7 @@ class TimelineDoc(Doc):
     assets: dict[str, AssetRef]
     tracks: list[Track]
     markers: list[Marker] = Field(default_factory=list)
+    voice: Voice = Field(default_factory=Voice)
 
     @model_validator(mode="after")
     def _check(self) -> "TimelineDoc":

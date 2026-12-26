@@ -1,14 +1,14 @@
 // The inspector: settings for what is selected. Nothing selected shows the clip's own settings (shape,
 // background, length); a piece of video shows its framing, timing, speed and sound; the captions lane
 // shows the caption look, emoji and saved looks; a text, sticker, shape, picture or progress bar shows its
-// own settings (LayerPanel).
+// own settings (LayerPanel); a song or a sound shows its level, fades, loop and ducking (SoundPanel).
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Copy } from "lucide-react";
+import { Copy, Unlink } from "lucide-react";
 import type { FramingMode, RegistryEntry, WindowWord } from "../api/client";
 import { CAPTION_TEXT_COLORS, VIDEO_BLACK } from "../content/colors";
 import { formatClock } from "./geometry";
 import { Button, ColorPicker, Segmented, Slider, Toggle } from "../ui";
-import { itemDuration, mainTrack, shapeOf, SHAPES, SPEED_MAX, SPEED_MIN, type Doc, type Shape, type VideoItem } from "./doc";
+import { itemDuration, mainTrack, shapeOf, SHAPES, SPEED_MAX, SPEED_MIN, type AudioItem, type Doc, type Shape, type VideoItem } from "./doc";
 import { framingOf, layoutFor } from "./framing";
 import { duplicateItem, newId, setLayout, setShape, setSpeed, setTransition, trimTo } from "./ops";
 import { transitionToAll } from "./look-ops";
@@ -16,6 +16,10 @@ import { peek, useEditor, type EditorStore } from "./store";
 import CaptionsPanel from "./CaptionsPanel";
 import LayerPanel from "./LayerPanel";
 import { findLayer } from "./overlay-ops";
+import type { PreviewEngine } from "./preview/engine";
+import SoundPanel, { CleanVoice } from "./SoundPanel";
+import type { SoundInfo } from "./sources";
+import { detachAudio, FADE_MAX, findSound, setFade } from "./sound-ops";
 
 export const FRAMINGS: { value: FramingMode; label: string; help: string }[] = [
   { value: "auto", label: "Automatic", help: "Follows the person talking, or shows the whole picture when nobody is on screen." },
@@ -55,6 +59,10 @@ export default function Inspector({
   registry,
   projectId,
   clipId,
+  engine,
+  soundInfos,
+  soundName,
+  hasSpeech,
 }: {
   store: EditorStore;
   sourceDuration: number;
@@ -64,6 +72,10 @@ export default function Inspector({
   registry: RegistryEntry[];
   projectId: number;
   clipId: number;
+  engine: PreviewEngine | null;
+  soundInfos: Map<string, SoundInfo>;
+  soundName: (it: AudioItem) => string;
+  hasSpeech: boolean;
   /** On a phone: the tool row has Split and Delete, so only Duplicate is shown here. */
   compact?: boolean;
 }) {
@@ -75,7 +87,12 @@ export default function Inspector({
   if (layer) {
     return <LayerPanel store={store} doc={doc} item={layer.item} fonts={registry.filter((e) => e.kind === "font")} animations={registry.filter((e) => e.kind === "animation")} projectId={projectId} />;
   }
-  if (items.length) return <ItemPanel store={store} doc={doc} items={items} sourceDuration={sourceDuration} transitions={transitions} advanced={advanced} compact={compact} />;
+  const sound = selection.length === 1 ? findSound(doc, selection[0]) : null;
+  if (sound) return <SoundPanel store={store} item={sound.item} track={sound.track} info={soundInfos.get(sound.item.assetId)} name={soundName(sound.item)} hasSpeech={hasSpeech} />;
+  if (items.length) {
+    return <ItemPanel store={store} doc={doc} items={items} sourceDuration={sourceDuration} transitions={transitions} advanced={advanced} compact={compact}
+      engine={engine} clipId={clipId} />;
+  }
   return <ClipPanel store={store} doc={doc} />;
 }
 
@@ -161,6 +178,8 @@ function ItemPanel({
   transitions,
   advanced,
   compact,
+  engine,
+  clipId,
 }: {
   store: EditorStore;
   doc: Doc;
@@ -169,6 +188,8 @@ function ItemPanel({
   transitions: RegistryEntry[];
   advanced: boolean;
   compact: boolean;
+  engine: PreviewEngine | null;
+  clipId: number;
 }) {
   const edit = store.getState().edit;
   const all = mainTrack(doc).items;
@@ -274,6 +295,27 @@ function ItemPanel({
           }, "volume")}
           onCommit={() => store.getState().endGroup()}
         />
+        {one && !one.muted && (
+          <>
+            <Slider label="Fade in" value={one.fadeIn} min={0} max={Math.min(FADE_MAX, Math.floor(itemDuration(one) * 10) / 10)} step={0.1} defaultValue={0} unit=" s"
+              format={(v) => (v ? `${v} seconds` : "No fade")} onChange={(v) => edit("Changed a fade-in", (d) => setFade(d, one.id, "in", v), `fin-${one.id}`)}
+              onCommit={() => store.getState().endGroup()} />
+            <Slider label="Fade out" value={one.fadeOut} min={0} max={Math.min(FADE_MAX, Math.floor(itemDuration(one) * 10) / 10)} step={0.1} defaultValue={0} unit=" s"
+              format={(v) => (v ? `${v} seconds` : "No fade")} onChange={(v) => edit("Changed a fade-out", (d) => setFade(d, one.id, "out", v), `fout-${one.id}`)}
+              onCommit={() => store.getState().endGroup()} />
+          </>
+        )}
+        {items.some((i) => !i.muted) && (
+          <div>
+            <Button size="sm" icon={Unlink} onClick={() => {
+              let made: string[] = [];
+              edit("Detached the sound", (d) => void (made = detachAudio(d, ids)));
+              if (made.length) store.getState().select(made.slice(0, 1));
+            }}>Detach audio</Button>
+            <p className="mt-1.5 text-sm text-muted">Puts the sound on its own track, to move it apart from the picture.</p>
+          </div>
+        )}
+        <CleanVoice store={store} doc={doc} engine={engine} clipId={clipId} />
       </Section>
 
       {one && index < all.length - 1 && (

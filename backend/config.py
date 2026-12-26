@@ -117,6 +117,8 @@ REQUIRED_FILTERS = [
     "ass", "loudnorm", "crop", "sendcmd", "gblur", "scale", "overlay",
     # The editor's export: transitions, looks and adjustments, effects.
     "xfade", "lut3d", "convolution", "vignette", "blend", "rgbashift", "colorlevels", "colorchannelmixer",
+    # Sound: loops, ducking under speech, Clean up voice.
+    "aloop", "asetnsamples", "highpass", "afftdn", "acompressor",
 ]
 
 # --- Defaults saved in the settings table ------------------------------------

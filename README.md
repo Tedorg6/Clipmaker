@@ -52,6 +52,14 @@ slow zoom, blur in or out, RGB split, flash, black-and-white pop, mirror or vign
 playhead. Both work on the selected pieces (or the one under the playhead), and hovering over a look,
 effect or transition shows it on the preview before you choose. **Apply to all cuts** puts the same
 transition between every piece.
+**Audio** adds your own music (MP3, WAV, M4A or AAC; you need the rights to it) and sound effects: eight
+made by ClipMaker itself (pop, whoosh, click, ding, riser, thud, swoosh, tick) or your own. They go in
+at the playhead, or drag one onto the timeline. Music gets quieter when people talk (following the
+transcript, so the preview and the export agree), can loop to fit, and shows its beats as small ticks
+that cuts and edges snap to. Drag the round knob in a top corner of any sound to fade it in or out.
+With a piece selected, **Detach audio** puts its sound on its own track, and **Clean up voice** takes
+away rumble and steady background noise and evens out the volume (**Hear a sample** plays a few
+seconds before and after). A meter beside the play button shows how loud the preview is.
 Every change is saved a moment later, and **Undo** goes back step by step (**History** lists them and
 keeps restore points). **Export clip** makes the new video, then **Download** it.
 Keys: Space plays, ← → step a frame (Shift: a second), ↑ ↓ jump between cuts, S splits, Delete removes,
@@ -99,5 +107,6 @@ ClipMaker, delete this folder; your projects are in its `data` folder.
 
 The video fonts are Anton, Archivo Black, Bricolage Grotesque, DM Serif Display, Inter, Montserrat and
 Noto Sans (SIL Open Font License) and Permanent Marker (Apache 2.0). The stickers are Noto Emoji
-(Apache 2.0). Icons are Lucide (ISC); the face finder is OpenCV's YuNet. The full licenses are in
+(Apache 2.0). Icons are Lucide (ISC); the face finder is OpenCV's YuNet. The built-in sound effects are
+made by ClipMaker's own code the first time it runs; no music or sounds are downloaded. The full licenses are in
 **Settings > About** and in `backend/assets/licenses`.

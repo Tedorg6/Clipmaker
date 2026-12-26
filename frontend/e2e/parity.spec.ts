@@ -7,7 +7,7 @@
 // difference shows. Each check is at an exact frame of the export; the preview is seeked a tenth of a
 // millisecond past it, so the browser surely shows that same video frame while text moves by far less than a
 // pixel.
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Locator, type Page } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -17,6 +17,11 @@ import { MEDIA, waitForAllClips, waitForClips } from "./helpers";
 // A tall window at twice the pixels: the preview comes out about as big as the export (1080 x 1920), so the
 // comparison is between two full-size pictures and not between two blurry thumbnails.
 test.use({ viewport: { width: 1280, height: 1500 }, deviceScaleFactor: 2 });
+// And always at this height (CSS pixels, so 2256 at twice the pixels), whatever the editor shows around it: the
+// window is made taller or shorter to fit (see fitFrame). A smaller preview has fewer pixels to draw the same
+// text with, so without this the scores would follow the editor's layout (a taller timeline) and not how the
+// preview draws.
+const FRAME_H = 1128;
 
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const OUT = fileURLToPath(new URL("../test-results/parity", import.meta.url));
@@ -170,6 +175,20 @@ async function exportClip(request: APIRequestContext, clipId: number, file: stri
   writeFileSync(file, await video.body());
 }
 
+/** Makes the window taller or shorter until the preview is FRAME_H high. The timeline keeps its height, so each
+ * pixel of window is one of preview, but the frame's size is rounded, so it can take a second try. */
+async function fitFrame(page: Page, frame: Locator): Promise<void> {
+  const height = async () => Math.round((await frame.boundingBox())!.height);
+  for (let i = 0; i < 4; i++) {
+    const h = await height();
+    if (h === FRAME_H) return;
+    const { width, height: tall } = page.viewportSize()!;
+    await page.setViewportSize({ width, height: tall + FRAME_H - h });
+    await expect.poll(height, { timeout: 5_000 }).not.toBe(h);
+  }
+  expect(await height(), "the preview is the size it is measured at").toBe(FRAME_H);
+}
+
 async function shoot(page: Page, clipId: number, fx: Fixture): Promise<Record<string, string>> {
   await page.goto(`/clip/${clipId}?test-hooks`);
   await expect(page.getByText("Loading the preview")).toBeHidden({ timeout: 30_000 });
@@ -180,6 +199,7 @@ async function shoot(page: Page, clipId: number, fx: Fixture): Promise<Record<st
   await page.waitForLoadState("networkidle");
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   const frame = page.locator("[data-preview-frame]");
+  await fitFrame(page, frame);
   const shots: Record<string, string> = {};
   for (const c of fx.checks) {
     await page.evaluate(async (t) => {
@@ -209,7 +229,9 @@ async function shoot(page: Page, clipId: number, fx: Fixture): Promise<Record<st
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     }, (c.frame + 0.003) / FPS);
     const file = join(OUT, `${c.name}-preview.png`);
-    await frame.screenshot({ path: file });
+    // Exactly the frame's pixels. Centred, the frame can sit half a CSS pixel off the grid (a whole pixel
+    // here), and an element screenshot rounds out to whole CSS pixels: a pixel of background on each side.
+    await page.screenshot({ path: file, clip: (await frame.boundingBox())! });
     shots[c.name] = file;
   }
   return shots;

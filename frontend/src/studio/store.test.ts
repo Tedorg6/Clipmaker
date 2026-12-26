@@ -8,8 +8,9 @@ function doc(): Doc {
     schemaVersion: 2, canvas: { width: 1080, height: 1920, fps: 30, background: { type: "blur", color: "#000000", color2: "#000000", assetId: null } },
     duration: 0, assets: { src: { kind: "video", source: "project", libraryId: null, name: null } },
     tracks: [{ id: "t-main", kind: "video", main: true, name: "Video", hidden: false, locked: false, muted: false, items: [
-      { id: "v1", type: "video", assetId: "src", start: 0, sourceIn: 10, sourceOut: 20, speed: 1, keepPitch: true, volumeDb: 0, muted: false,
+      { id: "v1", type: "video", assetId: "src", start: 0, sourceIn: 10, sourceOut: 20, speed: 1, keepPitch: true, volumeDb: 0, muted: false, fadeIn: 0, fadeOut: 0,
         layout: { mode: "auto", crop: { track: "face", x: 0.5, y: 0.5 } }, look: null, adjust: {}, effects: [], transitionOut: null }] }],
+    voice: { clean: 0 },
     markers: [],
   } as Doc;
   relayout(d);

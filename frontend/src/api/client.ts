@@ -37,6 +37,9 @@ export type SnapshotOut = S["SnapshotOut"];
 export type RegistryEntry = S["RegistryEntry"];
 export type MediaInfo = S["MediaInfo"];
 export type AssetOut = S["AssetOut"];
+export type SoundOut = S["SoundOut"];
+export type BuiltinSound = S["BuiltinSound"];
+export type AssetKind = "image" | "font" | "audio";
 export type FontMetricsOut = S["FontMetricsOut"];
 export type EmojiSuggestion = S["EmojiSuggestion"];
 export type CaptionLook = S["CaptionLookOut"];
@@ -128,7 +131,20 @@ export const api = {
   timelineCaptions: (id: number, document: S["TimelineDoc"], signal?: AbortSignal) =>
     request<CaptionLayout>("POST", `/api/clips/${id}/timeline-captions`, { document }, signal),
   registry: () => request<RegistryEntry[]>("GET", "/api/registry"),
-  assets: (projectId: number, kind?: "image" | "font") =>
+  timelineSpeech: (id: number, document: S["TimelineDoc"], signal?: AbortSignal) =>
+    request<S["SpeechOut"]>("POST", `/api/clips/${id}/timeline-speech`, { document }, signal),
+  /** Clean up voice on a few seconds of the video's own sound: before, a pause, after (a WAV). */
+  voiceSample: async (id: number, document: S["TimelineDoc"], at: number, clean: number): Promise<Blob> => {
+    const res = await fetch(`/api/clips/${id}/voice-sample`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ document, at, clean }) });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new ApiError(data?.detail?.title ? data.detail : toFriendly(new Error(res.statusText)), res.status);
+    }
+    return res.blob();
+  },
+  sounds: () => request<BuiltinSound[]>("GET", "/api/sounds"),
+  assetSound: (id: number) => request<SoundOut>("GET", `/api/assets/${id}/sound`),
+  assets: (projectId: number, kind?: AssetKind) =>
     request<AssetOut[]>("GET", `/api/assets?project_id=${projectId}${kind ? `&kind=${kind}` : ""}`),
   deleteAsset: (id: number, force = false) => request<AssetOut | null>("DELETE", `/api/assets/${id}${force ? "?force=true" : ""}`),
   fontMetrics: (url: string, chars?: string) =>
@@ -137,7 +153,7 @@ export const api = {
   captionLooks: () => request<CaptionLook[]>("GET", "/api/caption-looks"),
   saveCaptionLook: (name: string, style: Record<string, unknown>) => request<CaptionLook[]>("POST", "/api/caption-looks", { name, style }),
   deleteCaptionLook: (name: string) => request<CaptionLook[]>("DELETE", `/api/caption-looks/${encodeURIComponent(name)}`),
-  importAsset: async (projectId: number, kind: "image" | "font", file: File): Promise<AssetOut> => {
+  importAsset: async (projectId: number, kind: AssetKind, file: File): Promise<AssetOut> => {
     const res = await fetch(`/api/assets?project_id=${projectId}&kind=${kind}&filename=${encodeURIComponent(file.name)}`, {
       method: "POST",
       headers: { "Content-Type": "application/octet-stream" },

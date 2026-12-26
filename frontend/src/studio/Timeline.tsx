@@ -1,27 +1,32 @@
 // The timeline: a ruler to scrub, the layers (text, stickers and the rest; one lane in Simple mode, a lane per
-// track in Advanced), the main video track (magnetic: clips sit end to end), the captions and the original sound. Thumbnails and the waveform are drawn on one canvas covering what's on screen; the
-// clips themselves are elements on top of it (only the visible ones), so a long edit stays smooth.
+// track in Advanced), the main video track (magnetic: clips sit end to end), the captions, the original sound
+// (with a fade knob in each top corner) and the music and sounds (SoundLane; one lane in Simple mode, a lane per
+// track in Advanced). Thumbnails and the waveform are drawn on one canvas covering what's on screen; the clips
+// themselves are elements on top of it (only the visible ones), so a long edit stays smooth.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointerEvent, type ReactNode } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { ArrowLeftRight, Eye, EyeOff, Lock, LockOpen, Volume2, VolumeX } from "lucide-react";
 import type { CaptionLayout, RegistryEntry } from "../api/client";
+import { fadeGain, type Segment } from "./audio";
 import { formatClock } from "./geometry";
 import { token } from "../theme";
 import { IconButton, Menu } from "../ui";
-import { captionsTrack, itemDuration, itemEnd, mainTrack, type OverlayItem, type OverlayTrack, type VideoItem } from "./doc";
+import { audioTracks, captionsTrack, itemDuration, itemEnd, mainTrack, type AudioItem, type AudioTrack, type OverlayItem, type OverlayTrack, type VideoItem } from "./doc";
 import CaptionLane from "./CaptionLane";
 import LayerLane, { laneHeight, ROW_H } from "./LayerLane";
 import { findLayer, layerLabel, overlayTracks } from "./overlay-ops";
 import { clamp, dropIndex, moveItem, rulerStep, setTransition, snap, trimTo } from "./ops";
 import type { PreviewEngine } from "./preview/engine";
-import type { Strip, Wave } from "./sources";
+import type { SoundInfo, Strip, Wave } from "./sources";
+import SoundLane, { FadeKnob, soundLaneHeight } from "./SoundLane";
+import { setFade } from "./sound-ops";
 import { useEditor, type EditorStore } from "./store";
 
 export const RULER_H = 24;
-const BASE_LANES = { layers: 8 + ROW_H, video: 56, captions: 34, audio: 40 } as const;
+const BASE_LANES = { layers: 8 + ROW_H, video: 56, captions: 34, audio: 40, sounds: soundLaneHeight([]) } as const;
 const SCROLLBAR = 14;
 /** How tall the timeline is with every lane at its smallest; a taller timeline gives the video lane the room. */
-export const TIMELINE_MIN = RULER_H + BASE_LANES.layers + BASE_LANES.video + BASE_LANES.captions + BASE_LANES.audio + SCROLLBAR + 2;
+export const TIMELINE_MIN = RULER_H + BASE_LANES.layers + BASE_LANES.video + BASE_LANES.captions + BASE_LANES.audio + BASE_LANES.sounds + SCROLLBAR + 2;
 const HEAD_W = { simple: 88, advanced: 168, narrow: 80 } as const;
 export const ZOOM_MIN = 2; // pixels per second
 export const ZOOM_MAX = 400;
@@ -32,7 +37,8 @@ const TRANSITION_DEFAULT = 0.5;
 type Drag =
   | { kind: "trim"; id: string; edge: "in" | "out"; x0: number; orig: VideoItem; group: string }
   | { kind: "move"; id: string; x0: number; dx: number; moving: boolean; index: number }
-  | { kind: "scrub" };
+  | { kind: "scrub" }
+  | { kind: "fade"; id: string; edge: "in" | "out"; x0: number; orig: number; group: string };
 
 export default function Timeline({
   store,
@@ -45,6 +51,10 @@ export default function Timeline({
   transitions,
   advanced,
   height,
+  soundInfos,
+  speech,
+  soundName,
+  hasSpeech,
 }: {
   store: EditorStore;
   engine: PreviewEngine;
@@ -56,6 +66,10 @@ export default function Timeline({
   transitions: RegistryEntry[];
   advanced: boolean;
   height: number;
+  soundInfos: Map<string, SoundInfo>;
+  speech: Segment[];
+  soundName: (it: AudioItem) => string;
+  hasSpeech: boolean;
 }) {
   const doc = useEditor(store, (s) => s.doc);
   const zoom = useEditor(store, (s) => s.zoom);
@@ -81,9 +95,17 @@ export default function Timeline({
     ? oTracks.map((t) => ({ key: t.id, name: t.name || "Layers", tracks: [t], items: t.items, height: laneHeight(t.items) }))
     : [{ key: "layers", name: "Layers", tracks: oTracks, items: oTracks.filter((t) => !t.hidden).flatMap((t) => t.items), height: laneHeight(oTracks.flatMap((t) => t.items)) }];
   const layersH = layerLanes.reduce((a, l) => a + l.height, 0);
-  const LANES = { ...BASE_LANES, video: Math.max(BASE_LANES.video, Math.min(160, height - TIMELINE_MIN + BASE_LANES.video - (layersH - BASE_LANES.layers))) };
-  // Many layers at once make the layers lane taller; the timeline grows for them rather than squeezing lanes.
-  const fullHeight = Math.max(height, TIMELINE_MIN + layersH - BASE_LANES.layers);
+  // Music and sounds: likewise one lane in Simple mode, a lane per audio track in Advanced.
+  const aTracks = audioTracks(doc);
+  const entriesOf = (ts: AudioTrack[]) => ts.filter((t) => !t.hidden).flatMap((t) => t.items.map((item) => ({ item, track: t })));
+  const soundLanes: { key: string; name: string; track: AudioTrack | null; entries: { item: AudioItem; track: AudioTrack }[]; height: number }[] = advanced && aTracks.length
+    ? aTracks.map((t) => ({ key: t.id, name: t.name || "Sounds", track: t, entries: entriesOf([t]), height: soundLaneHeight(t.items) }))
+    : [{ key: "sounds", name: "Audio", track: null, entries: entriesOf(aTracks), height: soundLaneHeight(entriesOf(aTracks).map((e) => e.item)) }];
+  const soundsH = soundLanes.reduce((a, l) => a + l.height, 0);
+  const grown = layersH - BASE_LANES.layers + soundsH - BASE_LANES.sounds;
+  const LANES = { ...BASE_LANES, video: Math.max(BASE_LANES.video, Math.min(160, height - TIMELINE_MIN + BASE_LANES.video - grown)) };
+  // Many layers or sounds at once make their lanes taller; the timeline grows for them rather than squeezing lanes.
+  const fullHeight = Math.max(height, TIMELINE_MIN + grown);
   const totalW = Math.max(view.width, doc.duration * zoom + 120);
   const x = (t: number) => t * zoom;
   const timeAtClient = (clientX: number) => {
@@ -280,6 +302,7 @@ export default function Timeline({
       ctx.clip();
       ctx.globalAlpha = main.muted || it.muted ? 0.35 : 1;
       ctx.fillStyle = audioColor;
+      const dur = itemDuration(it);
       if (wave && wave.peaks.length) {
         const mid = audioTop + LANES.audio / 2;
         const from = Math.max(left, 0);
@@ -289,7 +312,7 @@ export default function Timeline({
           const s1 = it.sourceIn + ((px + 1 - left) / zoom) * it.speed;
           let peak = 0;
           for (let k = Math.floor(s0 / wave.step); k <= Math.floor(s1 / wave.step) && k < wave.peaks.length; k++) peak = Math.max(peak, wave.peaks[k] ?? 0);
-          const bar = Math.max(1, peak * (LANES.audio - 8)) * dbGain(it.volumeDb);
+          const bar = Math.max(1, peak * (LANES.audio - 8) * dbGain(it.volumeDb) * fadeGain((px - left) / zoom, dur, it.fadeIn, it.fadeOut));
           ctx.fillRect(px, mid - Math.min(bar, LANES.audio - 6) / 2, 1, Math.min(bar, LANES.audio - 6));
         }
       }
@@ -336,6 +359,11 @@ export default function Timeline({
       return;
     }
     const dt = (e.clientX - d.x0) / zoom;
+    if (d.kind === "fade") {
+      const edge = d.edge;
+      store.getState().edit(edge === "in" ? "Changed a fade-in" : "Changed a fade-out", (doc) => setFade(doc, d.id, edge, d.orig + (edge === "in" ? dt : -dt)), d.group);
+      return;
+    }
     if (d.kind === "move") {
       const moving = d.moving || Math.abs(e.clientX - d.x0) > DRAG_PX;
       const it = items.find((i) => i.id === d.id);
@@ -348,7 +376,7 @@ export default function Timeline({
     const o = d.orig;
     const free = e.altKey;
     const threshold = SNAP_PX / zoom;
-    const others = [engine.time, 0, ...wordEdges];
+    const others = [engine.time, 0, ...wordEdges, ...store.getState().beats];
     let snapped: number | null = null;
     let sourceTime: number;
     if (d.edge === "out") {
@@ -368,6 +396,22 @@ export default function Timeline({
     const onFrame = (Math.round(((sourceTime - o.sourceIn) * fps) / o.speed) * o.speed) / fps + o.sourceIn; // whole frames of the clip
     store.getState().edit(label, (doc) => trimTo(doc, d.id, edge, snapped === null ? onFrame : sourceTime, sourceDuration), d.group);
     store.getState().set({ snapLine: snapped });
+  };
+
+  const onFadeDown = (e: RPointerEvent<HTMLElement>, it: VideoItem, edge: "in" | "out") => {
+    if (e.button !== 0 || main.locked) return;
+    e.stopPropagation();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    store.getState().select([it.id]);
+    setDragBoth({ kind: "fade", id: it.id, edge, x0: e.clientX, orig: edge === "in" ? it.fadeIn : it.fadeOut, group: `fade-${it.id}-${edge}-${e.timeStamp}` });
+  };
+  const onFadeKey = (e: KeyboardEvent<HTMLElement>, it: VideoItem, edge: "in" | "out") => {
+    if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+    e.preventDefault();
+    e.stopPropagation();
+    const dir = (e.key === "ArrowRight") === (edge === "in") ? 1 : -1;
+    const v = (edge === "in" ? it.fadeIn : it.fadeOut) + dir * (e.shiftKey ? 1 : 0.1);
+    store.getState().edit(edge === "in" ? "Changed a fade-in" : "Changed a fade-out", (doc) => setFade(doc, it.id, edge, v), `key-fade-${it.id}-${edge}`);
   };
 
   const onUp = () => {
@@ -440,6 +484,7 @@ export default function Timeline({
   const lanesTop = layersTop + layersH; // the video lane
   const capTop = lanesTop + LANES.video;
   const audTop = capTop + LANES.captions;
+  const soundsTop = audTop + LANES.audio;
   const trimming = drag?.kind === "trim" ? items.find((i) => i.id === drag.id) : undefined;
 
   return (
@@ -495,6 +540,25 @@ export default function Timeline({
           <IconButton size="sm" label={main.muted ? "Turn the sound on" : "Mute the sound"} icon={main.muted ? VolumeX : Volume2} pressed={main.muted}
             onClick={() => store.getState().edit(main.muted ? "Turned the sound on" : "Muted the sound", (d) => void (mainTrack(d).muted = !mainTrack(d).muted))} />
         </LaneHead>
+        {soundLanes.map((l) => {
+          const t = l.track;
+          return (
+            <LaneHead key={l.key} height={l.height} color={t?.role === "effects" ? "var(--track-sfx)" : t?.role === "voice" ? "var(--track-audio)" : "var(--track-music)"}
+              name={l.name} advanced={advanced} narrow={headW === HEAD_W.narrow}
+              onRename={t ? (n) => store.getState().edit("Renamed a track", (d) => {
+                const tr = audioTracks(d).find((x) => x.id === t.id);
+                if (tr) tr.name = n;
+              }) : undefined}>
+              {t && (
+                <IconButton size="sm" label={t.muted ? `Turn ${l.name} on` : `Mute ${l.name}`} icon={t.muted ? VolumeX : Volume2} pressed={t.muted}
+                  onClick={() => store.getState().edit(t.muted ? "Turned a track on" : "Muted a track", (d) => {
+                    const tr = audioTracks(d).find((x) => x.id === t.id);
+                    if (tr) tr.muted = !tr.muted;
+                  })} />
+              )}
+            </LaneHead>
+          );
+        })}
       </div>
 
       <div
@@ -650,6 +714,30 @@ export default function Timeline({
             const it = items.find((i) => t >= i.start && t < itemEnd(i));
             if (it) store.getState().select([it.id]);
           }} />
+          {/* Fade knobs on each piece's sound */}
+          {!main.locked && visible.map((it) => {
+            const width = itemDuration(it) * zoom;
+            if (width < 30 || it.muted) return null;
+            const sel = selection.includes(it.id);
+            return (
+              <div key={`fade-${it.id}`} className="group pointer-events-none absolute" style={{ left: x(it.start), width, top: audTop + 4, height: LANES.audio - 8, zIndex: 4 }}>
+                <div className="pointer-events-auto">
+                  <FadeKnob edge="in" seconds={it.fadeIn} max={itemDuration(it)} zoom={zoom} selected={sel}
+                    onPointerDown={(e) => onFadeDown(e, it, "in")} onPointerMove={onMove} onPointerUp={onUp} onKeyDown={(e) => onFadeKey(e, it, "in")} />
+                  <FadeKnob edge="out" seconds={it.fadeOut} max={itemDuration(it)} zoom={zoom} selected={sel}
+                    onPointerDown={(e) => onFadeDown(e, it, "out")} onPointerMove={onMove} onPointerUp={onUp} onKeyDown={(e) => onFadeKey(e, it, "out")} />
+                </div>
+              </div>
+            );
+          })}
+
+          {/* Music and sounds */}
+          {soundLanes.map((l, n) => (
+            <div key={l.key} className="absolute inset-x-0 border-t border-line/60" style={{ top: soundsTop + soundLanes.slice(0, n).reduce((a, x) => a + x.height, 0), height: l.height }}>
+              <SoundLane store={store} engine={engine} doc={doc} entries={l.entries} top={0} height={l.height} zoom={zoom} fps={fps} selection={selection}
+                viewLeft={view.left} viewWidth={view.width} infos={soundInfos} speech={speech} nameOf={soundName} speechKnown={hasSpeech} />
+            </div>
+          ))}
 
           {/* Snap line and playhead */}
           {snapLine !== null && <div aria-hidden className="pointer-events-none absolute w-px bg-amber" style={{ left: x(snapLine), top: 0, bottom: 0, zIndex: 7 }} />}

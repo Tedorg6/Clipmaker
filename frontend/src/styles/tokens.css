@@ -44,6 +44,8 @@
   --track-stickers: #ff8a65;
   --track-audio: #5fc9a8;
   --track-effects: #b39dff;
+  --track-music: #45bde0;
+  --track-sfx: #c9d65a;
 
   /* Floating things only (menus, tooltips, dialogs, toasts). */
   --shadow-float: 0 10px 30px -8px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.35);
@@ -81,6 +83,8 @@
   --track-stickers: #e5501a;
   --track-audio: #329576;
   --track-effects: #8b6aff;
+  --track-music: #1f86a6;
+  --track-sfx: #74861a;
 
   --shadow-float: 0 10px 30px -10px rgb(30 32 36 / 0.28), 0 2px 6px rgb(30 32 36 / 0.12);
   --scrim: rgb(30 32 36 / 0.45);

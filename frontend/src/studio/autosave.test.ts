@@ -20,6 +20,7 @@ const doc = (): Doc => ({
   schemaVersion: 2, canvas: { width: 1080, height: 1920, fps: 30, background: { type: "blur", color: "#000000", color2: "#000000", assetId: null } },
   duration: 4, assets: { src: { kind: "video", source: "project", libraryId: null, name: null } },
   tracks: [{ id: "t-main", kind: "video", main: true, name: "Video", hidden: false, locked: false, muted: false, items: [] }],
+  voice: { clean: 0 },
   markers: [],
 });
 

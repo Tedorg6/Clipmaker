@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { mainTrack } from "./doc";
 import { duplicateItem, newId, removeItems, split } from "./ops";
 import { addText, duplicateLayer, findLayer, isLayer, removeLayers, TEXT_PRESETS, updateLayer } from "./overlay-ops";
+import { isSound, removeSounds } from "./sound-ops";
 import type { PreviewEngine } from "./preview/engine";
 import { redo, undo, type EditorStore } from "./store";
 
@@ -26,6 +27,12 @@ export function splitAtPlayhead(store: EditorStore, engine: PreviewEngine | null
 export function deleteSelected(store: EditorStore): void {
   const all0 = store.getState().selection.filter((s) => s !== "captions");
   const doc0 = store.getState().doc;
+  const sounds = all0.filter((id) => isSound(doc0, id));
+  if (sounds.length) {
+    store.getState().edit(sounds.length > 1 ? "Deleted sounds" : "Deleted a sound", (d) => removeSounds(d, sounds));
+    store.getState().select(all0.filter((id) => !sounds.includes(id)));
+    return;
+  }
   const layers = all0.filter((id) => isLayer(doc0, id));
   if (layers.length) {
     store.getState().edit(layers.length > 1 ? "Deleted layers" : "Deleted a layer", (d) => void removeLayers(d, layers));

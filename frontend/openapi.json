@@ -116,8 +116,18 @@
    },
    "AssetOut": {
     "properties": {
+     "bpm": {
+      "default": 0.0,
+      "title": "Bpm",
+      "type": "number"
+     },
      "created_at": {
       "title": "Created At",
+      "type": "number"
+     },
+     "duration": {
+      "default": 0.0,
+      "title": "Duration",
       "type": "number"
      },
      "family": {
@@ -137,7 +147,8 @@
      "kind": {
       "enum": [
        "image",
-       "font"
+       "font",
+       "audio"
       ],
       "title": "Kind",
       "type": "string"
@@ -189,6 +200,8 @@
      "height",
      "transparent",
      "family",
+     "duration",
+     "bpm",
      "used_by"
     ],
     "title": "AssetOut",
@@ -249,6 +262,7 @@
    },
    "AudioItem": {
     "additionalProperties": false,
+    "description": "Music, a sound effect, or a piece's own sound moved off the video (\"Detach audio\"). With `loop`, the part\nfrom source_in to source_out plays again and again for `length` seconds of the timeline.",
     "properties": {
      "assetId": {
       "title": "Assetid",
@@ -275,6 +289,29 @@
       "title": "Id",
       "type": "string"
      },
+     "length": {
+      "anyOf": [
+       {
+        "exclusiveMinimum": 0.0,
+        "maximum": 14400.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Length"
+     },
+     "loop": {
+      "default": false,
+      "title": "Loop",
+      "type": "boolean"
+     },
+     "muted": {
+      "default": false,
+      "title": "Muted",
+      "type": "boolean"
+     },
      "sourceIn": {
       "minimum": 0.0,
       "title": "Sourcein",
@@ -282,6 +319,13 @@
      },
      "sourceOut": {
       "title": "Sourceout",
+      "type": "number"
+     },
+     "speed": {
+      "default": 1.0,
+      "maximum": 4.0,
+      "minimum": 0.25,
+      "title": "Speed",
       "type": "number"
      },
      "start": {
@@ -423,6 +467,52 @@
      }
     },
     "title": "Background",
+    "type": "object"
+   },
+   "BuiltinSound": {
+    "properties": {
+     "description": {
+      "title": "Description",
+      "type": "string"
+     },
+     "duration": {
+      "title": "Duration",
+      "type": "number"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "peaks": {
+      "items": {
+       "type": "number"
+      },
+      "title": "Peaks",
+      "type": "array"
+     },
+     "step": {
+      "title": "Step",
+      "type": "number"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "label",
+     "description",
+     "duration",
+     "url",
+     "step",
+     "peaks"
+    ],
+    "title": "BuiltinSound",
     "type": "object"
    },
    "Canvas": {
@@ -4065,6 +4155,68 @@
     "title": "SnapshotOut",
     "type": "object"
    },
+   "SoundOut": {
+    "description": "What the timeline draws for a music or sound file: its waveform and beats.",
+    "properties": {
+     "beats": {
+      "items": {
+       "type": "number"
+      },
+      "title": "Beats",
+      "type": "array"
+     },
+     "duration": {
+      "title": "Duration",
+      "type": "number"
+     },
+     "peaks": {
+      "items": {
+       "type": "number"
+      },
+      "title": "Peaks",
+      "type": "array"
+     },
+     "step": {
+      "title": "Step",
+      "type": "number"
+     }
+    },
+    "required": [
+     "duration",
+     "step",
+     "peaks",
+     "beats"
+    ],
+    "title": "SoundOut",
+    "type": "object"
+   },
+   "SpeechOut": {
+    "description": "When people talk on an unsaved edit's timeline (music marked to get quieter under speech follows this, in\nthe preview as in the export).",
+    "properties": {
+     "segments": {
+      "items": {
+       "maxItems": 2,
+       "minItems": 2,
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array"
+      },
+      "title": "Segments",
+      "type": "array"
+     }
+    },
+    "required": [
+     "segments"
+    ],
+    "title": "SpeechOut",
+    "type": "object"
+   },
    "StickerItem": {
     "additionalProperties": false,
     "description": "An emoji. Always drawn as a picture, never as a font glyph (libass draws colour emoji as outlines).",
@@ -4487,6 +4639,9 @@
       },
       "title": "Tracks",
       "type": "array"
+     },
+     "voice": {
+      "$ref": "#/components/schemas/Voice"
      }
     },
     "required": [
@@ -4828,6 +4983,20 @@
       "title": "Effects",
       "type": "array"
      },
+     "fadeIn": {
+      "default": 0.0,
+      "maximum": 10.0,
+      "minimum": 0.0,
+      "title": "Fadein",
+      "type": "number"
+     },
+     "fadeOut": {
+      "default": 0.0,
+      "maximum": 10.0,
+      "minimum": 0.0,
+      "title": "Fadeout",
+      "type": "number"
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -4962,6 +5131,49 @@
     "title": "VideoTrack",
     "type": "object"
    },
+   "Voice": {
+    "additionalProperties": false,
+    "description": "Clean up voice: the people talking in the clip (the main track's sound and detached pieces). 0 is off.",
+    "properties": {
+     "clean": {
+      "default": 0.0,
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Clean",
+      "type": "number"
+     }
+    },
+    "title": "Voice",
+    "type": "object"
+   },
+   "VoiceSampleRequest": {
+    "properties": {
+     "at": {
+      "default": 0.0,
+      "maximum": 14400.0,
+      "minimum": 0.0,
+      "title": "At",
+      "type": "number"
+     },
+     "clean": {
+      "default": 0.5,
+      "exclusiveMinimum": 0.0,
+      "maximum": 1.0,
+      "title": "Clean",
+      "type": "number"
+     },
+     "document": {
+      "additionalProperties": true,
+      "title": "Document",
+      "type": "object"
+     }
+    },
+    "required": [
+     "document"
+    ],
+    "title": "VoiceSampleRequest",
+    "type": "object"
+   },
    "WindowWord": {
     "properties": {
      "end": {
@@ -5071,7 +5283,8 @@
         {
          "enum": [
           "image",
-          "font"
+          "font",
+          "audio"
          ],
          "type": "string"
         },
@@ -5115,7 +5328,7 @@
     ]
    },
    "post": {
-    "description": "Import a picture or a font into a project (the raw file as the request body).",
+    "description": "Import a picture, a font, or a music or sound file into a project (the raw file as the request body).",
     "operationId": "import_asset_api_assets_post",
     "parameters": [
      {
@@ -5134,7 +5347,8 @@
       "schema": {
        "enum": [
         "image",
-        "font"
+        "font",
+        "audio"
        ],
        "title": "Kind",
        "type": "string"
@@ -5334,6 +5548,49 @@
      }
     },
     "summary": "Asset Font Metrics",
+    "tags": [
+     "assets"
+    ]
+   }
+  },
+  "/api/assets/{asset_id}/sound": {
+   "get": {
+    "description": "A music or sound file's waveform and beats, worked out when it was imported.",
+    "operationId": "asset_sound_api_assets__asset_id__sound_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SoundOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Asset Sound",
     "tags": [
      "assets"
     ]
@@ -6132,6 +6389,109 @@
      }
     },
     "summary": "Timeline Captions",
+    "tags": [
+     "timeline"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/timeline-speech": {
+   "post": {
+    "operationId": "timeline_speech_api_clips__clip_id__timeline_speech_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CaptionsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SpeechOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Timeline Speech",
+    "tags": [
+     "timeline"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/voice-sample": {
+   "post": {
+    "description": "Hear Clean up voice: a few seconds of the video's own sound as it is, a short pause, then the same seconds\nthrough the export's exact steps. Both are brought to the same loudness, so only the cleaning differs.",
+    "operationId": "voice_sample_api_clips__clip_id__voice_sample_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/VoiceSampleRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Voice Sample",
     "tags": [
      "timeline"
     ]
@@ -7331,6 +7691,72 @@
     "summary": "Setup Start",
     "tags": [
      "settings"
+    ]
+   }
+  },
+  "/api/sounds": {
+   "get": {
+    "description": "The built-in sound effects (made on first run; see services/sounds.py).",
+    "operationId": "builtin_sounds_api_sounds_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/BuiltinSound"
+         },
+         "title": "Response Builtin Sounds Api Sounds Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Builtin Sounds",
+    "tags": [
+     "assets"
+    ]
+   }
+  },
+  "/api/sounds/{name}.wav": {
+   "get": {
+    "operationId": "builtin_sound_file_api_sounds__name__wav_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "name",
+      "required": true,
+      "schema": {
+       "title": "Name",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Builtin Sound File",
+    "tags": [
+     "assets"
     ]
    }
   },

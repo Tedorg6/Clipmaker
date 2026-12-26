@@ -1,9 +1,9 @@
-// The pictures and fonts imported into a project, shared by the drawers and the inspector.
+// The pictures, fonts, music and sounds imported into a project, shared by the drawers and the inspector.
 import { useEffect, useState } from "react";
-import { api, toFriendly, type AssetOut } from "../api/client";
+import { api, toFriendly, type AssetKind, type AssetOut } from "../api/client";
 import { toast } from "../ui";
 
-type Lib = { images: AssetOut[]; fonts: AssetOut[]; loaded: boolean };
+type Lib = { images: AssetOut[]; fonts: AssetOut[]; sounds: AssetOut[]; loaded: boolean };
 
 const libs = new Map<number, Lib>();
 const listeners = new Map<number, Set<() => void>>();
@@ -14,7 +14,7 @@ function changed(projectId: number): void {
 
 export async function refreshLibrary(projectId: number): Promise<void> {
   const all = await api.assets(projectId);
-  libs.set(projectId, { images: all.filter((a) => a.kind === "image"), fonts: all.filter((a) => a.kind === "font"), loaded: true });
+  libs.set(projectId, { images: all.filter((a) => a.kind === "image"), fonts: all.filter((a) => a.kind === "font"), sounds: all.filter((a) => a.kind === "audio"), loaded: true });
   changed(projectId);
 }
 
@@ -26,16 +26,16 @@ export function useLibrary(projectId: number): Lib {
     const fn = () => bump((n) => n + 1);
     set.add(fn);
     if (!libs.has(projectId)) {
-      libs.set(projectId, { images: [], fonts: [], loaded: false });
+      libs.set(projectId, { images: [], fonts: [], sounds: [], loaded: false });
       refreshLibrary(projectId).catch(() => undefined);
     }
     return () => void set.delete(fn);
   }, [projectId]);
-  return libs.get(projectId) ?? { images: [], fonts: [], loaded: false };
+  return libs.get(projectId) ?? { images: [], fonts: [], sounds: [], loaded: false };
 }
 
 /** Import a file the person chose. Returns the new asset, or null (a message was shown). */
-export async function importFile(projectId: number, kind: "image" | "font", file: File): Promise<AssetOut | null> {
+export async function importFile(projectId: number, kind: AssetKind, file: File): Promise<AssetOut | null> {
   try {
     const a = await api.importAsset(projectId, kind, file);
     await refreshLibrary(projectId);

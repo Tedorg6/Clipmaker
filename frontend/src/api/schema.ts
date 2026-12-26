@@ -36,7 +36,7 @@ export interface paths {
         put?: never;
         /**
          * Import Asset
-         * @description Import a picture or a font into a project (the raw file as the request body).
+         * @description Import a picture, a font, or a music or sound file into a project (the raw file as the request body).
          */
         post: operations["import_asset_api_assets_post"];
         delete?: never;
@@ -92,6 +92,26 @@ export interface paths {
         };
         /** Asset Font Metrics */
         get: operations["asset_font_metrics_api_assets__asset_id__metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{asset_id}/sound": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Asset Sound
+         * @description A music or sound file's waveform and beats, worked out when it was imported.
+         */
+        get: operations["asset_sound_api_assets__asset_id__sound_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -347,6 +367,44 @@ export interface paths {
          * @description The captions of an unsaved document, laid out on timeline time exactly as the export will draw them.
          */
         post: operations["timeline_captions_api_clips__clip_id__timeline_captions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/timeline-speech": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Timeline Speech */
+        post: operations["timeline_speech_api_clips__clip_id__timeline_speech_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/voice-sample": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Voice Sample
+         * @description Hear Clean up voice: a few seconds of the video's own sound as it is, a short pause, then the same seconds
+         *     through the export's exact steps. Both are brought to the same loudness, so only the cleaning differs.
+         */
+        post: operations["voice_sample_api_clips__clip_id__voice_sample_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -805,6 +863,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Builtin Sounds
+         * @description The built-in sound effects (made on first run; see services/sounds.py).
+         */
+        get: operations["builtin_sounds_api_sounds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sounds/{name}.wav": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Builtin Sound File */
+        get: operations["builtin_sound_file_api_sounds__name__wav_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/storage": {
         parameters: {
             query?: never;
@@ -937,8 +1032,18 @@ export interface components {
         };
         /** AssetOut */
         AssetOut: {
+            /**
+             * Bpm
+             * @default 0
+             */
+            bpm: number;
             /** Created At */
             created_at: number;
+            /**
+             * Duration
+             * @default 0
+             */
+            duration: number;
             /**
              * Family
              * @default
@@ -955,7 +1060,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "image" | "font";
+            kind: "image" | "font" | "audio";
             /** License Note */
             license_note: string;
             /** Name */
@@ -1001,7 +1106,11 @@ export interface components {
              */
             source: "project" | "library" | "builtin";
         };
-        /** AudioItem */
+        /**
+         * AudioItem
+         * @description Music, a sound effect, or a piece's own sound moved off the video ("Detach audio"). With `loop`, the part
+         *     from source_in to source_out plays again and again for `length` seconds of the timeline.
+         */
         AudioItem: {
             /** Assetid */
             assetId: string;
@@ -1018,10 +1127,27 @@ export interface components {
             fadeOut?: number;
             /** Id */
             id: string;
+            /** Length */
+            length?: number | null;
+            /**
+             * Loop
+             * @default false
+             */
+            loop?: boolean;
+            /**
+             * Muted
+             * @default false
+             */
+            muted?: boolean;
             /** Sourcein */
             sourceIn: number;
             /** Sourceout */
             sourceOut: number;
+            /**
+             * Speed
+             * @default 1
+             */
+            speed?: number;
             /** Start */
             start: number;
             /**
@@ -1108,6 +1234,23 @@ export interface components {
              * @enum {string}
              */
             type?: "blur" | "color" | "gradient" | "image";
+        };
+        /** BuiltinSound */
+        BuiltinSound: {
+            /** Description */
+            description: string;
+            /** Duration */
+            duration: number;
+            /** Label */
+            label: string;
+            /** Name */
+            name: string;
+            /** Peaks */
+            peaks: number[];
+            /** Step */
+            step: number;
+            /** Url */
+            url: string;
         };
         /** Canvas */
         Canvas: {
@@ -2585,6 +2728,32 @@ export interface components {
             reason: string;
         };
         /**
+         * SoundOut
+         * @description What the timeline draws for a music or sound file: its waveform and beats.
+         */
+        SoundOut: {
+            /** Beats */
+            beats: number[];
+            /** Duration */
+            duration: number;
+            /** Peaks */
+            peaks: number[];
+            /** Step */
+            step: number;
+        };
+        /**
+         * SpeechOut
+         * @description When people talk on an unsaved edit's timeline (music marked to get quieter under speech follows this, in
+         *     the preview as in the export).
+         */
+        SpeechOut: {
+            /** Segments */
+            segments: [
+                number,
+                number
+            ][];
+        };
+        /**
          * StickerItem
          * @description An emoji. Always drawn as a picture, never as a font glyph (libass draws colour emoji as outlines).
          */
@@ -2784,6 +2953,7 @@ export interface components {
             schemaVersion?: 2;
             /** Tracks */
             tracks: (components["schemas"]["VideoTrack"] | components["schemas"]["OverlayTrack"] | components["schemas"]["CaptionsTrack"] | components["schemas"]["AudioTrack"])[];
+            voice?: components["schemas"]["Voice"];
         };
         /** TimelineOut */
         TimelineOut: {
@@ -2957,6 +3127,16 @@ export interface components {
             assetId: string;
             /** Effects */
             effects?: components["schemas"]["EffectRef"][];
+            /**
+             * Fadein
+             * @default 0
+             */
+            fadeIn?: number;
+            /**
+             * Fadeout
+             * @default 0
+             */
+            fadeOut?: number;
             /** Id */
             id: string;
             /**
@@ -3032,6 +3212,34 @@ export interface components {
              */
             name?: string;
         };
+        /**
+         * Voice
+         * @description Clean up voice: the people talking in the clip (the main track's sound and detached pieces). 0 is off.
+         */
+        Voice: {
+            /**
+             * Clean
+             * @default 0
+             */
+            clean?: number;
+        };
+        /** VoiceSampleRequest */
+        VoiceSampleRequest: {
+            /**
+             * At
+             * @default 0
+             */
+            at?: number;
+            /**
+             * Clean
+             * @default 0.5
+             */
+            clean?: number;
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+        };
         /** WindowWord */
         WindowWord: {
             /** End */
@@ -3090,7 +3298,7 @@ export interface operations {
         parameters: {
             query: {
                 project_id: number;
-                kind?: ("image" | "font") | null;
+                kind?: ("image" | "font" | "audio") | null;
             };
             header?: never;
             path?: never;
@@ -3122,7 +3330,7 @@ export interface operations {
         parameters: {
             query: {
                 project_id: number;
-                kind: "image" | "font";
+                kind: "image" | "font" | "audio";
                 filename: string;
             };
             header?: never;
@@ -3235,6 +3443,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FontMetricsOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    asset_sound_api_assets__asset_id__sound_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoundOut"];
                 };
             };
             /** @description Validation Error */
@@ -3780,6 +4019,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CaptionLayout"] | null;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    timeline_speech_api_clips__clip_id__timeline_speech_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpeechOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    voice_sample_api_clips__clip_id__voice_sample_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoiceSampleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -4666,6 +4975,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SetupStatus"];
+                };
+            };
+        };
+    };
+    builtin_sounds_api_sounds_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BuiltinSound"][];
+                };
+            };
+        };
+    };
+    builtin_sound_file_api_sounds__name__wav_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

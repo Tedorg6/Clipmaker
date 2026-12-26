@@ -12,8 +12,11 @@ exact when re-encoding). Its picture is framed (crop, Fit over a blurred copy, o
 then sped up or slowed down. Clips are joined end to end, or with an xfade transition. Text, shapes,
 stickers and pictures go on next, bottom to top (overlay_export.py), and captions last, through ASS files
 and libass with the same font files the preview loads; emoji are always overlaid as pictures. The sound of each clip is
-resampled to 48 kHz first, joined the same way (with 10 ms fades at plain cuts so they don't click),
-mixed with music and sound effects at full level (amix normalize=0) and finished with two-pass loudnorm.
+resampled to 48 kHz first, faded in and out where the piece asks, joined the same way (with 10 ms fades at
+plain cuts so they don't click), cleaned up if Clean up voice is on (audio.clean_steps), mixed with music,
+sound effects and detached sound at full level (amix normalize=0) and finished with two-pass loudnorm. Music
+that gets quieter under speech follows the speech times from the transcript (audio.duck_filter), the same
+envelope the preview plays.
 """
 
 from __future__ import annotations
@@ -26,7 +29,7 @@ from typing import Optional
 from backend import config
 from backend.models import CaptionLayout, CaptionStyle, CropKey, CropPlan, CropSegment, MediaInfo, Transcript, Word
 from backend.services import fonts as fontlib
-from backend.timeline import effects, grade, overlay_export, registry
+from backend.timeline import audio, effects, grade, overlay_export, registry
 from backend.timeline.document import AudioItem, AudioTrack, CaptionsTrack, TimelineDoc, VideoItem
 from backend.timeline.migrate import caption_style
 
@@ -58,6 +61,7 @@ class Context:
     has_eq: bool = True
     fonts: dict[str, fontlib.FontChoice] = field(default_factory=dict)  # font asset id -> the imported font
     image_sizes: dict[str, tuple[int, int]] = field(default_factory=dict)  # image asset id -> width, height
+    noise_floor: float = audio.NOISE_FLOOR  # dB: how loud the background of the project's video is (Clean up voice)
 
 
 @dataclass
@@ -243,13 +247,11 @@ def _framed(item_tag: str, src_label: str, plan: CropPlan, duration: float, fps:
 # --- captions -----------------------------------------------------------------------------------------
 
 
-def timeline_words(doc: TimelineDoc, transcript: Transcript, asset: str) -> tuple[Transcript, dict[int, int]]:
-    """The words heard in the export, on timeline time, and where each one sits in the real transcript.
+def word_spans(doc: TimelineDoc, transcript: Transcript, asset: str):
+    """Each word heard on the main track: (piece, word number in the transcript, start, end on timeline time).
 
-    A word belongs to a clip when its middle is inside the clip's part of the source. A word used by two
-    clips (the same moment twice) appears twice. Words retimed in the caption editor use their new times."""
-    words: list[Word] = []
-    origin: dict[int, int] = {}
+    A word belongs to a piece when its middle is inside the piece's part of the source. A word used by two
+    pieces (the same moment twice) comes twice. Words retimed in the caption editor use their new times."""
     track = doc.captions()
     retimed = track.word_times if track else {}
     source = list(transcript.words)
@@ -271,8 +273,16 @@ def timeline_words(doc: TimelineDoc, transcript: Transcript, asset: str) -> tupl
                 continue
             s = item.start + (max(w.start, item.source_in) - item.source_in) / item.speed
             e = item.start + (min(w.end, item.source_out) - item.source_in) / item.speed
-            origin[len(words)] = i
-            words.append(Word(text=w.text, start=round(s, 4), end=round(max(e, s), 4), prob=w.prob))
+            yield item, i, w, round(s, 4), round(max(e, s), 4)
+
+
+def timeline_words(doc: TimelineDoc, transcript: Transcript, asset: str) -> tuple[Transcript, dict[int, int]]:
+    """The words heard in the export, on timeline time, and where each one sits in the real transcript."""
+    words: list[Word] = []
+    origin: dict[int, int] = {}
+    for _item, i, w, s, e in word_spans(doc, transcript, asset):
+        origin[len(words)] = i
+        words.append(Word(text=w.text, start=s, end=e, prob=w.prob))
     return Transcript(language=transcript.language, words=words), origin
 
 
@@ -382,11 +392,6 @@ def unsupported(doc: TimelineDoc) -> list[str]:
     for t in doc.tracks:
         if getattr(t, "kind", "") == "overlay" and not t.hidden and any(sum(len(k) for k in it.keyframes.values()) for it in t.items):
             out.append("keyframed motion")
-        if isinstance(t, AudioTrack):
-            if any(i.duck.enabled for i in t.items):
-                out.append("music that gets quieter under speech")
-            if any(doc.assets[i.asset_id].source == "builtin" for i in t.items):
-                out.append("built-in sounds")
     for it in doc.main().items:
         if it.look and not registry.get(it.look.id, "look"):
             out.append(f"the look {it.look.id!r}")
@@ -506,14 +511,20 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
                      *tempo_chain(it.speed)]
             if abs(it.volume_db) > 1e-6:
                 parts.append(f"volume={it.volume_db:.2f}dB")
+            fade_in = min(it.fade_in, length)
+            fade_out = min(it.fade_out, length)
             if len(items) > 1:
                 # Pad or cut the sound to the clip's exact length, so later clips stay in sync.
                 parts.append(f"apad=whole_dur={length:.6f},atrim=end={length:.6f}")
                 prev = items[n - 1] if n else None
                 if prev is not None and not prev.transition_out:
-                    parts.append(f"afade=t=in:d={CUT_FADE}")
+                    fade_in = max(fade_in, CUT_FADE)
                 if n < len(items) - 1 and not it.transition_out:
-                    parts.append(f"afade=t=out:st={max(0.0, length - CUT_FADE):.6f}:d={CUT_FADE}")
+                    fade_out = max(fade_out, CUT_FADE)
+            if fade_in > 0:
+                parts.append(f"afade=t=in:d={fade_in:.6g}")
+            if fade_out > 0:
+                parts.append(f"afade=t=out:st={max(0.0, length - fade_out):.6f}:d={fade_out:.6g}")
             chains.append(f"[{k}:a:0]{','.join(parts)}[a{tag}]")
         audio_labels.append(f"[a{tag}]")
 
@@ -536,14 +547,25 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
         return cur
 
     voice = join(audio_labels, "a")
+    clean = audio.clean_steps(doc.voice.clean, ctx.noise_floor)
+    if clean:
+        chains.append(f"{voice}{','.join(clean)}[aclean]")
+        voice = "[aclean]"
 
-    # Music and sound effects, placed at their start times and mixed at full level.
+    # Music, sound effects and detached sound, placed at their start times and mixed at full level.
+    speech = audio.speech_segments(doc, ctx.transcript, ctx.caption_asset) if ctx.transcript else []
     extra: list[str] = []
     for t in doc.tracks:
         if not isinstance(t, AudioTrack) or t.muted or t.hidden:
             continue
         for it in t.items:
-            extra.append(_audio_item(it, len(extra), add_input, chains, duration))
+            if it.muted:
+                continue
+            media = ctx.media.get(it.asset_id)
+            if media is not None and not media.has_audio:
+                continue
+            extra.append(_audio_item(it, len(extra), add_input, chains, duration, speech,
+                                     clean if t.role == "voice" else []))
     if extra:
         chains.append(f"{voice}{''.join(extra)}amix=inputs={1 + len(extra)}:duration=first:normalize=0[mix]")
         voice = "[mix]"
@@ -610,12 +632,22 @@ def _graph_arg(ctx: Context) -> list[str]:
     return ["-/filter_complex", "graph.txt"] if ctx.ffmpeg_major >= 7 else ["-filter_complex_script", "graph.txt"]
 
 
-def _audio_item(it: AudioItem, n: int, add_input, chains: list[str], total: float) -> str:
+def _audio_item(it: AudioItem, n: int, add_input, chains: list[str], total: float,
+                speech: list[tuple[float, float]], clean: list[str]) -> str:
     length = min(it.duration, max(0.0, total - it.start))
     if length <= 0.01:
         raise CompileError(f"the sound {it.id!r} starts after the video ends")
-    k = add_input(it.asset_id, it.source_in, length)
+    unit = it.source_out - it.source_in  # seconds of the file
+    k = add_input(it.asset_id, it.source_in, unit if it.loop else min(unit, length * it.speed))
     parts = ["asetpts=PTS-STARTPTS", "aresample=48000", "aformat=sample_fmts=fltp:channel_layouts=stereo"]
+    if it.loop:
+        # Play the trimmed part again and again (aloop keeps it in memory: at most 4 hours of length, and the
+        # part itself is what was imported, at most 20 minutes).
+        parts.append(f"aloop=loop=-1:size={int(round(unit * 48000))}")
+    parts += tempo_chain(it.speed)
+    if it.loop or abs(it.speed - 1) > 1e-6:
+        parts.append(f"atrim=end={length:.6f}")
+    parts += clean
     if abs(it.volume_db) > 1e-6:
         parts.append(f"volume={it.volume_db:.2f}dB")
     if it.fade_in > 0:
@@ -626,5 +658,10 @@ def _audio_item(it: AudioItem, n: int, add_input, chains: list[str], total: floa
     if it.start > 0:
         ms = int(round(it.start * 1000))
         parts.append(f"adelay={ms}:all=1")
+    if it.duck.enabled:
+        # After the delay, so the filter's clock is the timeline's.
+        duck = audio.duck_filter(speech, it.duck.amount_db, it.start, it.start + length)
+        if duck:
+            parts.append(duck)
     chains.append(f"[{k}:a:0]{','.join(parts)}[x{n}]")
     return f"[x{n}]"

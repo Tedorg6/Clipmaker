@@ -2,14 +2,14 @@
 // The clip is a timeline document (backend/timeline/document.py); every change is undoable and saved on
 // its own a moment later. Export renders the saved document into the clip's video file.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Captions, Copy, Crop, Download as DownloadIcon, FileText, History as HistoryIcon, Palette, Redo2, Scissors, SlidersHorizontal, Smile, Sparkles, Trash2, Type, Undo2, X, ZoomIn, ZoomOut, Maximize2, type LucideIcon } from "lucide-react";
-import { api, ApiError, toFriendly, type CaptionLayout, type ClipOut, type FriendlyError, type ProjectDetail, type RegistryEntry, type TimelineOut } from "../api/client";
+import { Captions, Copy, Crop, Download as DownloadIcon, FileText, History as HistoryIcon, Music, Palette, Redo2, Scissors, SlidersHorizontal, Smile, Sparkles, Trash2, Type, Undo2, X, ZoomIn, ZoomOut, Maximize2, type LucideIcon } from "lucide-react";
+import { api, ApiError, toFriendly, type BuiltinSound, type CaptionLayout, type ClipOut, type FriendlyError, type ProjectDetail, type RegistryEntry, type TimelineOut } from "../api/client";
 import { useMedia } from "../hooks/useMedia";
 import { useProject } from "../hooks/useProject";
 import { Link } from "../router";
 import { AnchorButton, Button, Dialog, EmptyState, ErrorPanel, IconButton, LinkButton, Notice, ProgressBar, Segmented, Spinner, toast } from "../ui";
 import { clearUnsaved, readUnsaved, startAutosave, type Autosave } from "./autosave";
-import { captionsTrack, itemDuration, mainTrack, SHAPES, type Doc } from "./doc";
+import { asApi, audioTracks, captionsTrack, itemDuration, mainTrack, SHAPES, type AudioItem, type Doc } from "./doc";
 import { framingOf, layoutFor, needsServer, seedKey, usePlans } from "./framing";
 import History from "./History";
 import Inspector from "./Inspector";
@@ -17,7 +17,7 @@ import { deleteSelected, isTyping, splitAtPlayhead, useShortcuts, zoomTimeline }
 import { duplicateItem, newId, relayout } from "./ops";
 import Preview from "./Preview";
 import type { PreviewEngine } from "./preview/engine";
-import { useStrip, useWave, useWords, wordEdges } from "./sources";
+import { builtinSounds, useSoundInfo, useStrip, useWave, useWords, wordEdges } from "./sources";
 import { createEditorStore, redo, rememberMode, shownDoc, undo, useEditor, useHistory, type EditorStore } from "./store";
 import Timeline, { TIMELINE_MIN } from "./Timeline";
 import { stickerIndex } from "./assets";
@@ -28,18 +28,24 @@ import LookDrawer from "./LookDrawer";
 import StickersDrawer from "./StickersDrawer";
 import TextDrawer from "./TextDrawer";
 import TranscriptDrawer from "./TranscriptDrawer";
+import AudioDrawer from "./AudioDrawer";
+import { formatClock } from "./geometry";
+import { useLibrary } from "./library";
+import { isSound, timelineBeats } from "./sound-ops";
+import type { Segment } from "./audio";
 import { CAPTION_HIGHLIGHT_DEFAULT, CAPTION_TEXT_DEFAULT } from "../content/colors";
 import { TEST_HOOKS } from "./test-hooks";
 
-type Tool = "text" | "stickers" | "look" | "effects" | "words" | "history";
+type Tool = "text" | "stickers" | "look" | "effects" | "audio" | "words" | "history";
 const DRAWERS: { id: Tool; label: string; icon: LucideIcon }[] = [
   { id: "text", label: "Text", icon: Type },
   { id: "stickers", label: "Stickers", icon: Smile },
   { id: "look", label: "Look", icon: Palette },
   { id: "effects", label: "Effects", icon: Sparkles },
+  { id: "audio", label: "Audio", icon: Music },
   { id: "words", label: "Words", icon: FileText },
-  { id: "history", label: "History", icon: HistoryIcon },
 ];
+const TOOL_LABEL: Record<Tool, string> = { text: "Text", stickers: "Stickers", look: "Look", effects: "Effects", audio: "Audio", words: "Words", history: "History" };
 const TL_KEY = "clipmaker-timeline-height";
 
 function Page({ children }: { children: ReactNode }) {
@@ -189,6 +195,41 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
     };
   }, [captionKey, hasSpeech, clip.id, store]);
 
+  // --- music and sounds ---------------------------------------------------------------------------------------------
+  const soundInfos = useSoundInfo(doc, wave, media.duration);
+  const lib = useLibrary(project.id);
+  const [builtins, setBuiltins] = useState<BuiltinSound[]>([]);
+  useEffect(() => void builtinSounds().then(setBuiltins), []);
+  const soundName = useCallback((it: AudioItem) => {
+    const a = doc.assets[it.assetId];
+    if (!a || a.source === "project") return `Sound from ${formatClock(it.sourceIn)} in the video`;
+    if (a.source === "library") return lib.sounds.find((x) => x.id === a.libraryId)?.name ?? "Imported sound";
+    return builtins.find((b) => `sound:${b.name}` === a.name)?.label ?? "Sound";
+  }, [doc.assets, lib.sounds, builtins]);
+  // Where the music's beats fall: edges snap to them.
+  useEffect(() => {
+    store.getState().set({ beats: timelineBeats(doc, (id) => soundInfos.get(id)?.beats) });
+  }, [doc, soundInfos, store]);
+  // When people talk, worked out by the server as the export does: music marked to get quieter follows it.
+  const [speech, setSpeech] = useState<Segment[]>([]);
+  const speechKey = useMemo(() => JSON.stringify([
+    mainTrack(shown).muted, mainTrack(shown).items.map((i) => [i.start, i.sourceIn, i.sourceOut, i.speed, i.muted]),
+    audioTracks(shown).filter((t) => t.role === "voice").map((t) => [t.muted, t.hidden, t.items.map((i) => [i.start, i.sourceIn, i.sourceOut, i.speed, i.muted])]),
+  ]), [shown]);
+  const needsSpeech = hasSpeech && audioTracks(shown).some((t) => t.items.some((i) => i.duck.enabled));
+  useEffect(() => {
+    if (!needsSpeech) return;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => {
+      api.timelineSpeech(clip.id, asApi(shownDoc(store.getState())), ctl.signal).then((r) => setSpeech(r.segments as Segment[])).catch(() => undefined);
+    }, 150);
+    return () => {
+      clearTimeout(timer);
+      ctl.abort();
+    };
+  }, [speechKey, needsSpeech, clip.id, store]);
+  useEffect(() => engine?.setSpeech(speech), [engine, speech]);
+
   // --- keyboard ------------------------------------------------------------------------------------------------------
   const cantSplit = useCallback(() => toast("Move the playhead inside a piece, a little away from its edges, to split it there."), []);
   useShortcuts(store, engine, cantSplit);
@@ -290,7 +331,8 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
   const [tlHeight, setTlHeight] = useState(() => Number(localStorage.getItem(TL_KEY)) || TIMELINE_MIN);
   const tlH = wide ? Math.min(Math.max(TIMELINE_MIN, tlHeight), Math.max(TIMELINE_MIN, Math.round(window.innerHeight * 0.5))) : TIMELINE_MIN;
   const pieceIds = selection.filter((s) => s !== "captions");
-  const layerSelected = pieceIds.length === 1 && !mainTrack(doc).items.some((i) => i.id === pieceIds[0]);
+  const soundSelected = pieceIds.length === 1 && isSound(doc, pieceIds[0]);
+  const layerSelected = pieceIds.length === 1 && !soundSelected && !mainTrack(doc).items.some((i) => i.id === pieceIds[0]);
   const notice = (
     <>
       {!project.has_source && (
@@ -340,7 +382,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
   );
   const inspector = (
     <Inspector store={store} sourceDuration={media.duration} words={words?.words ?? []} transitions={transitions} advanced={advanced} compact={!wide}
-      registry={registry} projectId={project.id} clipId={clip.id} />
+      registry={registry} projectId={project.id} clipId={clip.id} engine={engine} soundInfos={soundInfos} soundName={soundName} hasSpeech={hasSpeech} />
   );
   const drawer = (t: Tool) =>
     t === "history" ? <History store={store} onFirstCut={() => void firstCut()} />
@@ -348,6 +390,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
     : t === "words" ? <TranscriptDrawer store={store} engine={engine} words={words?.words ?? []} hasSpeech={hasSpeech} />
     : t === "look" ? <LookDrawer store={store} engine={engine} registry={registry} />
     : t === "effects" ? <EffectsDrawer store={store} engine={engine} registry={registry} advanced={advanced && wide} />
+    : t === "audio" ? <AudioDrawer store={store} engine={engine} projectId={project.id} hasSpeech={hasSpeech} />
     : <StickersDrawer store={store} engine={engine} stickers={stickers} projectId={project.id} />;
 
   const bar = (
@@ -361,6 +404,8 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
       canExport={project.has_source}
       download={liveClip.status === "done" && liveClip.download_url ? liveClip.download_url : null}
       upToDate={upToDate}
+      historyOpen={wide && tool === "history"}
+      onHistory={wide ? () => setTool(tool === "history" ? null : "history") : undefined}
       onTitle={() => {
         store.getState().select([]);
         if (!wide) setSheet("clip");
@@ -388,11 +433,12 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
   if (!wide) {
     // Phone: preview on top, a short timeline, a row of tools; tools open as sheets from the bottom.
     const sheets: { id: NonNullable<typeof sheet>; label: string; icon: LucideIcon }[] = [
-      { id: "piece", label: layerSelected ? "Layer" : "Piece", icon: SlidersHorizontal },
+      { id: "piece", label: soundSelected ? "Sound" : layerSelected ? "Layer" : "Piece", icon: SlidersHorizontal },
       { id: "text", label: "Text", icon: Type },
       { id: "stickers", label: "Stickers", icon: Smile },
       { id: "look", label: "Look", icon: Palette },
       { id: "effects", label: "Effects", icon: Sparkles },
+      { id: "audio", label: "Audio", icon: Music },
       { id: "captions", label: "Captions", icon: Captions },
       { id: "words", label: "Words", icon: FileText },
       { id: "clip", label: "Shape", icon: Crop },
@@ -404,7 +450,8 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
         {notice}
         <div className="min-h-0 flex-1">{preview}</div>
         {/* An open tool takes the timeline's place, so the whole picture stays in view above it. */}
-        {engine && !sheet && <Timeline store={store} engine={engine} sourceDuration={media.duration} wave={wave} strip={strip} wordEdges={edges} captions={hasSpeech ? captions : null} transitions={transitions} advanced={false} height={tlH} />}
+        {engine && !sheet && <Timeline store={store} engine={engine} sourceDuration={media.duration} wave={wave} strip={strip} wordEdges={edges} captions={hasSpeech ? captions : null} transitions={transitions} advanced={false} height={tlH}
+          soundInfos={soundInfos} speech={speech} soundName={soundName} hasSpeech={hasSpeech} />}
         {sheet && (
           <div
             ref={sheetRef}
@@ -452,7 +499,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
       {bar}
       {notice}
       <div className="flex min-h-0 flex-1">
-        <nav aria-label="Tools" className="flex w-[4.5rem] shrink-0 flex-col gap-1 border-r border-line bg-panel py-2 lg:w-20">
+        <nav aria-label="Tools" className="flex w-[4.5rem] shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-line bg-panel py-2 lg:w-20">
           <RailButton icon={Captions} label="Captions" pressed={selection.includes("captions")} controls="studio-inspector"
             onClick={() => store.getState().select(selection.includes("captions") ? [] : ["captions"])} />
           <RailButton icon={Crop} label="Layout" pressed={!selection.length && !tool} controls="studio-inspector" onClick={() => store.getState().select([])} />
@@ -461,9 +508,9 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
           ))}
         </nav>
         {tool && (
-          <aside id="studio-drawer" aria-label={DRAWERS.find((t) => t.id === tool)?.label} className="w-72 shrink-0 overflow-y-auto border-r border-line bg-panel xl:w-80">
+          <aside id="studio-drawer" aria-label={TOOL_LABEL[tool]} className="w-72 shrink-0 overflow-y-auto border-r border-line bg-panel xl:w-80">
             <div className="flex items-center justify-between px-4 pt-3">
-              <h2 className="font-display text-lg font-semibold">{DRAWERS.find((t) => t.id === tool)?.label}</h2>
+              <h2 className="font-display text-lg font-semibold">{TOOL_LABEL[tool]}</h2>
               <IconButton size="sm" label="Close" icon={X} onClick={() => setTool(null)} />
             </div>
             {drawer(tool)}
@@ -476,7 +523,8 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
       </div>
       <Divider height={tlH} onChange={(h) => { setTlHeight(h); localStorage.setItem(TL_KEY, String(h)); }} />
       <TimelineBar store={store} engine={engine} onCantSplit={cantSplit} />
-      {engine && <Timeline store={store} engine={engine} sourceDuration={media.duration} wave={wave} strip={strip} wordEdges={edges} captions={hasSpeech ? captions : null} transitions={transitions} advanced={advanced} height={tlH} />}
+      {engine && <Timeline store={store} engine={engine} sourceDuration={media.duration} wave={wave} strip={strip} wordEdges={edges} captions={hasSpeech ? captions : null} transitions={transitions} advanced={advanced} height={tlH}
+        soundInfos={soundInfos} speech={speech} soundName={soundName} hasSpeech={hasSpeech} />}
       {conflict}
     </div>
   );
@@ -495,6 +543,8 @@ function StudioBar({
   download,
   upToDate,
   onTitle,
+  onHistory,
+  historyOpen,
 }: {
   store: EditorStore;
   projectId: number;
@@ -506,6 +556,8 @@ function StudioBar({
   download: string | null;
   upToDate: boolean;
   onTitle: () => void;
+  onHistory?: () => void;
+  historyOpen?: boolean;
 }) {
   const canUndo = useHistory(store, (s) => s.pastStates.length > 0);
   const canRedo = useHistory(store, (s) => s.futureStates.length > 0);
@@ -530,6 +582,7 @@ function StudioBar({
       <div className="ml-auto flex shrink-0 items-center gap-1">
         <IconButton label="Undo" shortcut="Ctrl+Z" icon={Undo2} disabled={!canUndo} onClick={() => undo(store)} />
         <IconButton label="Redo" shortcut="Ctrl+Shift+Z" icon={Redo2} disabled={!canRedo} onClick={() => redo(store)} />
+        {onHistory && <IconButton label="History" icon={HistoryIcon} pressed={historyOpen} aria-controls={historyOpen ? "studio-drawer" : undefined} onClick={onHistory} />}
         {!compact && (
           <div className="mx-2">
             <Segmented
@@ -572,13 +625,14 @@ function TimelineBar({ store, engine, onCantSplit }: { store: EditorStore; engin
   const selection = useEditor(store, (s) => s.selection);
   const doc = useEditor(store, (s) => s.doc);
   const ids = selection.filter((s) => s !== "captions");
+  const sounds = ids.filter((id) => isSound(doc, id));
   const layers = ids.filter((id) => isLayer(doc, id));
-  const pieces = ids.filter((id) => !layers.includes(id));
+  const pieces = ids.filter((id) => !layers.includes(id) && !sounds.includes(id));
   const total = mainTrack(doc).items.length;
   return (
     <div className="flex h-10 shrink-0 items-center gap-1 border-t border-line bg-panel px-2" role="toolbar" aria-label="Timeline tools">
       <IconButton size="sm" label="Split at the playhead" shortcut="S" icon={Scissors} onClick={() => !splitAtPlayhead(store, engine) && onCantSplit()} />
-      <IconButton size="sm" label="Duplicate" shortcut="Ctrl+D" icon={Copy} disabled={ids.length !== 1} onClick={() => {
+      <IconButton size="sm" label="Duplicate" shortcut="Ctrl+D" icon={Copy} disabled={ids.length !== 1 || sounds.length > 0} onClick={() => {
         if (layers.length) {
           store.getState().edit("Duplicated a layer", (d) => {
             const id = duplicateLayer(d, layers[0]);
@@ -591,7 +645,7 @@ function TimelineBar({ store, engine, onCantSplit }: { store: EditorStore; engin
           if (id) store.getState().select([id]);
         });
       }} />
-      <IconButton size="sm" label="Delete" shortcut="Delete" icon={Trash2} disabled={!layers.length && (!pieces.length || pieces.length >= total)} onClick={() => deleteSelected(store)} />
+      <IconButton size="sm" label="Delete" shortcut="Delete" icon={Trash2} disabled={!layers.length && !sounds.length && (!pieces.length || pieces.length >= total)} onClick={() => deleteSelected(store)} />
       <span className="flex-1" />
       <IconButton size="sm" label="Zoom out" shortcut="-" icon={ZoomOut} onClick={() => zoomTimeline("out")} />
       <IconButton size="sm" label="Zoom in" shortcut="+" icon={ZoomIn} onClick={() => zoomTimeline("in")} />
@@ -653,7 +707,7 @@ function RailButton({ icon: Icon, label, pressed, controls, onClick }: { icon: L
       aria-pressed={pressed}
       aria-controls={controls}
       onClick={onClick}
-      className={`mx-1.5 flex flex-col items-center gap-1 rounded-md px-1 py-2 text-xs font-medium ${pressed ? "bg-raised text-amber-text" : "text-muted hover:bg-raised hover:text-paper"}`}
+      className={`mx-1.5 flex shrink-0 flex-col items-center gap-1 rounded-md px-1 py-1.5 text-xs font-medium ${pressed ? "bg-raised text-amber-text" : "text-muted hover:bg-raised hover:text-paper"}`}
     >
       <Icon aria-hidden size={20} strokeWidth={2} />
       {label}

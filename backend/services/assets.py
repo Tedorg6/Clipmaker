@@ -1,9 +1,12 @@
-"""Pictures and fonts the user imports: checked, stored in the project's assets folder, and found again at export.
+"""Pictures, fonts, music and sounds the user imports: checked, stored in the project's assets folder, and found
+again at export.
 
 Every file is checked before it is kept. A picture must really be a PNG, JPEG or WebP (by its first bytes, not
 its name), no bigger than 8192 pixels a side, and must decode; it is then written again as a plain PNG, which
 keeps transparency and drops everything else in the file (camera details, location, comments). A font is read
-with the careful parser in fonts.py and kept as it is; a broken one is refused with the reason.
+with the careful parser in fonts.py and kept as it is; a broken one is refused with the reason. Music and sounds
+must be MP3, WAV, M4A or AAC (by their first bytes), sound only, at most 20 minutes, and must decode all the way
+through (that is also when their beats and waveform are worked out).
 """
 
 from __future__ import annotations
@@ -25,6 +28,10 @@ MAX_IMAGE_PIXELS = 40_000_000
 MAX_FONT_BYTES = fonts.MAX_FONT_BYTES
 FONT_NOTE = "Imported by you. Use fonts whose license allows them in videos you publish."
 IMAGE_NOTE = "Imported by you. Use pictures you own or have permission to use."
+AUDIO_NOTE = "Imported by you. You need the rights to the music and sounds you use."
+MAX_AUDIO_BYTES = 150 * 1024**2
+MAX_AUDIO_SECONDS = 20 * 60
+AUDIO_EXT = {"mp3": ".mp3", "aac": ".aac", "wav": ".wav", "m4a": ".m4a"}
 
 
 class AssetError(ValueError):
@@ -131,6 +138,48 @@ def check_font(data: bytes) -> fonts._Metrics:
     return m
 
 
+# --- music and sounds -----------------------------------------------------------------------------------
+
+def sniff_audio(data: bytes) -> Optional[str]:
+    """mp3, aac, wav or m4a, from the file's first bytes; None for anything else."""
+    if len(data) < 12:
+        return None
+    if data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return "wav"
+    if data[4:8] == b"ftyp":
+        return "m4a"
+    if data[:3] == b"ID3":
+        return "mp3"
+    if data[0] == 0xFF and (data[1] & 0xF6) == 0xF0:  # ADTS: sync, layer 00
+        return "aac"
+    if data[0] == 0xFF and (data[1] & 0xE0) == 0xE0 and (data[1] & 0x06) != 0:  # MPEG audio frame: sync, layer set
+        return "mp3"
+    return None
+
+
+def check_audio(path: Path) -> dict:
+    """Read a stored music or sound file all the way through. Returns its length, beats and waveform."""
+    from backend.pipeline import probe
+    from backend.services import beats, ffmpeg
+
+    try:
+        info = probe.probe(path)
+    except Exception:
+        raise AssetError("the sound file is damaged") from None
+    if info.has_video:
+        raise AssetError("that's a video; import its sound as an MP3, WAV, M4A or AAC file")
+    if not info.has_audio or info.duration < 0.05:
+        raise AssetError("there's no sound in that file")
+    if info.duration > MAX_AUDIO_SECONDS:
+        raise AssetError(f"the sound is too long ({info.duration / 60:.0f} minutes); the limit is 20 minutes")
+    try:
+        found = beats.detect(path, ffmpeg.tools().ffmpeg)
+        db_levels, peaks = probe.audio_levels(path)
+    except Exception:
+        raise AssetError("the sound file is damaged") from None
+    return {"duration": round(info.duration, 3), "bpm": found.bpm, "beats": found.times, "step": probe.LEVEL_STEP, "peaks": peaks}
+
+
 # --- storage -------------------------------------------------------------------------------------------
 
 @dataclass
@@ -146,6 +195,8 @@ class Stored:
     height: int = 0
     transparent: bool = False
     family: str = ""
+    duration: float = 0.0  # music and sounds
+    bpm: float = 0.0
 
 
 def folder(project: dict) -> Path:
@@ -167,8 +218,15 @@ def add(conn: sqlite3.Connection, project: dict, kind: str, filename: str, data:
         body = data
         ext, note = (".otf" if data[:4] == b"OTTO" else ".ttf"), FONT_NOTE
         meta = {"family": m.family}
+    elif kind == "audio":
+        if len(data) > MAX_AUDIO_BYTES:
+            raise AssetError("the sound file is too big (the limit is 150 MB)")
+        found = sniff_audio(data)
+        if found is None:
+            raise AssetError("that isn't an MP3, WAV, M4A or AAC file")
+        body, ext, note = data, AUDIO_EXT[found], AUDIO_NOTE
     else:
-        raise AssetError("only pictures and fonts can be imported here")
+        raise AssetError("only pictures, fonts, music and sounds can be imported here")
     digest = hashlib.sha256(body).hexdigest()
     row = conn.execute("SELECT * FROM assets WHERE project_id=? AND kind=? AND sha256=?", (project["id"], kind, digest)).fetchone()
     if row is not None and Path(row["path"]).is_file():
@@ -181,8 +239,25 @@ def add(conn: sqlite3.Connection, project: dict, kind: str, filename: str, data:
     aid = int(cur.lastrowid)
     path = folder(project) / f"{aid}-{stem}{ext}"
     path.write_bytes(body)
+    if kind == "audio":
+        try:
+            info = check_audio(path)
+        except AssetError:
+            path.unlink(missing_ok=True)
+            conn.execute("DELETE FROM assets WHERE id=?", (aid,))
+            raise
+        # The beats and the waveform sit beside the file; the row keeps the length and tempo.
+        sidecar(path).write_text(json.dumps({"beats": info["beats"], "step": info["step"], "peaks": info["peaks"]},
+                                            separators=(",", ":")), encoding="utf-8")
+        conn.execute("UPDATE assets SET license_note=? WHERE id=?",
+                     (json.dumps({"note": note, "duration": info["duration"], "bpm": info["bpm"]}), aid))
     conn.execute("UPDATE assets SET path=? WHERE id=?", (str(path), aid))
     return stored(dict(conn.execute("SELECT * FROM assets WHERE id=?", (aid,)).fetchone()))
+
+
+def sidecar(path: Path) -> Path:
+    """Where a music or sound file's beats and waveform are kept."""
+    return path.with_name(path.name + ".json")
 
 
 def stored(row: dict) -> Stored:
@@ -191,7 +266,8 @@ def stored(row: dict) -> Stored:
         meta = {"note": str(row.get("license_note") or "")}
     return Stored(id=row["id"], kind=row["kind"], name=row["name"], path=Path(row["path"]), size_bytes=row["size_bytes"],
                   license_note=meta.get("note", ""), created_at=row["created_at"], width=int(meta.get("width", 0)),
-                  height=int(meta.get("height", 0)), transparent=bool(meta.get("transparent", False)), family=meta.get("family", ""))
+                  height=int(meta.get("height", 0)), transparent=bool(meta.get("transparent", False)), family=meta.get("family", ""),
+                  duration=float(meta.get("duration", 0.0)), bpm=float(meta.get("bpm", 0.0)))
 
 
 def get(conn: sqlite3.Connection, asset_id: int, project_id: Optional[int] = None) -> Optional[Stored]:
@@ -227,23 +303,32 @@ def users(conn: sqlite3.Connection, asset_id: int) -> list[int]:
 def remove(conn: sqlite3.Connection, s: Stored) -> None:
     conn.execute("DELETE FROM assets WHERE id=?", (s.id,))
     s.path.unlink(missing_ok=True)
+    sidecar(s.path).unlink(missing_ok=True)
 
 
 # --- at export and in the preview ----------------------------------------------------------------------
 
 @dataclass
 class Resolved:
-    files: dict  # document asset key -> file (pictures)
+    files: dict  # document asset key -> file (pictures, music and sounds)
     sizes: dict  # document asset key -> (width, height)
     fonts: dict  # document asset key -> FontChoice
 
 
 def resolve(conn: sqlite3.Connection, doc, project_id: int) -> Resolved:
-    """The files a document's imported pictures and fonts point to. Missing ones are left out: the export then
-    names what's missing."""
+    """The files a document's imported pictures, fonts, music and sounds (and the built-in sounds) point to.
+    Missing ones are left out: the export then names what's missing."""
+    from backend.services import sounds
+
     out = Resolved({}, {}, {})
     for key, a in doc.assets.items():
-        if a.source != "library" or a.library_id is None or a.kind not in ("image", "font"):
+        if a.source == "builtin" and a.kind == "audio" and a.name and a.name.startswith("sound:"):
+            name = a.name.split(":", 1)[1]
+            if name in sounds.SOUNDS:
+                sounds.ensure()
+                out.files[key] = sounds.path_of(name)
+            continue
+        if a.source != "library" or a.library_id is None or a.kind not in ("image", "font", "audio"):
             continue
         s = get(conn, a.library_id, project_id)
         if s is None or s.kind != a.kind:
@@ -251,6 +336,8 @@ def resolve(conn: sqlite3.Connection, doc, project_id: int) -> Resolved:
         if a.kind == "image":
             out.files[key] = s.path
             out.sizes[key] = (s.width, s.height)
+        elif a.kind == "audio":
+            out.files[key] = s.path
         else:
             out.fonts[key] = fonts.FontChoice(s.family, s.path.name, False, folder=s.path.parent)
     return out

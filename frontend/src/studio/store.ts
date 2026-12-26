@@ -22,6 +22,7 @@ export type EditorState = Undoable & {
   mode: Mode;
   save: SaveState;
   snapLine: number | null; // where something just snapped (seconds), shown as a thin amber line
+  beats: number[]; // where the music's beats fall on the timeline (seconds): edges snap to them
   /** The clip's title (saved with the clip, not part of the edit, so not undone). */
   title: string;
   /** A look at a choice before making it (hovering a caption style): shown on the preview, not saved. */
@@ -75,6 +76,7 @@ export function createEditorStore(clipId: number, doc: Doc, version: number, tit
         mode: savedMode(),
         save: "saved" as SaveState,
         snapLine: null,
+        beats: [],
         peek: null,
         title,
 

@@ -10,7 +10,7 @@ import { relayout, trimTo } from "./ops";
 
 function piece(id: string, sourceIn: number, sourceOut: number): VideoItem {
   return {
-    id, type: "video", assetId: "src", start: 0, sourceIn, sourceOut, speed: 1, keepPitch: true, volumeDb: 0, muted: false,
+    id, type: "video", assetId: "src", start: 0, sourceIn, sourceOut, speed: 1, keepPitch: true, volumeDb: 0, muted: false, fadeIn: 0, fadeOut: 0,
     layout: { mode: "auto", crop: { track: "face", x: 0.5, y: 0.5 } }, look: null, adjust: {}, effects: [], transitionOut: null,
   } as VideoItem;
 }
@@ -24,6 +24,7 @@ function doc(...items: VideoItem[]): Doc {
     schemaVersion: 2, canvas: { width: 1080, height: 1920, fps: 30, background: { type: "blur", color: "#000000", color2: "#000000", assetId: null } },
     duration: 0, assets: { src: { kind: "video", source: "project", libraryId: null, name: null } },
     tracks: [{ id: "t-main", kind: "video", main: true, name: "Video", hidden: false, locked: false, muted: false, items }, captions],
+    voice: { clean: 0 },
     markers: [],
   } as Doc;
   relayout(d);

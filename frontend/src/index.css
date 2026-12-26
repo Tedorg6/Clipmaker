@@ -33,6 +33,8 @@
   --color-track-stickers: var(--track-stickers);
   --color-track-audio: var(--track-audio);
   --color-track-effects: var(--track-effects);
+  --color-track-music: var(--track-music);
+  --color-track-sfx: var(--track-sfx);
   --color-scrim: var(--scrim);
   --color-black: var(--video-black);
   --color-white: var(--video-white);

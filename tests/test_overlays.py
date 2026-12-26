@@ -23,7 +23,8 @@ CANVAS = (1080, 1920)
 def metrics_for(file: str, family: str, text: str) -> tuple[ov.Metrics, dict]:
     m = fonts.metrics(fonts.FontChoice(family, file, False))
     full = ov.Metrics.of(m)
-    used = {str(ord(c)): full.advances.get(ord(c), full.default_advance) for c in set(text) | set(text.upper())}
+    # In character order, so the file is written the same way every run (a set's order changes between runs).
+    used = {str(ord(c)): full.advances.get(ord(c), full.default_advance) for c in sorted(set(text) | set(text.upper()))}
     data = {"unitsPerEm": full.units_per_em, "advances": used, "defaultAdvance": full.default_advance,
             "emScale": full.em_scale, "ascent": full.ascent}
     return ov.Metrics(full.units_per_em, {int(k): v for k, v in used.items()}, full.default_advance, full.em_scale, full.ascent), data

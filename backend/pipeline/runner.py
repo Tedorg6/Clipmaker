@@ -733,6 +733,16 @@ def _render_pending(pid, pdir, media, transcript, cancel, rep: Optional[Reporter
         make_clip(clip_id, pdir, media, transcript, cancel, progress)
 
 
+def noise_floor_of(src: Path, doc, cancel: proc.CancelToken = proc.NEVER) -> float:
+    """How loud the background of the video is where the edit uses it, if Clean up voice needs to know."""
+    from backend.pipeline import probe
+    from backend.timeline import audio
+
+    if doc.voice.clean <= 0:
+        return audio.NOISE_FLOOR
+    return probe.noise_floor(src, [(it.source_in, it.source_out) for it in doc.main().items], cancel=cancel)
+
+
 def make_clip(clip_id: int, pdir: Path, media: MediaInfo, transcript: Transcript,
               cancel: proc.CancelToken, progress: Callable[[float, bool], None] = lambda f, framing: None) -> None:
     """Frame, caption and render one clip. A failure marks only this clip as failed."""
@@ -765,7 +775,8 @@ def make_clip(clip_id: int, pdir: Path, media: MediaInfo, transcript: Transcript
             found = assets.resolve(conn, doc, clip["project_id"])
         ctx = compiler.Context(files={"src": src, **found.files}, media={"src": media}, plans=plans, transcript=transcript,
                                ffmpeg_major=compiler.ffmpeg_major(ffmpeg.tools().version), tonemap=probe.tonemap_filter(),
-                               has_eq=ffmpeg.has_filter("eq"), fonts=found.fonts, image_sizes=found.sizes)
+                               has_eq=ffmpeg.has_filter("eq"), fonts=found.fonts, image_sizes=found.sizes,
+                               noise_floor=noise_floor_of(src, doc, cancel))
         # Plain subtitles of what is heard, on the clip's own time (also across cuts).
         words, origin = compiler.timeline_words(doc, transcript, "src")
         capt = doc.captions()

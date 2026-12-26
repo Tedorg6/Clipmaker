@@ -52,7 +52,7 @@ export function contrast(a: string, b: string): number {
 
 const THEMES = { dark: themeTokens('[data-theme="dark"] {'), light: themeTokens('[data-theme="light"] {') };
 const SURFACES = ["bay", "panel", "raised"];
-const TRACKS = ["track-video", "track-text", "track-captions", "track-stickers", "track-audio", "track-effects"];
+const TRACKS = ["track-video", "track-text", "track-captions", "track-stickers", "track-audio", "track-effects", "track-music", "track-sfx"];
 
 describe.each(Object.entries(THEMES))("%s theme is readable", (_name, t) => {
   test("both themes define the same tokens", () => {
