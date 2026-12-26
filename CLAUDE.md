@@ -316,7 +316,10 @@ The user said "just go" to every recommended answer, so these are decided:
   before a `sendcmd` stops resizing in ffmpeg 6.1, so `opacity` comes before `turn_and_scale`; (2)
   `rotate` with `c=none` leaves the uncovered corners unpainted, and reused buffers show old frames there,
   so it is `c=black@0`; (3) a held frame made of one lone frame is dropped by `fps` after an overlay ends the
-  stream, so it is `trim=end_frame=1` then `loop` for the whole length.
+  stream, so it is `trim=end_frame=1` then `loop` for the whole length. Also fixed here (from M9): `amix`
+  drops the end of the mix when its inputs end at different times, so music or a sound effect that ended
+  before the clip cut the clip's sound short; every added sound is now padded with `apad=whole_dur=` to the
+  edit's length.
 - **Media (M10):** `POST /assets/video?project_id=` imports a video (sniffed, probed: a picture, 0.5 s to
   10 minutes, 4 GB at most) and makes a 480p light copy for the preview; `POST /assets/{id}/still` turns a
   picture into a 20-second still video (long side at most 2160, transparent parts black) so it can be a
