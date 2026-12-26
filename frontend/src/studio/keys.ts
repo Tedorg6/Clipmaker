@@ -5,6 +5,7 @@ import { mainTrack } from "./doc";
 import { duplicateItem, newId, removeItems, split } from "./ops";
 import { addText, duplicateLayer, findLayer, isLayer, removeLayers, TEXT_PRESETS, updateLayer } from "./overlay-ops";
 import { isSound, removeSounds } from "./sound-ops";
+import { isInset, removeInsets } from "./motion-ops";
 import type { PreviewEngine } from "./preview/engine";
 import { redo, undo, type EditorStore } from "./store";
 
@@ -37,6 +38,12 @@ export function deleteSelected(store: EditorStore): void {
   if (layers.length) {
     store.getState().edit(layers.length > 1 ? "Deleted layers" : "Deleted a layer", (d) => void removeLayers(d, layers));
     store.getState().select(all0.filter((id) => !layers.includes(id)));
+    return;
+  }
+  const insets = all0.filter((id) => isInset(doc0, id));
+  if (insets.length) {
+    store.getState().edit(insets.length > 1 ? "Deleted insets" : "Deleted an inset", (d) => removeInsets(d, insets));
+    store.getState().select(all0.filter((id) => !insets.includes(id)));
     return;
   }
   const sel = all0;

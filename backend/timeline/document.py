@@ -19,6 +19,8 @@ from pydantic.alias_generators import to_camel
 
 SCHEMA_VERSION = 2
 SPEED_MIN, SPEED_MAX = 0.25, 4.0
+REVERSE_MAX = 30.0  # seconds of source a reversed piece may use (ffmpeg holds all of it in memory)
+FREEZE_MAX = 30.0  # seconds a frozen frame may be held
 EPS = 1e-3  # a thousandth of a second: closer than this counts as touching, not overlapping
 HEX = r"^#[0-9A-Fa-f]{6}$"
 
@@ -83,12 +85,39 @@ class Crop(Doc):
     y: float = Field(0.5, ge=0, le=1)
 
 
+class Region(Doc):
+    """A part of the source picture, as fractions of its width and height (x, y: the top left corner)."""
+
+    x: float = Field(ge=0, le=1)
+    y: float = Field(ge=0, le=1)
+    w: float = Field(gt=0.02, le=1)
+    h: float = Field(gt=0.02, le=1)
+
+    @model_validator(mode="after")
+    def _inside(self) -> "Region":
+        if self.x + self.w > 1 + 1e-6 or self.y + self.h > 1 + 1e-6:
+            raise ValueError("a region must stay inside the picture")
+        return self
+
+
 class Layout(Doc):
     """How the picture fills the frame. "auto" lets the app choose per shot (crop to the speaker, both
-    people stacked, or the whole picture over a blurred copy), which is what clips get at first."""
+    people stacked, or the whole picture over a blurred copy), which is what clips get at first.
 
-    mode: Literal["auto", "full", "fit", "split"] = "auto"
+    "split" stacks two parts of the source, "side" puts them side by side. With `regions` (the first on top
+    or on the left) those two parts are exactly where I put them, as in Facecam + gameplay; without, a split
+    follows the two people the face finder sees. `split` is the first part's share of the frame."""
+
+    mode: Literal["auto", "full", "fit", "split", "side"] = "auto"
     crop: Crop = Field(default_factory=Crop)
+    regions: Optional[Annotated[list[Region], Field(min_length=2, max_length=2)]] = None
+    split: float = Field(0.5, ge=0.25, le=0.75)
+
+    @model_validator(mode="after")
+    def _side(self) -> "Layout":
+        if self.mode == "side" and not self.regions:
+            raise ValueError("side by side needs its two regions")
+        return self
 
 
 class Look(Doc):
@@ -126,11 +155,23 @@ class VideoItem(Doc):
     adjust: dict[str, float] = Field(default_factory=dict)
     effects: list[EffectRef] = Field(default_factory=list)
     transition_out: Optional[Transition] = None
+    reverse: bool = False  # plays its part of the source backwards (at most REVERSE_MAX seconds of it)
+    freeze: bool = False  # holds the frame at sourceIn, silent, for sourceOut - sourceIn seconds
+    transform: "Transform" = Field(default_factory=lambda: Transform())
+    keyframes: dict[Literal["x", "y", "scale", "rotation", "opacity"], list["Keyframe"]] = Field(default_factory=dict)
+    pip: Optional["Pip"] = None  # on an overlay video track: how the inset picture looks
 
     @model_validator(mode="after")
     def _length(self) -> "VideoItem":
         if self.source_out - self.source_in <= EPS:
             raise ValueError(f"video {self.id!r} ends before it starts")
+        if self.reverse and self.source_out - self.source_in > REVERSE_MAX + EPS:
+            raise ValueError(f"video {self.id!r} is too long to play backwards (at most {REVERSE_MAX:g} seconds)")
+        if self.freeze:
+            if self.reverse or abs(self.speed - 1) > 1e-9:
+                raise ValueError(f"a frozen frame ({self.id!r}) has no speed or direction")
+            if self.source_out - self.source_in > FREEZE_MAX + EPS:
+                raise ValueError(f"a frozen frame ({self.id!r}) is held for at most {FREEZE_MAX:g} seconds")
         return self
 
     @property
@@ -158,7 +199,20 @@ class Transform(Doc):
 class Keyframe(Doc):
     t: float = Field(ge=0)  # seconds from the item's own start
     v: float
-    ease: Literal["linear", "in", "out", "inOut", "bounce"] = "linear"
+    ease: Literal["linear", "in", "out", "inOut", "bounce"] = "linear"  # the stretch to the next key
+
+
+class Pip(Doc):
+    """An inset picture (picture in picture): a part of the source, or another video, in a box. Where it
+    sits and how big it is come from the item's transform (centre and scale); `width` is the box's width
+    as a share of the canvas width at scale 1."""
+
+    region: Optional[Region] = None  # the part of the video shown; empty: all of it
+    width: float = Field(0.38, ge=0.05, le=1.0)
+    radius: float = Field(28.0, ge=0, le=400)  # corner radius, canvas pixels
+    border_width: float = Field(0.0, ge=0, le=40)
+    border_color: str = Field("#FFFFFF", pattern=HEX)
+    shadow: bool = True
 
 
 class Stroke(Doc):
@@ -464,6 +518,16 @@ def problems(doc: TimelineDoc) -> list[str]:
         out.append(f"the last clip {items[-1].id!r} can't have a transition after it")
     if items and items[0].start > EPS:
         out.append("the main track must start at 0")
+    for it in items:
+        if it.pip is not None:
+            out.append(f"{it.id!r} is on the main track, so it can't be an inset picture")
+    for t in doc.tracks:
+        if isinstance(t, VideoTrack) and not t.main:
+            for it in t.items:
+                if it.transition_out:
+                    out.append(f"{it.id!r}: only pieces on the main track have transitions")
+                if it.reverse or it.freeze:
+                    out.append(f"{it.id!r}: only pieces on the main track can play backwards or hold a frame")
 
     ids: set[str] = set()
     track_ids: set[str] = set()

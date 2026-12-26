@@ -16,6 +16,8 @@ import re
 from dataclasses import dataclass
 from typing import Optional
 
+from backend.timeline import keyframes as kfm
+
 GRID = 100  # hundredths of a second
 LOOP_STEPS = 8  # keys per bounce or wiggle cycle (straight lines between them, in both renderers)
 DRAW_STEP = 0.04  # a shape drawing itself in changes every this many seconds
@@ -197,6 +199,14 @@ def shape_lines(shape: str, w: float, h: float) -> list[list[tuple[float, float]
     raise ValueError(f"unknown shape {shape!r}")
 
 
+def flip_lines(lines: list[list[tuple[float, float]]], flip_x: bool, flip_y: bool) -> list[list[tuple[float, float]]]:
+    """A shape mirrored about its centre, before it is turned (frontend/src/studio/overlays.ts flipLines)."""
+    if not (flip_x or flip_y):
+        return lines
+    sx, sy = (-1.0 if flip_x else 1.0), (-1.0 if flip_y else 1.0)
+    return [[(x * sx, y * sy) for x, y in line] for line in lines]
+
+
 def shape_width(shape: str, thickness: float, h: float) -> float:
     """The stroke width: a highlighter is a band as tall as the shape."""
     return h if shape == "highlight" else thickness
@@ -294,12 +304,16 @@ def _interp(pts: list[tuple[float, float]], u: float) -> float:
     return pts[-1][1]
 
 
+class _NoAnimation:
+    in_ = out = loop = None
+
+
 def motion(item, canvas_w: int, canvas_h: int, height: float, n_chars: int = 0) -> Motion:
     """Keys for an overlay item: in, out and while-showing animations, typewriter and drawing in.
     `height` is the item's height on the canvas (for how high it bounces)."""
     t0, t1 = grid(item.start), grid(item.start + item.duration)
     total = max(t1 - t0, 1 / GRID)
-    anim = item.animation
+    anim = getattr(item, "animation", None) or _NoAnimation  # video items move by keyframes only
     d_in = anim.in_.duration if anim.in_ else 0.0
     d_out = anim.out.duration if anim.out else 0.0
     if d_in + d_out > total:
@@ -366,6 +380,14 @@ def motion(item, canvas_w: int, canvas_h: int, height: float, n_chars: int = 0) 
         for i in range(1, n_chars):
             breaks.add(typing * i / n_chars)
 
+    # Keyframes (Advanced mode) set the item's own position, size, turn and opacity over time; the animations
+    # above still play on top of them.
+    kf = getattr(item, "keyframes", None) or {}
+    kx, ky, kscale, krot, kop = (kfm.keyed(kf, c) for c in kfm.CHANNELS)
+    for ch in (kx, ky, kscale, krot, kop):
+        if ch:
+            breaks.update(kfm.points(ch, total))
+
     times = sorted({grid(t0 + u) for u in breaks if 0 <= u <= total + 1e-9} | {t0, t1})
     times = [t for t in times if t0 <= t <= t1]
     tr = item.transform
@@ -376,8 +398,16 @@ def motion(item, canvas_w: int, canvas_h: int, height: float, n_chars: int = 0) 
         key.dx = sum(_interp(p, u) for p in parts["dx"])
         key.dy = sum(_interp(p, u) for p in parts["dy"])
         key.s = math.prod(_interp(p, u) for p in parts["s"]) if parts["s"] else 1.0
-        key.rot = tr.rotation + sum(_interp(p, u) for p in parts["rot"])
-        key.alpha = tr.opacity * (math.prod(_interp(p, u) for p in parts["alpha"]) if parts["alpha"] else 1.0)
+        if kx:
+            key.dx += (kfm.value_at(kx, u, tr.x) - tr.x) * canvas_w
+        if ky:
+            key.dy += (kfm.value_at(ky, u, tr.y) - tr.y) * canvas_h
+        if kscale:
+            key.s *= kfm.value_at(kscale, u, tr.scale) / tr.scale
+        rotation = kfm.value_at(krot, u, tr.rotation) if krot else tr.rotation
+        opacity = kfm.value_at(kop, u, tr.opacity) if kop else tr.opacity
+        key.rot = rotation + sum(_interp(p, u) for p in parts["rot"])
+        key.alpha = opacity * (math.prod(_interp(p, u) for p in parts["alpha"]) if parts["alpha"] else 1.0)
         if typing > 0 and n_chars > 0:
             key.chars = n_chars if u >= typing - 1e-9 else min(n_chars, int(math.floor(n_chars * u / typing + 1e-9)) + 1)
         if draw_on > 0:

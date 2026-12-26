@@ -80,7 +80,7 @@ def save_timeline(clip_id: int, body: TimelineSave) -> TimelineOut:
 
 def _reason(exc: Exception) -> str:
     text = str(exc).split("\n")
-    lines = [t.strip() for t in text if t.strip() and not t.startswith(("For further", "  For further"))]
+    lines = [t.strip() for t in text if t.strip() and not t.strip().startswith("For further")]
     first = next((t for t in lines if t.startswith("Value error,")), lines[-1] if lines else "it isn't a timeline")
     first = first.removeprefix("Value error, ").split(" [type=")[0]
     return f"The edit can't be saved: {first}."

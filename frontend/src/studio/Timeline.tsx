@@ -15,7 +15,8 @@ import { audioTracks, captionsTrack, itemDuration, itemEnd, mainTrack, type Audi
 import CaptionLane from "./CaptionLane";
 import LayerLane, { laneHeight, ROW_H } from "./LayerLane";
 import { findLayer, layerLabel, overlayTracks } from "./overlay-ops";
-import { clamp, dropIndex, moveItem, rulerStep, setTransition, snap, trimTo } from "./ops";
+import { clamp, dropIndex, moveItem, rulerStep, setTransition, snap, trimAtTimeline, trimTo } from "./ops";
+import InsetLane, { insetLaneHeight } from "./InsetLane";
 import type { PreviewEngine } from "./preview/engine";
 import type { SoundInfo, Strip, Wave } from "./sources";
 import SoundLane, { FadeKnob, soundLaneHeight } from "./SoundLane";
@@ -43,7 +44,7 @@ type Drag =
 export default function Timeline({
   store,
   engine,
-  sourceDuration,
+  durationOf,
   wave,
   strip,
   wordEdges,
@@ -58,7 +59,8 @@ export default function Timeline({
 }: {
   store: EditorStore;
   engine: PreviewEngine;
-  sourceDuration: number;
+  /** How long the video a piece plays is (the project's, or an imported one's). */
+  durationOf: (it: VideoItem) => number;
   wave: Wave | null;
   strip: Strip | null;
   wordEdges: number[];
@@ -102,7 +104,11 @@ export default function Timeline({
     ? aTracks.map((t) => ({ key: t.id, name: t.name || "Sounds", track: t, entries: entriesOf([t]), height: soundLaneHeight(t.items) }))
     : [{ key: "sounds", name: "Audio", track: null, entries: entriesOf(aTracks), height: soundLaneHeight(entriesOf(aTracks).map((e) => e.item)) }];
   const soundsH = soundLanes.reduce((a, l) => a + l.height, 0);
-  const grown = layersH - BASE_LANES.layers + soundsH - BASE_LANES.sounds;
+  // Insets (picture in picture): a lane only while there are any, a row per inset track.
+  const iTracks = doc.tracks.filter((t): t is typeof main => t.kind === "video" && !t.main && !t.hidden);
+  const insetEntries = iTracks.flatMap((t, row) => t.items.map((item) => ({ item, row, locked: t.locked })));
+  const insetsH = insetLaneHeight(iTracks.length);
+  const grown = layersH - BASE_LANES.layers + insetsH + soundsH - BASE_LANES.sounds;
   const LANES = { ...BASE_LANES, video: Math.max(BASE_LANES.video, Math.min(160, height - TIMELINE_MIN + BASE_LANES.video - grown)) };
   // Many layers or sounds at once make their lanes taller; the timeline grows for them rather than squeezing lanes.
   const fullHeight = Math.max(height, TIMELINE_MIN + grown);
@@ -378,23 +384,29 @@ export default function Timeline({
     const threshold = SNAP_PX / zoom;
     const others = [engine.time, 0, ...wordEdges, ...store.getState().beats];
     let snapped: number | null = null;
-    let sourceTime: number;
+    let moved: number; // how far the edge moved on the timeline
     if (d.edge === "out") {
       const end = itemEnd(o) + dt;
       const s = free ? { t: end, to: null } : snap(end, others.filter((c) => c > o.start + 0.05), threshold);
       snapped = s.to;
-      sourceTime = o.sourceOut + (s.t - itemEnd(o)) * o.speed;
+      moved = s.t - itemEnd(o);
     } else {
       // The start edge stays where it is and the picture moves under it: snap the moment that will start the clip.
       const virtualStart = o.start + dt;
       const s = free ? { t: virtualStart, to: null } : snap(virtualStart, others.filter((c) => c < itemEnd(o) - 0.05), threshold);
       snapped = s.to;
-      sourceTime = o.sourceIn + (s.t - o.start) * o.speed;
+      moved = s.t - o.start;
     }
+    if (snapped === null) moved = Math.round(moved * fps) / fps; // whole frames of the clip
     const edge = d.edge;
     const label = edge === "in" ? "Trimmed the start of a piece" : "Trimmed the end of a piece";
-    const onFrame = (Math.round(((sourceTime - o.sourceIn) * fps) / o.speed) * o.speed) / fps + o.sourceIn; // whole frames of the clip
-    store.getState().edit(label, (doc) => trimTo(doc, d.id, edge, snapped === null ? onFrame : sourceTime, sourceDuration), d.group);
+    // A held frame's edges set how long it is held; played backwards, the piece's start is the end of its stretch.
+    const [srcEdge, srcTime]: ["in" | "out", number] = o.freeze
+      ? ["out", o.sourceOut + (edge === "out" ? moved : -moved)]
+      : o.reverse
+        ? edge === "in" ? ["out", o.sourceOut - moved * o.speed] : ["in", o.sourceIn - moved * o.speed]
+        : [edge, (edge === "in" ? o.sourceIn : o.sourceOut) + moved * o.speed];
+    store.getState().edit(label, (doc) => trimTo(doc, d.id, srcEdge, srcTime, durationOf(o)), d.group);
     store.getState().set({ snapLine: snapped });
   };
 
@@ -440,8 +452,7 @@ export default function Timeline({
     store.getState().select([it.id]);
     if (e.altKey) {
       const edge = e.shiftKey ? "in" : "out";
-      const step = (1 / fps) * it.speed * dir;
-      store.getState().edit(edge === "in" ? "Trimmed the start of a piece" : "Trimmed the end of a piece", (doc) => trimTo(doc, it.id, edge, (edge === "in" ? it.sourceIn : it.sourceOut) + step, sourceDuration), `key-trim-${it.id}-${edge}`);
+      store.getState().edit(edge === "in" ? "Trimmed the start of a piece" : "Trimmed the end of a piece", (doc) => trimEdgeBy(doc, it.id, edge, dir / fps, durationOf), `key-trim-${it.id}-${edge}`);
       return;
     }
     const to = i + dir;
@@ -455,8 +466,8 @@ export default function Timeline({
     e.preventDefault();
     e.stopPropagation();
     if (main.locked) return;
-    const step = (e.shiftKey ? 1 : 1 / fps) * it.speed * (e.key === "ArrowLeft" ? -1 : 1);
-    store.getState().edit(edge === "in" ? "Trimmed the start of a piece" : "Trimmed the end of a piece", (doc) => trimTo(doc, it.id, edge, (edge === "in" ? it.sourceIn : it.sourceOut) + step, sourceDuration), `key-trim-${it.id}-${edge}`);
+    const step = (e.shiftKey ? 1 : 1 / fps) * (e.key === "ArrowLeft" ? -1 : 1);
+    store.getState().edit(edge === "in" ? "Trimmed the start of a piece" : "Trimmed the end of a piece", (doc) => trimEdgeBy(doc, it.id, edge, step, durationOf), `key-trim-${it.id}-${edge}`);
   };
 
   // --- ruler ticks -------------------------------------------------------------------------------------------
@@ -481,7 +492,8 @@ export default function Timeline({
           : "";
 
   const layersTop = RULER_H;
-  const lanesTop = layersTop + layersH; // the video lane
+  const insetsTop = layersTop + layersH;
+  const lanesTop = insetsTop + insetsH; // the video lane
   const capTop = lanesTop + LANES.video;
   const audTop = capTop + LANES.captions;
   const soundsTop = audTop + LANES.audio;
@@ -518,6 +530,7 @@ export default function Timeline({
             </LaneHead>
           );
         })}
+        {insetsH > 0 && <LaneHead height={insetsH} color="var(--track-video)" name="Insets" advanced={advanced} narrow={headW === HEAD_W.narrow} />}
         <LaneHead height={LANES.video} color="var(--track-video)" name={main.name || "Video"} advanced={advanced} narrow={headW === HEAD_W.narrow}
           onRename={(n) => store.getState().edit("Renamed a track", (d) => void (mainTrack(d).name = n))}>
           <IconButton size="sm" label={main.locked ? "Unlock the video track" : "Lock the video track"} icon={main.locked ? Lock : LockOpen} pressed={main.locked}
@@ -617,6 +630,13 @@ export default function Timeline({
             </div>
           ))}
 
+          {insetsH > 0 && (
+            <div className="absolute inset-x-0 border-b border-line/60" style={{ top: insetsTop, height: insetsH }}>
+              <InsetLane store={store} engine={engine} entries={insetEntries} rows={iTracks.length} height={insetsH} zoom={zoom} fps={fps} selection={selection}
+                durationOf={durationOf} name={(it) => (it.assetId === "src" ? `From ${formatClock(it.sourceIn)} in the video` : doc.assets[it.assetId]?.name ?? "Imported video")} />
+            </div>
+          )}
+
           {/* Main video track */}
           {visible.map((it) => {
             const i = items.indexOf(it);
@@ -624,7 +644,8 @@ export default function Timeline({
             const moving = drag?.kind === "move" && drag.moving && drag.id === it.id;
             const left = x(it.start) + (moving ? drag.dx : 0);
             const width = Math.max(4, itemDuration(it) * zoom);
-            const label = `Piece ${i + 1}, ${formatClock(itemDuration(it))}, from ${formatClock(it.sourceIn)} in the video${styleNote(it) ? `, with ${styleNote(it)}` : ""}`;
+            // The visible text, in the same order, then where it comes from (a screen reader hears what is shown).
+            const label = `Piece ${i + 1}, ${formatClock(itemDuration(it))}${it.speed !== 1 ? `, ${it.speed}×` : ""}${styleNote(it) ? `, ${styleNote(it)}` : ""}, from ${formatClock(it.sourceIn)} in the video`;
             return (
               <div key={it.id} className="group absolute" style={{ left, width, top: lanesTop, height: LANES.video, zIndex: moving ? 5 : sel ? 3 : 2 }}>
                 <div
@@ -650,8 +671,8 @@ export default function Timeline({
                 </div>
                 {!main.locked && (
                   <>
-                    <TrimHandle edge="in" item={it} selected={sel} fps={fps} onPointerDown={(e) => onTrimDown(e, it, "in")} onKeyDown={(e) => onHandleKey(e, it, "in")} />
-                    <TrimHandle edge="out" item={it} selected={sel} fps={fps} onPointerDown={(e) => onTrimDown(e, it, "out")} onKeyDown={(e) => onHandleKey(e, it, "out")} />
+                    <TrimHandle edge="in" item={it} width={width} selected={sel} fps={fps} onPointerDown={(e) => onTrimDown(e, it, "in")} onKeyDown={(e) => onHandleKey(e, it, "in")} />
+                    <TrimHandle edge="out" item={it} width={width} selected={sel} fps={fps} onPointerDown={(e) => onTrimDown(e, it, "out")} onKeyDown={(e) => onHandleKey(e, it, "out")} />
                   </>
                 )}
               </div>
@@ -812,6 +833,7 @@ function LaneHead({
 function TrimHandle({
   edge,
   item,
+  width,
   selected,
   fps,
   onPointerDown,
@@ -819,12 +841,15 @@ function TrimHandle({
 }: {
   edge: "in" | "out";
   item: VideoItem;
+  /** The piece's width on screen: on a narrow piece the handles shrink, so its middle can still be clicked. */
+  width: number;
   selected: boolean;
   fps: number;
   onPointerDown: (e: RPointerEvent<HTMLElement>) => void;
   onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
 }) {
   const value = edge === "in" ? item.sourceIn : item.sourceOut;
+  const w = Math.max(3, Math.min(12, (width - 12) / 2)); // at least 12 px of the piece stays free to click
   return (
     <div
       role="slider"
@@ -834,15 +859,22 @@ function TrimHandle({
       aria-valuetext={`${formatClock(value)} in the video`}
       onPointerDown={onPointerDown}
       onKeyDown={onKeyDown}
-      className={`absolute top-0 z-10 h-full w-3 cursor-ew-resize touch-none focus-visible:outline-2 ${edge === "in" ? "left-0" : "right-0"} flex items-center justify-center`}
+      className={`absolute top-0 z-10 h-full cursor-ew-resize touch-none focus-visible:outline-2 ${edge === "in" ? "left-0" : "right-0"} flex items-center justify-center`}
+      style={{ width: w }}
     >
       <span aria-hidden className={`h-6 w-1 rounded-full ${selected ? "bg-amber" : "bg-paper/60 opacity-0 group-hover:opacity-100"}`} />
     </div>
   );
 }
 
-/** "look", "2 effects" or both, for a piece's label on the timeline. */
+/** "held frame", "backwards", "look", "2 effects", for a piece's label on the timeline. */
 function styleNote(it: VideoItem): string {
   const fx = (it.effects ?? []).filter((e) => e.enabled !== false).length;
-  return [it.look ? "look" : "", fx ? `${fx} effect${fx === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
+  return [it.freeze ? "held frame" : "", it.reverse ? "backwards" : "", it.look ? "look" : "", fx ? `${fx} effect${fx === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
+}
+
+/** Move a piece's start or end edge `by` seconds on the timeline (keyboard trimming). */
+function trimEdgeBy(doc: Parameters<typeof trimAtTimeline>[0], id: string, edge: "in" | "out", by: number, durationOf: (it: VideoItem) => number): void {
+  const it = mainTrack(doc).items.find((x) => x.id === id);
+  if (it) trimAtTimeline(doc, id, edge, (edge === "in" ? it.start : itemEnd(it)) + by, durationOf(it));
 }

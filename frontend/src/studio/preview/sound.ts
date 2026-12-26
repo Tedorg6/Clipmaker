@@ -26,7 +26,8 @@ export function soundUrl(doc: Doc, assetId: string, previewUrl: string): string 
 
 export class SoundMixer {
   readonly voice: GainNode;
-  private master: GainNode;
+  /** Everything is mixed here; sound that isn't voice (an inset video's) joins directly. */
+  readonly master: GainNode;
   private analyser: AnalyserNode;
   private highpass: BiquadFilterNode;
   private compressor: DynamicsCompressorNode;

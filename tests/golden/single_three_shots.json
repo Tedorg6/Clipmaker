@@ -51,7 +51,7 @@
   "[segin0_2]split=2[sa0_2][sb0_2]",
   "[sa0_2]crop=1216:1080:0:0,scale=1080:960:flags=lanczos[ha0_2]",
   "[sb0_2]crop=1216:1080:704:0,scale=1080:960:flags=lanczos[hb0_2]",
-  "[ha0_2][hb0_2]vstack=inputs=2,scale=1080:1920,setsar=1[segout0_2]",
+  "[ha0_2][hb0_2]vstack=inputs=2,setsar=1[segout0_2]",
   "[segout0_0][segout0_1][segout0_2]concat=n=3:v=1:a=0[v0]",
   "[0:a:0]asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a0]",
   "[a0]loudnorm=I=-14:TP=-2:LRA=11:measured_I=-23.10:measured_TP=-6.20:measured_LRA=5.10:measured_thresh=-33.40:offset=0.30:linear=true:print_format=none,aresample=48000[aout]",

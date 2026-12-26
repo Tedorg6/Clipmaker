@@ -7,8 +7,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import type { CaptionLayout } from "../api/client";
 import { bank } from "./assets";
-import type { Doc, OverlayItem, TextItem } from "./doc";
-import { boxOf, drawCaptionEmoji, drawOverlays, inside, itemsInOrder, type Box, type Env } from "./overlay-draw";
+import { itemDuration, type Doc, type OverlayItem, type TextItem, type VideoItem } from "./doc";
+import { channelAt, findVideo, insetItems, setChannel, type Placed } from "./motion-ops";
+import { boxOf, drawCaptionEmoji, drawOverlays, insetBoxOf, inside, itemsInOrder, type Box, type Env } from "./overlay-draw";
 import { findLayer, updateLayer } from "./overlay-ops";
 import type { PreviewEngine } from "./preview/engine";
 import { shownDoc, useEditor, type EditorStore } from "./store";
@@ -37,9 +38,9 @@ export function OverlayCanvases({ store, engine, env, width, height, captions }:
     if (!a || !b) return;
     const doc = shownDoc(store.getState());
     const k = a.width / doc.canvas.width;
-    drawOverlays(a.getContext("2d")!, doc, t, envRef.current, k);
+    drawOverlays(a.getContext("2d")!, doc, t, { ...envRef.current, video: (id) => engine.insetVideo(id) }, k);
     drawCaptionEmoji(b.getContext("2d")!, doc, capRef.current, t, envRef.current, k);
-  }, [store]);
+  }, [store, engine]);
 
   useLayoutEffect(() => {
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -88,10 +89,13 @@ export type MoveDrag = { id: string; x0: number; y0: number; tx: number; ty: num
 
 export function beginMove(doc: Doc, env: Env, t: number, id: string, x: number, y: number, stamp: number): MoveDrag | null {
   const f = findLayer(doc, id);
-  if (!f || f.track.locked) return null;
-  const box = boxOf(f.item, doc, env, t, true);
+  const v = f ? null : findVideo(doc, id);
+  const target = f ?? (v && !v.track.main ? v : null);
+  if (!target || target.track.locked) return null;
+  const box = f ? boxOf(f.item, doc, env, t, true) : insetBoxOf(v!.item, doc, env, t, true);
   if (!box || !box.movable) return null;
-  return { id, x0: x, y0: y, tx: f.item.transform.x, ty: f.item.transform.y, box, group: `move-${id}-${stamp}` };
+  const it = target.item as Placed;
+  return { id, x0: x, y0: y, tx: channelAt(it, "x", t), ty: channelAt(it, "y", t), box, group: `move-${id}-${stamp}` };
 }
 
 /** Move to the pointer (clip pixels), lining up with the middle of the picture or of another layer showing
@@ -128,10 +132,13 @@ export function dragMove(store: EditorStore, env: Env, t: number, d: MoveDrag, x
   }
   const nxv = Math.round(Math.min(1.2, Math.max(-0.2, d.tx + dx / W)) * 1e5) / 1e5;
   const nyv = Math.round(Math.min(1.2, Math.max(-0.2, d.ty + dy / H)) * 1e5) / 1e5;
-  store.getState().edit("Moved a layer", (doc2) => updateLayer(doc2, d.id, (it) => {
-    it.transform.x = nxv;
-    it.transform.y = nyv;
-  }), d.group);
+  const fps = doc.canvas.fps;
+  store.getState().edit(findLayer(doc, d.id) ? "Moved a layer" : "Moved an inset", (doc2) => {
+    const f = findLayer(doc2, d.id) ?? findVideo(doc2, d.id);
+    if (!f) return;
+    setChannel(f.item as Placed, "x", nxv, t, fps);
+    setChannel(f.item as Placed, "y", nyv, t, fps);
+  }, d.group);
   return g;
 }
 
@@ -148,15 +155,26 @@ export function LayerChrome({ store, engine, env, width, editing, setEditing, gu
   useEffect(() => bank.onChange(() => setT(engine.time + 0)), [engine]);
 
   const id = selection.length === 1 ? selection[0] : null;
-  const found = id ? findLayer(doc, id) : null;
+  const layer = id ? findLayer(doc, id) : null;
+  const vid = !layer && id ? findVideo(doc, id) : null;
+  const inset = vid && !vid.track.main ? vid : null;
+  const found = layer ?? inset;
   if (!found) return null;
-  const item = found.item;
+  const item: OverlayItem | VideoItem = found.item;
   const W = doc.canvas.width;
   const k = width / W;
-  const box = boxOf(item, doc, env, t, true);
+  const box = layer ? boxOf(layer.item, doc, env, t, true) : insetBoxOf(inset!.item, doc, env, t, true);
   if (!box) return null;
-  const visible = t >= item.start && t < item.start + item.duration;
+  const visible = t >= item.start && t < item.start + (layer ? layer.item.duration : itemDuration(inset!.item));
   const locked = found.track.locked;
+  const what = layer ? "a layer" : "an inset";
+  const fps = doc.canvas.fps;
+  /** A value at the playhead: on a channel with keys, the key there. */
+  const change = (label: string, ch: "scale" | "rotation", v: number, group: string) =>
+    store.getState().edit(label, (doc2) => {
+      const f = findLayer(doc2, item.id) ?? findVideo(doc2, item.id);
+      if (f) setChannel(f.item as Placed, ch, v, t, fps);
+    }, group);
 
   const toClip = (e: { clientX: number; clientY: number }, el: Element) => clipPoint(doc, e, el.closest("[data-preview-frame]") as HTMLElement);
 
@@ -168,8 +186,8 @@ export function LayerChrome({ store, engine, env, width, editing, setEditing, gu
     engine.pause();
     const [x, y] = toClip(e, e.currentTarget);
     const group = `${kind}-${item.id}-${e.timeStamp}`;
-    if (kind === "scale") drag.current = { kind, id: item.id, d0: Math.max(4, Math.hypot(x - box.cx, y - box.cy)), s0: item.transform.scale, cx: box.cx, cy: box.cy, group };
-    else drag.current = { kind, id: item.id, a0: Math.atan2(y - box.cy, x - box.cx), r0: item.transform.rotation, cx: box.cx, cy: box.cy, group };
+    if (kind === "scale") drag.current = { kind, id: item.id, d0: Math.max(4, Math.hypot(x - box.cx, y - box.cy)), s0: channelAt(item as Placed, "scale", t), cx: box.cx, cy: box.cy, group };
+    else drag.current = { kind, id: item.id, a0: Math.atan2(y - box.cy, x - box.cx), r0: channelAt(item as Placed, "rotation", t), cx: box.cx, cy: box.cy, group };
   };
 
   const move = (e: RPointerEvent<HTMLElement>) => {
@@ -178,14 +196,14 @@ export function LayerChrome({ store, engine, env, width, editing, setEditing, gu
     const [x, y] = toClip(e, e.currentTarget);
     if (d.kind === "scale") {
       const s = Math.min(20, Math.max(0.05, (d.s0 * Math.hypot(x - d.cx, y - d.cy)) / d.d0));
-      store.getState().edit("Resized a layer", (doc2) => updateLayer(doc2, d.id, (it) => void (it.transform.scale = Math.round(s * 1000) / 1000)), d.group);
+      change(`Resized ${what}`, "scale", Math.round(s * 1000) / 1000, d.group);
     } else {
       let r = d.r0 + ((Math.atan2(y - d.cy, x - d.cx) - d.a0) * 180) / Math.PI;
       r = ((((r + 180) % 360) + 360) % 360) - 180;
       const near = Math.round(r / 45) * 45;
       if (!e.altKey && Math.abs(r - near) < 3) r = near; // settles on straight and diagonal
       if (e.shiftKey) r = Math.round(r / 15) * 15;
-      store.getState().edit("Turned a layer", (doc2) => updateLayer(doc2, d.id, (it) => void (it.transform.rotation = Math.round(r * 10) / 10)), d.group);
+      change(`Turned ${what}`, "rotation", Math.round(r * 10) / 10, d.group);
     }
   };
 
@@ -281,6 +299,17 @@ function InlineText({ store, item, left, top, width, height, rot, onDone }: {
 }
 
 /** For the preview's pointer handling: the layer a click lands on, so it can be selected and dragged. */
+/** The inset video under a point (clip pixels): the selected one first, then the top one. */
+export function insetAt(doc: Doc, env: Env, t: number, x: number, y: number, slack: number, selected: string | null): string | null {
+  const all = insetItems(doc).filter(({ track }) => !track.locked && !track.hidden);
+  const sel = all.find(({ item }) => item.id === selected);
+  for (const { item } of sel ? [sel, ...all.reverse()] : all.reverse()) {
+    const b = insetBoxOf(item, doc, env, t);
+    if (b && inside(b, x, y, slack)) return item.id;
+  }
+  return null;
+}
+
 export function hitLayer(store: EditorStore, engine: PreviewEngine, env: Env, e: { clientX: number; clientY: number }, frame: HTMLElement): OverlayItem | null {
   const doc = store.getState().doc;
   const r = frame.getBoundingClientRect();

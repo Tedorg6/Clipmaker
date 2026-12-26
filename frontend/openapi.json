@@ -135,6 +135,11 @@
       "title": "Family",
       "type": "string"
      },
+     "has_audio": {
+      "default": false,
+      "title": "Has Audio",
+      "type": "boolean"
+     },
      "height": {
       "default": 0,
       "title": "Height",
@@ -148,7 +153,8 @@
       "enum": [
        "image",
        "font",
-       "audio"
+       "audio",
+       "video"
       ],
       "title": "Kind",
       "type": "string"
@@ -202,6 +208,7 @@
      "family",
      "duration",
      "bpm",
+     "has_audio",
      "used_by"
     ],
     "title": "AssetOut",
@@ -2050,6 +2057,96 @@
     "title": "EmojiSuggestion",
     "type": "object"
    },
+   "EmphasisOut": {
+    "properties": {
+     "cost_usd": {
+      "default": 0.0,
+      "title": "Cost Usd",
+      "type": "number"
+     },
+     "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+     },
+     "source": {
+      "enum": [
+       "loudness",
+       "ai"
+      ],
+      "title": "Source",
+      "type": "string"
+     },
+     "spots": {
+      "items": {
+       "$ref": "#/components/schemas/EmphasisSpot"
+      },
+      "title": "Spots",
+      "type": "array"
+     }
+    },
+    "required": [
+     "spots",
+     "source",
+     "cost_usd",
+     "note"
+    ],
+    "title": "EmphasisOut",
+    "type": "object"
+   },
+   "EmphasisRequest": {
+    "properties": {
+     "document": {
+      "additionalProperties": true,
+      "title": "Document",
+      "type": "object"
+     },
+     "use_ai": {
+      "default": false,
+      "title": "Use Ai",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "document"
+    ],
+    "title": "EmphasisRequest",
+    "type": "object"
+   },
+   "EmphasisSpot": {
+    "properties": {
+     "end": {
+      "title": "End",
+      "type": "number"
+     },
+     "i": {
+      "title": "I",
+      "type": "integer"
+     },
+     "lift": {
+      "default": 0.0,
+      "title": "Lift",
+      "type": "number"
+     },
+     "t": {
+      "title": "T",
+      "type": "number"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "i",
+     "text",
+     "t",
+     "end",
+     "lift"
+    ],
+    "title": "EmphasisSpot",
+    "type": "object"
+   },
    "FontMetricsOut": {
     "description": "What the preview needs to wrap text exactly as the export does.",
     "properties": {
@@ -2109,6 +2206,17 @@
    },
    "FramingPreviewRequest": {
     "properties": {
+     "asset_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Asset Id"
+     },
      "end": {
       "title": "End",
       "type": "number"
@@ -2562,7 +2670,7 @@
    },
    "Layout": {
     "additionalProperties": false,
-    "description": "How the picture fills the frame. \"auto\" lets the app choose per shot (crop to the speaker, both\npeople stacked, or the whole picture over a blurred copy), which is what clips get at first.",
+    "description": "How the picture fills the frame. \"auto\" lets the app choose per shot (crop to the speaker, both\npeople stacked, or the whole picture over a blurred copy), which is what clips get at first.\n\n\"split\" stacks two parts of the source, \"side\" puts them side by side. With `regions` (the first on top\nor on the left) those two parts are exactly where I put them, as in Facecam + gameplay; without, a split\nfollows the two people the face finder sees. `split` is the first part's share of the frame.",
     "properties": {
      "crop": {
       "$ref": "#/components/schemas/Crop"
@@ -2573,10 +2681,34 @@
        "auto",
        "full",
        "fit",
-       "split"
+       "split",
+       "side"
       ],
       "title": "Mode",
       "type": "string"
+     },
+     "regions": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/Region"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Regions"
+     },
+     "split": {
+      "default": 0.5,
+      "maximum": 0.75,
+      "minimum": 0.25,
+      "title": "Split",
+      "type": "number"
      }
     },
     "title": "Layout",
@@ -2927,6 +3059,56 @@
      "id"
     ],
     "title": "OverlayTrack",
+    "type": "object"
+   },
+   "Pip": {
+    "additionalProperties": false,
+    "description": "An inset picture (picture in picture): a part of the source, or another video, in a box. Where it\nsits and how big it is come from the item's transform (centre and scale); `width` is the box's width\nas a share of the canvas width at scale 1.",
+    "properties": {
+     "borderColor": {
+      "default": "#FFFFFF",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "title": "Bordercolor",
+      "type": "string"
+     },
+     "borderWidth": {
+      "default": 0.0,
+      "maximum": 40.0,
+      "minimum": 0.0,
+      "title": "Borderwidth",
+      "type": "number"
+     },
+     "radius": {
+      "default": 28.0,
+      "maximum": 400.0,
+      "minimum": 0.0,
+      "title": "Radius",
+      "type": "number"
+     },
+     "region": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Region"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "shadow": {
+      "default": true,
+      "title": "Shadow",
+      "type": "boolean"
+     },
+     "width": {
+      "default": 0.38,
+      "maximum": 1.0,
+      "minimum": 0.05,
+      "title": "Width",
+      "type": "number"
+     }
+    },
+    "title": "Pip",
     "type": "object"
    },
    "ProgressItem": {
@@ -3407,6 +3589,44 @@
     "title": "RefindRequest",
     "type": "object"
    },
+   "Region": {
+    "additionalProperties": false,
+    "description": "A part of the source picture, as fractions of its width and height (x, y: the top left corner).",
+    "properties": {
+     "h": {
+      "exclusiveMinimum": 0.02,
+      "maximum": 1.0,
+      "title": "H",
+      "type": "number"
+     },
+     "w": {
+      "exclusiveMinimum": 0.02,
+      "maximum": 1.0,
+      "title": "W",
+      "type": "number"
+     },
+     "x": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "X",
+      "type": "number"
+     },
+     "y": {
+      "maximum": 1.0,
+      "minimum": 0.0,
+      "title": "Y",
+      "type": "number"
+     }
+    },
+    "required": [
+     "x",
+     "y",
+     "w",
+     "h"
+    ],
+    "title": "Region",
+    "type": "object"
+   },
    "RegistryEntry": {
     "properties": {
      "description": {
@@ -3536,6 +3756,49 @@
      "title"
     ],
     "title": "RenameRequest",
+    "type": "object"
+   },
+   "ReversedOut": {
+    "properties": {
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url"
+    ],
+    "title": "ReversedOut",
+    "type": "object"
+   },
+   "ReversedRequest": {
+    "properties": {
+     "asset_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Asset Id"
+     },
+     "end": {
+      "title": "End",
+      "type": "number"
+     },
+     "start": {
+      "minimum": 0.0,
+      "title": "Start",
+      "type": "number"
+     }
+    },
+    "required": [
+     "start",
+     "end"
+    ],
+    "title": "ReversedRequest",
     "type": "object"
    },
    "Sentence": {
@@ -4997,6 +5260,11 @@
       "title": "Fadeout",
       "type": "number"
      },
+     "freeze": {
+      "default": false,
+      "title": "Freeze",
+      "type": "boolean"
+     },
      "id": {
       "title": "Id",
       "type": "string"
@@ -5005,6 +5273,25 @@
       "default": true,
       "title": "Keeppitch",
       "type": "boolean"
+     },
+     "keyframes": {
+      "additionalProperties": {
+       "items": {
+        "$ref": "#/components/schemas/Keyframe"
+       },
+       "type": "array"
+      },
+      "propertyNames": {
+       "enum": [
+        "x",
+        "y",
+        "scale",
+        "rotation",
+        "opacity"
+       ]
+      },
+      "title": "Keyframes",
+      "type": "object"
      },
      "layout": {
       "$ref": "#/components/schemas/Layout"
@@ -5022,6 +5309,21 @@
      "muted": {
       "default": false,
       "title": "Muted",
+      "type": "boolean"
+     },
+     "pip": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Pip"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "reverse": {
+      "default": false,
+      "title": "Reverse",
       "type": "boolean"
      },
      "sourceIn": {
@@ -5044,6 +5346,9 @@
       "minimum": 0.0,
       "title": "Start",
       "type": "number"
+     },
+     "transform": {
+      "$ref": "#/components/schemas/Transform"
      },
      "transitionOut": {
       "anyOf": [
@@ -5284,7 +5589,8 @@
          "enum": [
           "image",
           "font",
-          "audio"
+          "audio",
+          "video"
          ],
          "type": "string"
         },
@@ -5388,6 +5694,59 @@
      }
     },
     "summary": "Import Asset",
+    "tags": [
+     "assets"
+    ]
+   }
+  },
+  "/api/assets/video": {
+   "post": {
+    "description": "Import a video into a project, for an inset or as more pieces of the edit (the raw file as the request\nbody, written straight to disk). It is checked, and given a light copy the editor plays.",
+    "operationId": "import_video_api_assets_video_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "filename",
+      "required": true,
+      "schema": {
+       "maxLength": 300,
+       "title": "Filename",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Import Video",
     "tags": [
      "assets"
     ]
@@ -5591,6 +5950,49 @@
      }
     },
     "summary": "Asset Sound",
+    "tags": [
+     "assets"
+    ]
+   }
+  },
+  "/api/assets/{asset_id}/still": {
+   "post": {
+    "description": "A picture made into a video of it standing still (20 seconds, to trim), to use as a piece of the edit.",
+    "operationId": "still_video_api_assets__asset_id__still_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "asset_id",
+      "required": true,
+      "schema": {
+       "title": "Asset Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AssetOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Still Video",
     "tags": [
      "assets"
     ]
@@ -6004,6 +6406,59 @@
     ]
    }
   },
+  "/api/clips/{clip_id}/emphasis": {
+   "post": {
+    "description": "Words to punch in on, for review in the editor: the loudest ones, or the AI's choice when asked and a\nkey is saved (it costs a little on the user's Anthropic account).",
+    "operationId": "emphasis_api_clips__clip_id__emphasis_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/EmphasisRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EmphasisOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Emphasis",
+    "tags": [
+     "clips"
+    ]
+   }
+  },
   "/api/clips/{clip_id}/framing-preview": {
    "post": {
     "description": "How the clip would be framed with these settings (finds faces in the preview copy; takes a moment).",
@@ -6137,6 +6592,59 @@
      }
     },
     "summary": "Render Clip",
+    "tags": [
+     "clips"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/reversed": {
+   "post": {
+    "description": "A light copy of start..end played backwards, for the preview of a reversed piece (made once, then kept).",
+    "operationId": "reversed_preview_api_clips__clip_id__reversed_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ReversedRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReversedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reversed Preview",
     "tags": [
      "clips"
     ]

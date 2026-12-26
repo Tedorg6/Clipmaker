@@ -4,7 +4,7 @@
 // The caption layout numbers words along the timeline; the document keys changes by the word's number in the
 // transcript. `CaptionLayout.sources` maps one to the other.
 import type { CaptionLayout, WindowWord } from "../api/client";
-import { captionsTrack, itemEnd, mainTrack, type Doc, type VideoItem } from "./doc";
+import { captionsTrack, itemEnd, mainTrack, speaks, type Doc, type VideoItem } from "./doc";
 import { newId, r3, relayout, sourceTimeAt } from "./ops";
 
 const MIN_PIECE = 0.1; // seconds: shorter pieces left by a cut are dropped
@@ -71,7 +71,7 @@ export function retimeWord(doc: Doc, i: number, start: number, end: number): voi
 /** Is a word heard in the clip (its middle inside a piece)? */
 export function isKept(doc: Doc, w: { start: number; end: number }): boolean {
   const mid = (w.start + w.end) / 2;
-  return mainTrack(doc).items.some((it) => mid >= it.sourceIn && mid <= it.sourceOut);
+  return mainTrack(doc).items.some((it) => speaks(it) && mid >= it.sourceIn && mid <= it.sourceOut);
 }
 
 /** The words from the clip's first moment to its last, in the order they were said. */

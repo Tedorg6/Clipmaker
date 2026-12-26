@@ -60,6 +60,19 @@ that cuts and edges snap to. Drag the round knob in a top corner of any sound to
 With a piece selected, **Detach audio** puts its sound on its own track, and **Clean up voice** takes
 away rumble and steady background noise and evens out the volume (**Hear a sample** plays a few
 seconds before and after). A meter beside the play button shows how loud the preview is.
+With a piece selected, **Speed** plays it from 0.5× to 2× (any speed from 0.25× to 4× in Advanced) with
+voices kept at their natural pitch, **Play backwards** reverses a piece up to 30 seconds long, and **Hold
+the frame at the playhead** adds a still of that moment (up to 30 seconds). **Punch in at the
+playhead** zooms in for a moment; **Punch-ins on key words** (with nothing selected) finds the loudest
+words, or lets the AI choose them when you have a key saved, and lists them for you to tick first.
+**Layout** has **Facecam + gameplay** and **Side by side**: drag the two boxes over the parts of the video
+you want. **Whole picture** can sit over blurred video, a colour, a gradient or a picture of your own.
+**Add picture in picture** puts a small box of the video on top, on the **Insets** lane; drag it on the
+preview. Every piece, inset and layer has a **Position** section (place, size, turn, opacity, mirror); in
+**Advanced** mode the diamond beside each row sets a key at the playhead, so it moves between keys, with
+an easing from one key to the next. **Media** imports your own videos and pictures (they stay in the
+project's folder; use ones you own or may use) as pieces or on top, and adds another moment of the same
+video, or one from another clip, so a clip can go past where it was first cut.
 Every change is saved a moment later, and **Undo** goes back step by step (**History** lists them and
 keeps restore points). **Export clip** makes the new video, then **Download** it.
 Keys: Space plays, ← → step a frame (Shift: a second), ↑ ↓ jump between cuts, S splits, Delete removes,

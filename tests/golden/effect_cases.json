@@ -554,6 +554,62 @@
   },
   {
    "effect": {
+    "id": "punch-in",
+    "start": 1.6,
+    "params": {
+     "amount": 20.0,
+     "length": 1.2
+    },
+    "enabled": true
+   },
+   "values": [
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+    {
+     "rect": [
+      -33,
+      -59,
+      1146,
+      2038
+     ]
+    },
+    {
+     "rect": [
+      -108,
+      -192,
+      1296,
+      2304
+     ]
+    },
+    {
+     "rect": [
+      -108,
+      -192,
+      1296,
+      2304
+     ]
+    },
+    {
+     "rect": [
+      -100,
+      -177,
+      1280,
+      2274
+     ]
+    },
+    null,
+    null,
+    null,
+    null
+   ]
+  },
+  {
+   "effect": {
     "id": "shake",
     "start": 0.0,
     "params": {},

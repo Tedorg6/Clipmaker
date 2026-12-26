@@ -9,14 +9,18 @@ import { Button, ColorPicker, IconButton, Segmented, Select, Slider, TextArea, T
 import type { Doc, ImageItem, OverlayItem, ProgressItem, ShapeItem, StickerItem, TextItem, TextStyle } from "./doc";
 import { useLibrary } from "./library";
 import { duplicateLayer, findLayer, fontAsset, layerLabel, MIN_LAYER, removeLayers, reorderLayer, SHAPES, STYLE_DEFAULT, updateLayer } from "./overlay-ops";
-import { Section } from "./Inspector";
+import { Section } from "./panel-parts";
+import PlacementSection from "./PlacementSection";
+import type { PreviewEngine } from "./preview/engine";
 import type { EditorStore } from "./store";
 
 const KIND: Record<OverlayItem["type"], string> = { text: "Text", sticker: "Sticker", image: "Picture", shape: "Shape", progress: "Progress bar" };
 const r = (v: number, d = 3) => Math.round(v * 10 ** d) / 10 ** d;
 
-export default function LayerPanel({ store, doc, item, fonts, animations, projectId }: {
+export default function LayerPanel({ store, doc, item, fonts, animations, projectId, engine, advanced }: {
   store: EditorStore; doc: Doc; item: OverlayItem; fonts: RegistryEntry[]; animations: RegistryEntry[]; projectId: number;
+  engine: PreviewEngine | null;
+  advanced: boolean;
 }) {
   const edit = store.getState().edit;
   const end = () => store.getState().endGroup();
@@ -53,7 +57,11 @@ export default function LayerPanel({ store, doc, item, fonts, animations, projec
         {item.type === "progress" && <ProgressContent item={item} set={set} end={end} />}
       </Section>
       {item.type === "text" && <TextStyleSection item={item} set={set} end={end} />}
-      {item.type !== "progress" && <PositionSection item={item} set={set} end={end} />}
+      {item.type !== "progress" && (
+        <PlacementSection item={item} what="a layer" end={end} engine={engine} fps={doc.canvas.fps} length={item.duration} advanced={advanced}
+          canFlip={item.type !== "text"} note={item.type === "text" ? "Text can't be mirrored." : undefined}
+          edit={(label, fn, group) => set(label, (it) => fn(it), group)} />
+      )}
       {item.type !== "progress" && <AnimationSection item={item} set={set} end={end} animations={animations} />}
       <TimingSection item={item} set={set} end={end} duration={doc.duration} />
     </div>
@@ -225,24 +233,6 @@ function TextStyleSection({ item, set, end }: { item: TextItem; set: Setter; end
 }
 
 // --- where, how it moves, when -------------------------------------------------------------------------------
-
-function PositionSection({ item, set, end }: { item: OverlayItem; set: Setter; end: () => void }) {
-  const t = item.transform;
-  return (
-    <Section title="Position">
-      <Slider label="Across" value={r(t.x * 100, 1)} min={-20} max={120} step={0.5} defaultValue={50} unit="%"
-        onChange={(v) => set("Moved a layer", (it) => void (it.transform.x = r(v / 100, 4)), "x")} onCommit={end} />
-      <Slider label="Down" value={r(t.y * 100, 1)} min={-20} max={120} step={0.5} defaultValue={50} unit="%"
-        onChange={(v) => set("Moved a layer", (it) => void (it.transform.y = r(v / 100, 4)), "y")} onCommit={end} />
-      <Slider label="Scale" value={Math.round(t.scale * 100)} min={5} max={500} step={1} defaultValue={100} unit="%"
-        onChange={(v) => set("Resized a layer", (it) => void (it.transform.scale = v / 100), "scale")} onCommit={end} />
-      <Slider label="Turn" value={t.rotation} min={-180} max={180} step={1} defaultValue={0} unit="°"
-        onChange={(v) => set("Turned a layer", (it) => void (it.transform.rotation = v), "rot")} onCommit={end} />
-      <Slider label="Opacity" value={Math.round(t.opacity * 100)} min={0} max={100} step={1} defaultValue={100} unit="%"
-        onChange={(v) => set("Changed the opacity", (it) => void (it.transform.opacity = v / 100), "op")} onCommit={end} />
-    </Section>
-  );
-}
 
 const SLOT_LABEL = { in: "Coming in", out: "Going out", loop: "While showing" } as const;
 

@@ -2,6 +2,7 @@
 // backend/timeline/overlays.py, line for line, checked against the same cases (tests/golden/overlay_cases.json).
 // The preview draws from these exactly what libass and ffmpeg draw in the export. Canvas pixels, degrees
 // clockwise, seconds on the clip's timeline rounded to hundredths (the grid ASS events live on).
+import { CHANNELS, keyed, points, valueAt, type Keyframes } from "./keyframes";
 
 export const GRID = 100;
 export const LOOP_STEPS = 8;
@@ -217,6 +218,14 @@ export function shapeLines(shape: string, w: number, h: number): Pt[][] {
   throw new Error(`unknown shape ${shape}`);
 }
 
+/** A shape mirrored about its centre, before it is turned (overlays.py flip_lines). */
+export function flipLines(lines: Pt[][], flipX: boolean, flipY: boolean): Pt[][] {
+  if (!flipX && !flipY) return lines;
+  const sx = flipX ? -1 : 1;
+  const sy = flipY ? -1 : 1;
+  return lines.map((line) => line.map(([x, y]) => [x * sx, y * sy] as Pt));
+}
+
 export function shapeWidth(shape: string, thickness: number, h: number): number {
   return shape === "highlight" ? h : thickness;
 }
@@ -323,8 +332,9 @@ function interp(pts: [number, number][], u: number): number {
 export interface MotionItem {
   start: number;
   duration: number;
-  transform: { rotation: number; opacity: number };
-  animation: { in: { id: string; duration: number } | null; out: { id: string; duration: number } | null; loop: { id: string; duration: number } | null };
+  transform: { x?: number; y?: number; scale?: number; rotation: number; opacity: number };
+  keyframes?: Keyframes;
+  animation?: { in: { id: string; duration: number } | null; out: { id: string; duration: number } | null; loop: { id: string; duration: number } | null };
   drawOn?: number;
 }
 
@@ -332,7 +342,7 @@ export function motion(item: MotionItem, canvasW: number, canvasH: number, heigh
   const t0 = grid(item.start);
   const t1 = grid(item.start + item.duration);
   const total = Math.max(t1 - t0, 1 / GRID);
-  const anim = item.animation;
+  const anim = item.animation ?? { in: null, out: null, loop: null }; // video items move by keyframes only
   let dIn = anim.in ? anim.in.duration : 0;
   let dOut = anim.out ? anim.out.duration : 0;
   if (dIn + dOut > total) {
@@ -395,21 +405,31 @@ export function motion(item: MotionItem, canvasW: number, canvasH: number, heigh
   if (drawOn > 0) for (let k = 1; k * DRAW_STEP < Math.min(drawOn, total); k++) breaks.add(k * DRAW_STEP);
   if (typing > 0 && nChars > 1) for (let i = 1; i < nChars; i++) breaks.add((typing * i) / nChars);
 
+  // Keyframes (Advanced mode) set the item's own position, size, turn and opacity over time; the animations
+  // above still play on top of them.
+  const [kx, ky, kscale, krot, kop] = CHANNELS.map((c) => keyed(item.keyframes, c));
+  for (const ch of [kx, ky, kscale, krot, kop]) if (ch) for (const u of points(ch, total)) breaks.add(u);
+
   const set = new Set<number>([t0, t1]);
   for (const u of breaks) if (u >= 0 && u <= total + 1e-9) set.add(grid(t0 + u));
   const times = [...set].filter((t) => t >= t0 && t <= t1).sort((a, b) => a - b);
   const tr = item.transform;
+  const bx = tr.x ?? 0.5;
+  const by = tr.y ?? 0.5;
+  const bs = tr.scale ?? 1;
   const sum = (ps: [number, number][][], u: number) => ps.reduce((acc, p) => acc + interp(p, u), 0);
   const prod = (ps: [number, number][][], u: number) => ps.reduce((acc, p) => acc * interp(p, u), 1);
   const keys: Key[] = times.map((t) => {
     const u = t - t0;
+    const rotation = krot ? valueAt(krot, u, tr.rotation) : tr.rotation;
+    const opacity = kop ? valueAt(kop, u, tr.opacity) : tr.opacity;
     const key: Key = {
       t,
-      dx: sum(parts.dx, u),
-      dy: sum(parts.dy, u),
-      s: parts.s.length ? prod(parts.s, u) : 1,
-      rot: tr.rotation + sum(parts.rot, u),
-      alpha: tr.opacity * (parts.alpha.length ? prod(parts.alpha, u) : 1),
+      dx: sum(parts.dx, u) + (kx ? (valueAt(kx, u, bx) - bx) * canvasW : 0),
+      dy: sum(parts.dy, u) + (ky ? (valueAt(ky, u, by) - by) * canvasH : 0),
+      s: (parts.s.length ? prod(parts.s, u) : 1) * (kscale ? valueAt(kscale, u, bs) / bs : 1),
+      rot: rotation + sum(parts.rot, u),
+      alpha: opacity * (parts.alpha.length ? prod(parts.alpha, u) : 1),
       chars: -1,
       draw: 1,
     };

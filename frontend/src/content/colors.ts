@@ -4,6 +4,8 @@
 
 export const VIDEO_BLACK = "#000000";
 export const VIDEO_WHITE = "#FFFFFF";
+/** Where a background gradient starts when both its colours are the same (a deep slate into black). */
+export const GRADIENT_TOP = "#2B3A55";
 
 /** Caption defaults, matching CaptionStyle in backend/models.py. */
 export const CAPTION_TEXT_DEFAULT = "#FFFFFF";

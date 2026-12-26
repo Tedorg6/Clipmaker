@@ -19,6 +19,7 @@ router = APIRouter(prefix="/api", tags=["assets"])
 FONT_TYPES = {".ttf": "font/ttf", ".otf": "font/otf"}
 AUDIO_TYPES = {".mp3": "audio/mpeg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".aac": "audio/aac"}
 Kind = Literal["image", "font", "audio"]
+AnyKind = Literal["image", "font", "audio", "video"]
 WHAT = {"image": "picture", "font": "font", "audio": "sound file"}
 LIMIT = {"image": assets.MAX_IMAGE_BYTES, "font": assets.MAX_FONT_BYTES, "audio": assets.MAX_AUDIO_BYTES}
 METRICS_FULL_LIMIT = 4000  # fonts with more letters than this send only the ones asked for
@@ -26,7 +27,7 @@ METRICS_FULL_LIMIT = 4000  # fonts with more letters than this send only the one
 
 class AssetOut(Out):
     id: int
-    kind: Kind
+    kind: AnyKind
     name: str
     size_bytes: int
     url: str
@@ -36,8 +37,9 @@ class AssetOut(Out):
     height: int = 0
     transparent: bool = False
     family: str = ""  # fonts: the name the video uses
-    duration: float = 0.0  # music and sounds, seconds
+    duration: float = 0.0  # music, sounds and videos, seconds
     bpm: float = 0.0  # music with a steady beat; 0 when none was found
+    has_audio: bool = False  # videos: whether they have sound
     used_by: list[int] = []  # clips whose edit uses it (filled when deleting is refused)
 
 
@@ -77,7 +79,7 @@ class FontMetricsOut(Out):
 def _out(s: assets.Stored) -> AssetOut:
     return AssetOut(id=s.id, kind=s.kind, name=s.name, size_bytes=s.size_bytes, url=f"/api/assets/{s.id}/file",  # type: ignore[arg-type]
                     license_note=s.license_note, created_at=s.created_at, width=s.width, height=s.height,
-                    transparent=s.transparent, family=s.family, duration=s.duration, bpm=s.bpm)
+                    transparent=s.transparent, family=s.family, duration=s.duration, bpm=s.bpm, has_audio=s.has_audio)
 
 
 @router.post("/assets", response_model=AssetOut)
@@ -115,8 +117,78 @@ async def import_asset(
         raise fail("bad_asset", message=reason[:1].upper() + reason[1:] + ".")
 
 
+@router.post("/assets/video", response_model=AssetOut)
+async def import_video(request: Request, project_id: int = Query(...), filename: str = Query(..., max_length=300)) -> AssetOut:
+    """Import a video into a project, for an inset or as more pieces of the edit (the raw file as the request
+    body, written straight to disk). It is checked, and given a light copy the editor plays."""
+    import uuid
+    from pathlib import Path
+
+    from backend.services import storage
+
+    limit = assets.MAX_VIDEO_BYTES
+    too_big = f"The limit for a video is {limit // 1024**3} GB."
+    if Path(filename).suffix.lower() not in assets.VIDEO_EXT:
+        raise fail("bad_asset", message="Import an MP4, MOV, MKV, WebM or M4V video.")
+    declared = int(request.headers.get("content-length") or 0)
+    if declared > limit:
+        raise fail("too_big", status=413, message=too_big)
+    if declared and storage.free_bytes() < declared * 1.5:
+        from backend.errors import disk_full
+        from backend.api.common import fail_with
+
+        raise fail_with(disk_full(int(declared * 1.5), storage.free_bytes()))
+    with db.db() as conn:
+        project = get_project_row(conn, project_id)
+    temp = assets.folder(project) / f".import-{uuid.uuid4().hex}{Path(filename).suffix.lower()}.part"
+    size = 0
+    try:
+        with open(temp, "wb") as f:
+            async for chunk in request.stream():
+                size += len(chunk)
+                if size > limit:
+                    raise fail("too_big", status=413, message=too_big)
+                f.write(chunk)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
+    if size == 0:
+        temp.unlink(missing_ok=True)
+        raise fail("bad_asset", message="The video file is empty.")
+
+    def keep() -> AssetOut:
+        with db.db() as conn:
+            return _out(assets.add_video(conn, project, filename, temp))
+
+    try:
+        # Off the event loop: the light copy takes a while for a long video.
+        return await run_in_threadpool(keep)
+    except assets.AssetError as exc:
+        reason = str(exc)
+        raise fail("bad_asset", message=reason[:1].upper() + reason[1:] + ".")
+
+
+@router.post("/assets/{asset_id}/still", response_model=AssetOut)
+async def still_video(asset_id: int) -> AssetOut:
+    """A picture made into a video of it standing still (20 seconds, to trim), to use as a piece of the edit."""
+    def make() -> AssetOut:
+        with db.db() as conn:
+            s = assets.get(conn, asset_id)
+            if s is None:
+                raise fail("unexpected", status=404, message="That picture isn't in this project any more.")
+            row = conn.execute("SELECT project_id FROM assets WHERE id=?", (asset_id,)).fetchone()
+            project = get_project_row(conn, row["project_id"])
+            return _out(assets.still_video(conn, project, s))
+
+    try:
+        return await run_in_threadpool(make)
+    except assets.AssetError as exc:
+        reason = str(exc)
+        raise fail("bad_asset", message=reason[:1].upper() + reason[1:] + ".")
+
+
 @router.get("/assets", response_model=list[AssetOut])
-def list_assets(project_id: int, kind: Optional[Kind] = None) -> list[AssetOut]:
+def list_assets(project_id: int, kind: Optional[AnyKind] = None) -> list[AssetOut]:
     with db.db() as conn:
         get_project_row(conn, project_id)
         return [_out(s) for s in assets.listing(conn, project_id, kind)]
@@ -128,6 +200,11 @@ def asset_file(asset_id: int) -> FileResponse:
         s = assets.get(conn, asset_id)
     if s is None:
         raise fail("unexpected", status=404, message="That file isn't there any more.")
+    if s.kind == "video":  # the browser plays the light copy
+        copy = assets.preview_of(s.path)
+        if not copy.is_file():
+            raise fail("unexpected", status=404, message="That file isn't there any more.")
+        return FileResponse(copy, media_type="video/mp4", headers={"Cache-Control": "private, max-age=31536000, immutable"})
     suffix = s.path.suffix.lower()
     media_type = "image/png" if s.kind == "image" else AUDIO_TYPES.get(suffix, "application/octet-stream") if s.kind == "audio" \
         else FONT_TYPES.get(suffix, "font/ttf")

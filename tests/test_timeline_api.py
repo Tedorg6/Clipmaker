@@ -185,14 +185,14 @@ def test_export_refuses_unfinished_features_and_keeps_a_restore_point(client, cl
     (storage.project_dir(row) / "source").mkdir(exist_ok=True)
     (storage.project_dir(row) / "source" / "video.mp4").write_bytes(b"\0" * 64)
     doc = client.get(f"/api/clips/{clip_id}/timeline").json()["document"]
-    doc["tracks"][0]["items"][0]["keepPitch"] = False
+    doc["tracks"][0]["items"][0]["effects"] = [{"id": "mystery"}]  # not one this version knows
     doc["tracks"][0]["items"][0]["speed"] = 2
     assert client.put(f"/api/clips/{clip_id}/timeline", json={"version": 1, "document": doc}).status_code == 200
     r = client.post(f"/api/clips/{clip_id}/render")
     assert r.status_code == 422 and _detail(r)["code"] == "cant_export"
-    assert "pitch" in _detail(r)["message"] and not queued
+    assert "mystery" in _detail(r)["message"] and not queued
 
-    doc["tracks"][0]["items"][0]["keepPitch"] = True
+    doc["tracks"][0]["items"][0]["effects"] = []
     assert client.put(f"/api/clips/{clip_id}/timeline", json={"version": 2, "document": doc}).status_code == 200
     assert client.post(f"/api/clips/{clip_id}/render").status_code == 200
     assert client.post(f"/api/clips/{clip_id}/render").status_code == 200

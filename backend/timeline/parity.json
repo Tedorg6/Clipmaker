@@ -303,8 +303,13 @@
       "checks": 3
     },
     "effect:blur-out": {
-      "ssim": 0.9834,
-      "colour": 18.95,
+      "ssim": 0.9833,
+      "colour": 18.77,
+      "checks": 3
+    },
+    "effect:punch-in": {
+      "ssim": 0.9959,
+      "colour": 6.18,
       "checks": 3
     },
     "caption:bold": {

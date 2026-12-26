@@ -53,6 +53,8 @@ def layout_for(framing_mode: str, manual: Optional[dict] = None) -> Layout:
 
 def framing_of(layout: Layout) -> tuple[FramingMode, Optional[dict]]:
     """The face finder's name for a layout, and the manual crop centre if there is one."""
+    if layout.mode == "side" or (layout.mode == "split" and layout.regions):
+        return "center", None  # placed by hand: no faces to find, and its crop plan isn't drawn
     if layout.mode in ("auto", "fit", "split"):
         return layout.mode, None  # type: ignore[return-value]
     if layout.crop.track == "manual":

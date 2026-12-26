@@ -26,6 +26,12 @@ PICTURE_THRESHOLD = 0.92
 # (tests/parity_compare.py). 2 is about the least anyone notices; matching pictures measure under 15 (mostly
 # the edge of a wipe that falls a pixel apart), a word or picture in the wrong colour 60 and more.
 COLOUR_LIMIT = 20.0  # frontend/e2e/parity.spec.ts too
+# Where the editor blows its small preview copy (480 px high) up more than 2x, as a facecam box or a moved full
+# picture of a small video does, it shows less detail than the export, which reads the original. Those checks
+# are compared at the copy's own detail (the job's "detail"), and the browser smooths the copy's colour at
+# sharp edges its own way, which comes to 20 to 35 on a test pattern; a frame three frames off scores 70 and
+# more. frontend/e2e/motion.spec.ts.
+MAGNIFIED_COLOUR_LIMIT = 40.0
 
 
 class Setting(BaseModel):

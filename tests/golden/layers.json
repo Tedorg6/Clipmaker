@@ -67,7 +67,7 @@
   "[0:a:0]asetpts=PTS-STARTPTS,aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[a0]",
   "[a0]loudnorm=I=-14:TP=-2:LRA=11:measured_I=-23.10:measured_TP=-6.20:measured_LRA=5.10:measured_thresh=-33.40:offset=0.30:linear=true:print_format=none,aresample=48000[aout]",
   "[v0]ass=filename=overlay0.ass:fontsdir={FONTS}[ov0]",
-  "[1:v:0]setpts=PTS-STARTPTS+1.50/TB,format=rgba,scale=200:200:flags=lanczos,rotate=a='0.174533':ow='hypot(iw,ih)':oh='hypot(iw,ih)':c=none,fade=t=in:st=1.50:d=0.30:alpha=1[picov1]",
+  "[1:v:0]setpts=PTS-STARTPTS+1.50/TB,format=rgba,scale=200:200:flags=lanczos,fade=t=in:st=1.50:d=0.30:alpha=1,rotate=a='0.174533':ow='hypot(iw,ih)':oh='hypot(iw,ih)':c=black@0[picov1]",
   "[ov0][picov1]overlay=x='810-w/2':y='1267.2*lt(t,1.50)+gte(t,1.50)*lt(t,1.60)*(1267.2+(t-1.50)*-475.844)+gte(t,1.60)*lt(t,1.70)*(1219.62+(t-1.60)*-461.862)+gte(t,1.70)*lt(t,1.80)*(1173.43+(t-1.70)*-436.025)+gte(t,1.80)*lt(t,1.90)*(1129.83+(t-1.80)*-18.2689)+gte(t,1.90)*lt(t,2.00)*(1128+(t-1.90)*18.2689)+gte(t,2.00)*lt(t,2.10)*(1129.83+(t-2.00)*52.0255)+gte(t,2.10)*lt(t,2.20)*(1135.03+(t-2.10)*77.8616)+gte(t,2.20)*lt(t,2.30)*(1142.82+(t-2.20)*91.844)+gte(t,2.30)*lt(t,2.40)*(1152+(t-2.30)*-91.844)+gte(t,2.40)*lt(t,2.50)*(1142.82+(t-2.40)*-77.8616)+gte(t,2.50)*lt(t,2.60)*(1135.03+(t-2.50)*-52.0255)+gte(t,2.60)*lt(t,2.70)*(1129.83+(t-2.60)*-18.2689)+gte(t,2.70)*lt(t,2.80)*(1128+(t-2.70)*18.2689)+gte(t,2.80)*lt(t,2.90)*(1129.83+(t-2.80)*52.0255)+gte(t,2.90)*lt(t,3.00)*(1135.03+(t-2.90)*77.8616)+gte(t,3.00)*lt(t,3.10)*(1142.82+(t-3.00)*91.844)+gte(t,3.10)*lt(t,3.20)*(1152+(t-3.10)*-91.844)+gte(t,3.20)*lt(t,3.30)*(1142.82+(t-3.20)*-77.8616)+gte(t,3.30)*lt(t,3.40)*(1135.03+(t-3.30)*-52.0255)+gte(t,3.40)*lt(t,3.50)*(1129.83+(t-3.40)*-18.2689)+1128*gte(t,3.50)-h/2':eval=frame:eof_action=pass:enable='between(t,1.50,3.499)'[ov1]",
   "[2:v:0]setpts=PTS-STARTPTS+0.00/TB,format=rgba,scale=240:-1:flags=lanczos,colorchannelmixer=aa=0.8000[picov2]",
   "[ov1][picov2]overlay=x='918-w/2':y='153.6-h/2':eval=frame:eof_action=pass:enable='between(t,0.00,5.999)'[ov2]",
@@ -77,7 +77,7 @@
   "[ov3]format=gbrp[gv4]",
   "[gv4][gb4][gm4]maskedmerge[ov4]",
   "[ov4]ass=filename=captions.ass:fontsdir={FONTS}[capt]",
-  "[3:v:0]setpts=PTS-STARTPTS+5.20/TB,format=rgba,scale=125:125:flags=lanczos,scale=w='max(2,iw*(0.5*lt(t,5.20)+gte(t,5.20)*lt(t,5.28)*(0.5+(t-5.20)*3.33333)+gte(t,5.28)*lt(t,5.35)*(0.766667+(t-5.28)*3.33333)+gte(t,5.35)*lt(t,6.00)*(1)+1*gte(t,6.00)))':h=-1:eval=frame,fade=t=in:st=5.20:d=0.08:alpha=1[picce0]",
+  "[3:v:0]setpts=PTS-STARTPTS+5.20/TB,format=rgba,scale=125:125:flags=lanczos,fade=t=in:st=5.20:d=0.08:alpha=1,scale=w='max(2,iw*(0.5*lt(t,5.20)+gte(t,5.20)*lt(t,5.28)*(0.5+(t-5.20)*3.33333)+gte(t,5.28)*lt(t,5.35)*(0.766667+(t-5.28)*3.33333)+gte(t,5.35)*lt(t,6.00)*(1)+1*gte(t,6.00)))':h=-1:eval=frame[picce0]",
   "[capt][picce0]overlay=x='513-w/2':y='1251-h/2':eval=frame:eof_action=pass:enable='between(t,5.20,5.999)'[ce0]",
   "[ce0]format=yuv420p[vout]"
  ],

@@ -5,13 +5,15 @@ import { Pause, Play, SkipBack, SkipForward, SquareDashed } from "lucide-react";
 import type { CaptionLayout, CaptionStyle, CropPlan } from "../api/client";
 import CaptionOverlay, { captionFontUrl } from "./CaptionOverlay";
 import type { Env } from "./overlay-draw";
-import { beginMove, clipPoint, dragMove, hitLayer, LayerChrome, OverlayCanvases, type Guide, type MoveDrag } from "./OverlayLayer";
+import { beginMove, clipPoint, dragMove, hitLayer, insetAt, LayerChrome, OverlayCanvases, type Guide, type MoveDrag } from "./OverlayLayer";
 import { clamp, formatClock, frameAt } from "./geometry";
 import Meter from "./Meter";
 import { IconButton, Spinner } from "../ui";
 import { captionsTrack, mainTrack, shapeOf, type Doc, type VideoItem } from "./doc";
 import { isLayer } from "./overlay-ops";
-import { framingOf, layoutFor } from "./framing";
+import { isInset } from "./motion-ops";
+import { framingOf, layoutFor, libraryIdOf } from "./framing";
+import { onReversedReady, reversedUrl } from "./sources";
 import { activeAt, setLayout, sourceTimeAt } from "./ops";
 import { PreviewEngine } from "./preview/engine";
 import { shownDoc, useEditor, type EditorStore } from "./store";
@@ -38,6 +40,7 @@ function cuts(doc: Doc): number[] {
 
 export default function Preview({
   store,
+  clipId,
   previewUrl,
   getPlan,
   plansVersion,
@@ -46,6 +49,7 @@ export default function Preview({
   onEngine,
 }: {
   store: EditorStore;
+  clipId: number;
   previewUrl: string;
   getPlan: (it: VideoItem) => CropPlan;
   plansVersion: number;
@@ -69,7 +73,10 @@ export default function Preview({
   useEffect(() => {
     const c = canvas.current;
     if (!c) return;
-    const e = new PreviewEngine(c, previewUrl, () => shownDoc(store.getState()), (it) => planRef.current(it));
+    const e = new PreviewEngine(c, previewUrl, () => shownDoc(store.getState()), (it) => planRef.current(it), {
+      reversed: (it) => reversedUrl(clipId, it.id, libraryIdOf(shownDoc(store.getState()), it), it.sourceIn, it.sourceOut),
+    });
+    const offReversed = onReversedReady(() => e.refresh());
     setEngine(e);
     onEngine(e);
     if (TEST_HOOKS) (window as unknown as { __studio?: PreviewEngine }).__studio = e;
@@ -86,11 +93,12 @@ export default function Preview({
     });
     return () => {
       off();
+      offReversed();
       onEngine(null);
       e.destroy();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [previewUrl, store]);
+  }, [previewUrl, store, clipId]);
 
   // Anything the picture depends on changed: draw again, and put the videos back in step when paused.
   useEffect(() => {
@@ -148,6 +156,21 @@ export default function Preview({
       layerDrag.current = beginMove(store.getState().doc, env, engine.time, layer.id, x, y, e.timeStamp);
       if (layerDrag.current) e.currentTarget.setPointerCapture(e.pointerId);
       return;
+    }
+    // An inset video under the pointer: select it, and drag to move it.
+    {
+      const doc = store.getState().doc;
+      const [x, y] = clipPoint(doc, e, e.currentTarget);
+      const slack = 6 * (doc.canvas.width / e.currentTarget.getBoundingClientRect().width);
+      const sel = store.getState().selection;
+      const inset = insetAt(doc, env, engine.time, x, y, slack, sel.length === 1 ? sel[0] : null);
+      if (inset) {
+        engine.pause();
+        store.getState().select([inset]);
+        layerDrag.current = beginMove(doc, env, engine.time, inset, x, y, e.timeStamp);
+        if (layerDrag.current) e.currentTarget.setPointerCapture(e.pointerId);
+        return;
+      }
     }
     if (mainTrack(store.getState().doc).locked) return;
     const it = pieceAt();
@@ -230,7 +253,7 @@ export default function Preview({
 
   const showSafe = guides && shapeOf(shown) === "9:16";
   const selection = useEditor(store, (s) => s.selection);
-  const selectedLayer = selection.length === 1 && isLayer(shown, selection[0]);
+  const selectedLayer = selection.length === 1 && (isLayer(shown, selection[0]) || isInset(shown, selection[0]));
   const style = captionStyleOf(shown);
 
   return (

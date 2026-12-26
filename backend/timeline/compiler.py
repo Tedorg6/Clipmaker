@@ -21,6 +21,8 @@ envelope the preview plays.
 
 from __future__ import annotations
 
+import math
+
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -29,8 +31,9 @@ from typing import Optional
 from backend import config
 from backend.models import CaptionLayout, CaptionStyle, CropKey, CropPlan, CropSegment, MediaInfo, Transcript, Word
 from backend.services import fonts as fontlib
-from backend.timeline import audio, effects, grade, overlay_export, registry
-from backend.timeline.document import AudioItem, AudioTrack, CaptionsTrack, TimelineDoc, VideoItem
+from backend.timeline import audio, effects, grade, layouts, overlay_export, registry
+from backend.timeline import motion_export as mx
+from backend.timeline.document import AudioItem, AudioTrack, CaptionsTrack, TimelineDoc, VideoItem, VideoTrack
 from backend.timeline.migrate import caption_style
 
 CUT_FADE = 0.01  # seconds of fade out and in at a plain cut, so the sound doesn't click
@@ -124,6 +127,14 @@ def prepare_filters(media: MediaInfo, tonemap: Optional[str]) -> list[str]:
     return pre
 
 
+def speed_chain(speed: float, keep_pitch: bool = True) -> list[str]:
+    """Sound at another speed: voices keep their pitch (atempo), or, when asked, go up and down with the
+    speed like a tape (the samples played faster or slower)."""
+    if keep_pitch or abs(speed - 1) <= 1e-6:
+        return tempo_chain(speed)
+    return [f"asetrate={48000 * speed:.6g}", "aresample=48000"]
+
+
 def tempo_chain(speed: float) -> list[str]:
     """atempo handles 0.5x to 2x cleanly; bigger changes are chained steps of at most 2x."""
     out: list[str] = []
@@ -175,41 +186,60 @@ def _crop_half(plan: CropPlan, out_w: int, half_h: int) -> tuple[int, int]:
     return crop_size(plan.src_w, plan.src_h, out_w, half_h)
 
 
-def _fit_background(tag: str, out_w: int, out_h: int, doc: TimelineDoc, ctx: Context) -> tuple[list[str], str]:
-    """Chains that make the background behind a Fit picture, and the label it ends on."""
-    bg = doc.canvas.background
+@dataclass
+class Frame:
+    """What framing a piece needs besides its plan: how a split is shared, the background, adding pictures."""
+
+    doc: TimelineDoc
+    ctx: Context
+    files: dict
+    add_picture: object = None  # (path or name, seconds) -> input number
+    length: float = 0.0  # seconds of the piece's own clock (for pictures that last as long as it does)
+    split: float = 0.5
+
+
+def _background(tag: str, inp: str, fr: Frame) -> list[str]:
+    """Chains that turn `inp` (any size, the piece's clock) into the background `[bg{tag}]` behind a
+    picture that doesn't cover the canvas: a blurred copy of it, a colour, a gradient or the user's picture."""
+    out_w, out_h = fr.doc.canvas.width, fr.doc.canvas.height
+    bg = fr.doc.canvas.background
     if bg.type == "blur":
         bw, bh = _even(out_w / 4), _even(out_h / 4)
-        darken = ",eq=brightness=-0.06" if ctx.has_eq else ""
-        return [f"[bgin{tag}]scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},gblur=sigma=10,"
-                f"scale={out_w}:{out_h}{darken}[bg{tag}]"], "blur"
+        darken = ",eq=brightness=-0.06" if fr.ctx.has_eq else ""
+        return [f"{inp}scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},gblur=sigma=10,"
+                f"scale={out_w}:{out_h}{darken}[bg{tag}]"]
     if bg.type == "color":
-        return [f"[bgin{tag}]scale={out_w}:{out_h},drawbox=c={bg.color}@1:t=fill[bg{tag}]"], "color"
-    raise CompileError("a gradient or picture background isn't available in this version yet")
+        return [f"{inp}scale={out_w}:{out_h},drawbox=c={bg.color}@1:t=fill[bg{tag}]"]
+    image = None
+    if bg.type == "image":
+        image = fr.ctx.files.get(bg.asset_id or "")
+        if image is None:
+            raise CompileError("the background picture is missing")
+    chains, pic = mx.picture_background(bg.type, fr.doc, fr.files, image, fr.add_picture, fr.length + 1.0, tag)
+    return [*chains, f"{inp}scale={out_w}:{out_h},setsar=1[bgb{tag}]", f"[bgb{tag}]{pic}overlay=0:0:eof_action=repeat[bg{tag}]"]
 
 
 def _segment_chain(seg: CropSegment, plan: CropPlan, out_w: int, out_h: int, tag: str, fps: float, inp: str, out: str,
-                   files: dict[str, str], doc: TimelineDoc, ctx: Context) -> list[str]:
+                   files: dict[str, str], doc: TimelineDoc, ctx: Context, fr: Optional[Frame] = None) -> list[str]:
     cw, ch = plan.crop_w, plan.crop_h
+    fr = fr or Frame(doc, ctx, files)
     if seg.layout == "fit":
-        bg_chains, _ = _fit_background(tag, out_w, out_h, doc, ctx)
         return [
             f"{inp}split=2[bgin{tag}][fgin{tag}]",
-            *bg_chains,
+            *_background(tag, f"[bgin{tag}]", fr),
             f"[fgin{tag}]scale={out_w}:{out_h}:force_original_aspect_ratio=decrease:flags=lanczos[fg{tag}]",
             f"[bg{tag}][fg{tag}]overlay=(W-w)/2:(H-h)/2,setsar=1{out}",
         ]
     if seg.layout == "split" and seg.keys and seg.keys_b:
-        half_h = _even(out_h / 2)
-        hcw, hch = _crop_half(plan, out_w, half_h)
         parts = []
-        for side, keys in (("a", seg.keys), ("b", seg.keys_b)):
+        for side, keys, (_, _, sw, sh) in zip("ab", (seg.keys, seg.keys_b), layouts.slots("split", fr.split, out_w, out_h)):
+            hcw, hch = _crop_half(plan, out_w, sh)
             x, y = keys[0].x, keys[0].y
             x0 = int(round(min(max(x - hcw / 2, 0), plan.src_w - hcw)))
             y0 = int(round(min(max(y - hch / 2, 0), plan.src_h - hch)))
-            parts.append(f"[s{side}{tag}]crop={hcw}:{hch}:{x0}:{y0},scale={out_w}:{half_h}:flags=lanczos[h{side}{tag}]")
+            parts.append(f"[s{side}{tag}]crop={hcw}:{hch}:{x0}:{y0},scale={sw}:{sh}:flags=lanczos[h{side}{tag}]")
         return [f"{inp}split=2[sa{tag}][sb{tag}]", *parts,
-                f"[ha{tag}][hb{tag}]vstack=inputs=2,scale={out_w}:{out_h},setsar=1{out}"]
+                f"[ha{tag}][hb{tag}]vstack=inputs=2,setsar=1{out}"]
     keys = seg.keys or [CropKey(t=0, x=plan.src_w / 2, y=plan.src_h / 2)]
     moving = len({(round(k.x), round(k.y)) for k in keys}) > 1
     if moving:
@@ -228,18 +258,19 @@ def _segment_chain(seg: CropSegment, plan: CropPlan, out_w: int, out_h: int, tag
 
 
 def _framed(item_tag: str, src_label: str, plan: CropPlan, duration: float, fps: float, out: str,
-            files: dict[str, str], doc: TimelineDoc, ctx: Context) -> list[str]:
+            files: dict[str, str], doc: TimelineDoc, ctx: Context, fr: Optional[Frame] = None) -> list[str]:
     """One clip's picture, framed for the canvas. `duration` is in source seconds."""
     out_w, out_h = doc.canvas.width, doc.canvas.height
+    fr = fr or Frame(doc, ctx, files, length=duration)
     segments = [s for s in plan.segments if s.end - s.start > 0.01] or [CropSegment(start=0, end=duration, layout="track")]
     if len(segments) == 1:
-        return _segment_chain(segments[0], plan, out_w, out_h, item_tag, fps, src_label, out, files, doc, ctx)
+        return _segment_chain(segments[0], plan, out_w, out_h, item_tag, fps, src_label, out, files, doc, ctx, fr)
     chains = [f"{src_label}split={len(segments)}" + "".join(f"[seg{item_tag}_{i}]" for i in range(len(segments)))]
     for i, seg in enumerate(segments):
         end = duration if i == len(segments) - 1 else seg.end
         tag = f"{item_tag}_{i}"
         chains.append(f"[seg{tag}]trim=start={seg.start:.3f}:end={end:.3f},setpts=PTS-STARTPTS[segin{tag}]")
-        chains += _segment_chain(seg, plan, out_w, out_h, tag, fps, f"[segin{tag}]", f"[segout{tag}]", files, doc, ctx)
+        chains += _segment_chain(seg, plan, out_w, out_h, tag, fps, f"[segin{tag}]", f"[segout{tag}]", files, doc, ctx, fr)
     chains.append("".join(f"[segout{item_tag}_{i}]" for i in range(len(segments))) + f"concat=n={len(segments)}:v=1:a=0{out}")
     return chains
 
@@ -260,7 +291,7 @@ def word_spans(doc: TimelineDoc, transcript: Transcript, asset: str):
                   for i, w in enumerate(source)]
     order = sorted(range(len(source)), key=lambda i: source[i].start) if retimed else range(len(source))
     for item in doc.main().items:
-        if item.asset_id != asset:
+        if item.asset_id != asset or item.freeze or item.reverse:  # a held frame is silent; backwards speech has no words
             continue
         for i in order:
             w = source[i]
@@ -389,17 +420,12 @@ def caption_pictures(doc: TimelineDoc, lay: Optional[CaptionLayout]) -> list[ove
 def unsupported(doc: TimelineDoc) -> list[str]:
     """Parts of the document that later milestones add to the export. Named, so the editor can say why."""
     out: list[str] = []
-    for t in doc.tracks:
-        if getattr(t, "kind", "") == "overlay" and not t.hidden and any(sum(len(k) for k in it.keyframes.values()) for it in t.items):
-            out.append("keyframed motion")
     for it in doc.main().items:
         if it.look and not registry.get(it.look.id, "look"):
             out.append(f"the look {it.look.id!r}")
         for e in it.effects:
             if e.enabled and not registry.get(e.id, "effect"):
                 out.append(f"the effect {e.id!r}")
-        if not it.keep_pitch and abs(it.speed - 1) > 1e-6:
-            out.append("speed changes that change the voice's pitch")
         if it.transition_out and not registry.get(it.transition_out.id, "transition"):
             out.append(f"the transition {it.transition_out.id!r}")
     return sorted(set(out))
@@ -408,7 +434,7 @@ def unsupported(doc: TimelineDoc) -> list[str]:
 def _needs_resample(doc: TimelineDoc, ctx: Context) -> bool:
     """Whether clips must be brought to one frame rate (joining clips, speed changes, another rate)."""
     items = doc.main().items
-    if len(items) > 1 or any(abs(i.speed - 1) > 1e-6 for i in items):
+    if len(items) > 1 or any(abs(i.speed - 1) > 1e-6 or i.freeze or i.reverse for i in items):
         return True
     # Effects and grain change from frame to frame: they need frames at exact times, as the preview shows them.
     if any(any(e.enabled for e in i.effects) or grade.has_grain(i.adjust) for i in items):
@@ -450,11 +476,17 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
         n_in += 1
         return n_in - 1
 
-    def add_picture(path: Path, length: float) -> int:
+    def add_picture(path: Path | str, length: float) -> int:
         nonlocal n_in
         inputs.extend(["-loop", "1", "-framerate", f"{fps:.6g}", "-t", _t(length), "-i", str(path)])
         n_in += 1
         return n_in - 1
+
+    def frame_piece(it: VideoItem, tag: str, label: str, plan: CropPlan, src_len: float, src_fps: float, out: str) -> list[str]:
+        fr = Frame(doc, ctx, files, add_picture, src_len, it.layout.split)
+        if mx.placed_by_hand(it.layout):
+            return mx.placed(it.layout, plan.src_w, plan.src_h, doc.canvas.width, doc.canvas.height, tag, label, out)
+        return _framed(tag, label, plan, src_len, src_fps, out, files, doc, ctx, fr)
 
     video_labels: list[str] = []
     audio_labels: list[str] = []
@@ -464,15 +496,12 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
         if media is None:
             raise CompileError(f"the file for {it.asset_id!r} hasn't been read")
         src_len = it.source_out - it.source_in
-        k = add_input(it.asset_id, it.source_in, src_len)
+        # A held frame needs only its first moment; its sound is silence.
+        k = add_input(it.asset_id, it.source_in, min(src_len, 0.5) if it.freeze else src_len)
         length = it.duration
         tag = str(n)
         if not measure:
             pre = prepare_filters(media, ctx.tonemap)
-            label = f"[{k}:v:0]"
-            if pre:
-                chains.append(f"[{k}:v:0]{','.join(pre)}[pre{tag}]")
-                label = f"[pre{tag}]"
             plan = ctx.plans.get(it.id)
             if plan is None:
                 raise CompileError(f"the framing for {it.id!r} hasn't been worked out")
@@ -480,7 +509,29 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
             styled = grade.changes_anything(it.look.id if it.look else None, it.look.strength if it.look else 0, it.adjust) or effects_on
             done = f"[v{tag}]" if not styled else f"[vr{tag}]"
             framed_out = done if not resample else f"[f{tag}]"
-            chains += _framed(tag, label, plan, src_len, min(media.fps or 30.0, float(config.MAX_FPS)), framed_out, files, doc, ctx)
+            src_fps = min(media.fps or 30.0, float(config.MAX_FPS))
+            if it.reverse:
+                # Turned around a few seconds at a time (each part from its own input), last part first: the
+                # whole piece is never held in memory at once.
+                parts = mx.chunks(src_len, source_fps(media))
+                for ci, (c0, c1) in enumerate(parts):
+                    kc = add_input(it.asset_id, it.source_in + c0, c1 - c0)
+                    chains += frame_piece(it, f"{tag}r{ci}", f"[{kc}:v:0]" + (f"{','.join(pre)}[rp{tag}_{ci}];[rp{tag}_{ci}]" if pre else ""),
+                                          mx.sub_plan(plan, c0, c1), c1 - c0, src_fps, f"[rf{tag}_{ci}]")
+                    chains.append(f"[rf{tag}_{ci}]reverse[rr{tag}_{ci}]")
+                chains.append("".join(f"[rr{tag}_{ci}]" for ci in reversed(range(len(parts))))
+                              + f"concat=n={len(parts)}:v=1:a=0{framed_out}")
+            else:
+                # A held frame is that one picture repeated for the piece's length at the source's rate: a lone
+                # frame would be dropped by fps after an overlay (the overlay ends the stream at its own time).
+                hold = ["trim=end_frame=1", f"loop=loop={max(1, math.ceil(src_len * src_fps))}:size=1:start=0",
+                        f"setpts=N/({src_fps:.6g}*TB)"]
+                steps = [*pre, *(hold if it.freeze else [])]
+                label = f"[{k}:v:0]"
+                if steps:
+                    chains.append(f"[{k}:v:0]{','.join(steps)}[pre{tag}]")
+                    label = f"[pre{tag}]"
+                chains += frame_piece(it, tag, label, mx.first_segment(plan) if it.freeze else plan, src_len, src_fps, framed_out)
             if resample:
                 speed = f"setpts=(PTS-STARTPTS)/{it.speed:.6g}," if abs(it.speed - 1) > 1e-6 else "setpts=PTS-STARTPTS,"
                 # Clone the last frame if the file runs short, then cut to the exact length: joins stay in time.
@@ -501,14 +552,18 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
                                              it.adjust, W, H, tag, f"[gi{tag}]", f"[go{tag}]", files, grain_in)
                 chains += effects.export_chain(effects_on, length, W, H, fps, tag, f"[go{tag}]", f"[ge{tag}]", files)
                 chains.append(f"[ge{tag}]format=yuv420p[v{tag}]")
-            video_labels.append(f"[v{tag}]")
+            fr = Frame(doc, ctx, files, add_picture, length)
+            moved = mx.piece_motion(it, doc, tag, f"[v{tag}]", f"[vm{tag}]", files, fps,
+                                    lambda inp, t: _background(t, inp, fr))
+            chains += moved
+            video_labels.append(f"[vm{tag}]" if moved else f"[v{tag}]")
 
-        silent = main_muted or it.muted or not media.has_audio
+        silent = main_muted or it.muted or not media.has_audio or it.freeze
         if silent:
             chains.append(f"anullsrc=r=48000:cl=stereo,atrim=end={length:.6f}[a{tag}]")
         else:
             parts = ["asetpts=PTS-STARTPTS", "aresample=48000", "aformat=sample_fmts=fltp:channel_layouts=stereo",
-                     *tempo_chain(it.speed)]
+                     *(["areverse"] if it.reverse else []), *speed_chain(it.speed, it.keep_pitch)]
             if abs(it.volume_db) > 1e-6:
                 parts.append(f"volume={it.volume_db:.2f}dB")
             fade_in = min(it.fade_in, length)
@@ -566,8 +621,27 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
                 continue
             extra.append(_audio_item(it, len(extra), add_input, chains, duration, speech,
                                      clean if t.role == "voice" else []))
+    # Inset videos: one input each, for their picture (drawn with the overlays below) and their sound.
+    inset_inputs: dict[str, int] = {}
+    for t in doc.tracks:
+        if not isinstance(t, VideoTrack) or t.main or t.hidden:
+            continue
+        for it in t.items:
+            media = ctx.media.get(it.asset_id)
+            if media is None:
+                raise CompileError(f"the file for {it.asset_id!r} hasn't been read")
+            if it.start >= duration - 0.01:
+                continue
+            k = add_input(it.asset_id, it.source_in, it.source_out - it.source_in)
+            inset_inputs[it.id] = k
+            if t.muted or it.muted or not media.has_audio:
+                continue
+            chain, label = mx.inset_audio(it, k, len(extra), speed_chain(it.speed, it.keep_pitch), duration)
+            chains.append(chain)
+            extra.append(label)
     if extra:
-        chains.append(f"{voice}{''.join(extra)}amix=inputs={1 + len(extra)}:duration=first:normalize=0[mix]")
+        # Every input lasts exactly the edit's length (see the padding above), so none ends first.
+        chains.append(f"{voice}{''.join(extra)}amix=inputs={1 + len(extra)}:duration=longest:normalize=0[mix]")
         voice = "[mix]"
 
     if measure:
@@ -594,7 +668,13 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
             chains.append(f"{video}ass=filename={ps.name}:fontsdir={fontsdir}[{out}]")
         elif isinstance(ps, overlay_export.PicturePass):
             n = add_picture(ps.pic.file, ps.pic.mo.end - ps.pic.mo.start + 0.1)
-            chains += overlay_export.picture_chain(ps.pic, f"[{n}:v:0]", out, video, fps)
+            chains += overlay_export.picture_chain(ps.pic, f"[{n}:v:0]", out, video, fps, files)
+        elif isinstance(ps, overlay_export.VideoPass):
+            it = ps.item
+            media = ctx.media[it.asset_id]
+            n = inset_inputs[it.id]
+            chains += mx.inset_chains(it, media.width, media.height, n, prepare_filters(media, ctx.tonemap), doc, fps,
+                                      files, add_picture, video, out, str(k))
         else:
             # A gradient fill: the bands and the letters are drawn on black, then the bands are painted
             # onto the picture through the letters.
@@ -613,7 +693,7 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
         video = "[capt]"
         for k, pic in enumerate(caption_pictures(doc, lay)):
             n = add_picture(pic.file, pic.mo.end - pic.mo.start + 0.1)
-            chains += overlay_export.picture_chain(pic, f"[{n}:v:0]", f"ce{k}", video, fps)
+            chains += overlay_export.picture_chain(pic, f"[{n}:v:0]", f"ce{k}", video, fps, files)
             video = f"[ce{k}]"
     chains.append(f"{video}format=yuv420p[vout]")
 
@@ -663,5 +743,7 @@ def _audio_item(it: AudioItem, n: int, add_input, chains: list[str], total: floa
         duck = audio.duck_filter(speech, it.duck.amount_db, it.start, it.start + length)
         if duck:
             parts.append(duck)
+    # Silence to the end of the edit: amix drops the end of the mix when its inputs end at different times.
+    parts.append(f"apad=whole_dur={total:.6f}")
     chains.append(f"[{k}:a:0]{','.join(parts)}[x{n}]")
     return f"[x{n}]"

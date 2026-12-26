@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Literal, Optional
 from urllib.parse import quote
 
 from fastapi import APIRouter
@@ -10,8 +11,10 @@ from fastapi.responses import FileResponse
 
 from backend import config, db
 from backend.api.common import clip_out, fail, get_clip_row, get_project_row
+from pydantic import Field
+
 from backend.models import (
-    ActionResult, CaptionLayout, CaptionLayoutRequest, ClipEdit, ClipOut, CropPlan, FramingPreviewRequest,
+    ActionResult, CaptionLayout, CaptionLayoutRequest, ClipEdit, ClipOut, CropPlan, FramingPreviewRequest, Out,
 )
 from backend.pipeline import runner
 from backend.services import storage
@@ -181,15 +184,143 @@ def framing_preview(clip_id: int, body: FramingPreviewRequest) -> CropPlan:
         clip = get_clip_row(conn, clip_id)
         project = get_project_row(conn, clip["project_id"])
     pdir = storage.project_dir(project)
-    media = runner.load_media(pdir)
-    if media is None:
-        raise fail("unexpected", status=404, message="This video isn't ready yet.")
     if body.end - body.start < 0.5:
         raise fail("unexpected", message="The clip is too short to frame.")
     w, h = config.SHAPES[body.shape]
+    if body.asset_id is not None:
+        from backend.pipeline import probe
+        from backend.services import assets
+
+        with db.db() as conn:
+            a = assets.get(conn, body.asset_id, project["id"])
+        if a is None or a.kind != "video":
+            raise fail("unexpected", status=404, message="That video isn't there any more.")
+        return framing.plan_crop(a.path, probe.probe(a.path), body.start, body.end, w, h, mode=body.framing_mode,
+                                 manual=body.manual_crop, preview=assets.preview_of(a.path), pad=20.0)
+    media = runner.load_media(pdir)
+    if media is None:
+        raise fail("unexpected", status=404, message="This video isn't ready yet.")
     sig = runner.load_signals(pdir)
     return framing.plan_crop(
         storage.source_file(pdir) or pdir / "preview" / "preview.mp4", media, body.start, body.end, w, h,
         mode=body.framing_mode, manual=body.manual_crop, preview=pdir / "preview" / "preview.mp4",
         scene_cuts=sig.scene_cuts if sig else None, pad=20.0,
     )
+
+
+# --- milestone 10: reversed previews and punch-in suggestions -------------------------------------------
+
+
+class ReversedRequest(Out):
+    asset_id: Optional[int] = None  # an imported video's library id; empty: the project's own video
+    start: float = Field(ge=0)
+    end: float
+
+
+class ReversedOut(Out):
+    url: str
+
+
+@router.post("/{clip_id}/reversed", response_model=ReversedOut)
+def reversed_preview(clip_id: int, body: ReversedRequest) -> ReversedOut:
+    """A light copy of start..end played backwards, for the preview of a reversed piece (made once, then kept)."""
+    from backend.api.common import media_url
+    from backend.pipeline import probe
+    from backend.services import assets
+    from backend.timeline.document import REVERSE_MAX
+
+    if not 0.05 <= body.end - body.start <= REVERSE_MAX + 1e-6:
+        raise fail("unexpected", message=f"Only pieces up to {REVERSE_MAX:g} seconds can play backwards.")
+    with db.db() as conn:
+        clip = get_clip_row(conn, clip_id)
+        project = get_project_row(conn, clip["project_id"])
+        a = assets.get(conn, body.asset_id, project["id"]) if body.asset_id is not None else None
+    pdir = storage.project_dir(project)
+    if body.asset_id is not None:
+        if a is None or a.kind != "video":
+            raise fail("unexpected", status=404, message="That video isn't there any more.")
+        proxy, has_audio, key = assets.preview_of(a.path), a.has_audio, f"a{a.id}"
+    else:
+        media = runner.load_media(pdir)
+        proxy, has_audio, key = pdir / "preview" / "preview.mp4", bool(media and media.has_audio), "src"
+    if not proxy.is_file():
+        raise fail("unexpected", status=404, message="This video isn't ready yet.")
+    rel = f"preview/reversed/{key}_{body.start:.3f}_{body.end:.3f}.mp4"
+    target = pdir / rel
+    if not target.is_file():
+        probe.make_reversed(proxy, target, body.start, body.end, has_audio)
+        # Keep the folder small: the newest few are what the editor is using.
+        kept = sorted(target.parent.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True)
+        for old in kept[24:]:
+            old.unlink(missing_ok=True)
+    return ReversedOut(url=media_url(project["id"], rel))
+
+
+class EmphasisRequest(Out):
+    document: dict  # the edit as it is in the editor (it may not be saved yet)
+    use_ai: bool = False
+
+
+class EmphasisSpot(Out):
+    i: int  # word number in the transcript
+    text: str
+    t: float  # timeline seconds
+    end: float
+    lift: float = 0.0  # dB louder than the words around it (loudness picks)
+
+
+class EmphasisOut(Out):
+    spots: list[EmphasisSpot]
+    source: Literal["loudness", "ai"]
+    cost_usd: float = 0.0
+    note: str = ""
+
+
+@router.post("/{clip_id}/emphasis", response_model=EmphasisOut)
+def emphasis(clip_id: int, body: EmphasisRequest) -> EmphasisOut:
+    """Words to punch in on, for review in the editor: the loudest ones, or the AI's choice when asked and a
+    key is saved (it costs a little on the user's Anthropic account)."""
+    from backend.pipeline import emphasis as em
+    from backend.services import secrets
+    from backend.timeline import upgrade
+
+    with db.db() as conn:
+        clip = get_clip_row(conn, clip_id)
+        project = get_project_row(conn, clip["project_id"])
+    pdir = storage.project_dir(project)
+    transcript = runner.load_transcript(pdir)
+    if transcript is None or not transcript.words:
+        raise fail("unexpected", status=404, message="There are no words in this video to stress.")
+    try:
+        doc = upgrade.load(body.document)
+    except (upgrade.Unreadable, upgrade.TooNew) as exc:
+        raise fail("bad_timeline", message=str(exc)[:300])
+    spans = [(em.Spot(i, w.text, s, e), max(w.start, it.source_in), min(w.end, it.source_out))
+             for it, i, w, s, e in compiler.word_spans(doc, transcript, "src")]
+    if not spans:
+        return EmphasisOut(spots=[], source="loudness", note="No words are heard in this edit.")
+    spots = [sp for sp, _, _ in spans]
+    note = ""
+    if body.use_ai:
+        key = secrets.get_api_key()
+        if not key:
+            note = "No Anthropic key is saved, so these are the loudest words."
+        else:
+            from backend.pipeline import select_ai
+
+            settings = db.all_settings()
+            model_key = settings.get("ai_model") or config.AI_DEFAULT_MODEL
+            model = config.AI_MODELS.get(model_key, config.AI_MODELS[config.AI_DEFAULT_MODEL])["id"]
+            try:
+                chosen, cost = em.ask_ai(spots, doc.duration, model=model, api_key=key)
+                return EmphasisOut(spots=[EmphasisSpot(**vars(s)) for s in chosen], source="ai", cost_usd=round(cost, 4))
+            except select_ai.AIError as exc:
+                note = f"The AI didn't answer ({exc.user_message}), so these are the loudest words."
+    preview = pdir / "preview" / "preview.mp4"
+    if not preview.is_file():
+        raise fail("unexpected", status=404, message="This video isn't ready yet.")
+    ranges = sorted({(round(it.source_in, 3), round(it.source_out, 3)) for it in doc.main().items
+                     if it.asset_id == "src" and not it.freeze and not it.reverse})
+    audio = {r: em.pcm(preview, r[0], r[1]) for r in ranges}
+    em.word_levels(spans, audio)
+    return EmphasisOut(spots=[EmphasisSpot(**vars(s)) for s in em.loudest(spots, doc.duration)], source="loudness", note=note)

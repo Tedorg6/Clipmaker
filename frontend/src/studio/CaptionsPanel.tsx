@@ -6,8 +6,8 @@ import { api, toFriendly, type CaptionLook, type EmojiSuggestion, type RegistryE
 import { CAPTION_HIGHLIGHTS, CAPTION_HIGHLIGHT_DEFAULT, CAPTION_TEXT_COLORS, CAPTION_TEXT_DEFAULT, LAYER, LAYER_SWATCHES } from "../content/colors";
 import { CAPTION_LABELS } from "../format";
 import { Button, ColorPicker, IconButton, Input, Segmented, Select, Slider, Toggle, toast } from "../ui";
-import { captionsTrack, mainTrack, type CaptionStyleDoc, type Doc } from "./doc";
-import { Section } from "./Inspector";
+import { captionsTrack, mainTrack, speaks, type CaptionStyleDoc, type Doc } from "./doc";
+import { Section } from "./panel-parts";
 import { useLibrary } from "./library";
 import { fontAsset } from "./overlay-ops";
 import { peek, type EditorStore } from "./store";
@@ -44,7 +44,7 @@ export default function CaptionsPanel({ store, doc, words, registry, projectId, 
   const heard: WindowWord[] = [];
   for (const it of mainTrack(doc).items) for (const w of words) {
     const mid = (w.start + w.end) / 2;
-    if (mid >= it.sourceIn && mid <= it.sourceOut) heard.push(w);
+    if (speaks(it) && mid >= it.sourceIn && mid <= it.sourceOut) heard.push(w);
   }
 
   return (

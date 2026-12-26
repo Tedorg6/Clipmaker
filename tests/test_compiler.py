@@ -168,9 +168,11 @@ def test_what_this_version_cant_export_is_named():
                                                                          "keyframes": {"x": [{"t": 0, "v": 0.2}, {"t": 1, "v": 0.8}]}}]})
     raw["tracks"][2]["items"][0]["duck"] = {"enabled": True}  # exports since milestone 9: not named
     raw["tracks"][0]["items"][0]["look"] = {"id": "warm"}  # looks export since milestone 8: not named
+    raw["tracks"][0]["items"][0]["keepPitch"] = False  # since milestone 10, like keyframes: not named
+    raw["tracks"][0]["items"][0]["effects"] = [{"id": "mystery"}]  # not in the registry
     with pytest.raises(CompileError) as err:
         compile_export(upgrade.load(raw), ctx({}), ENC)
-    assert str(err.value) == "this version can't export keyframed motion yet"
+    assert str(err.value) == "this version can't export the effect 'mystery' yet"
     with pytest.raises(CompileError, match="framing for 'v1'"):
         compile_export(single(), ctx({}), ENC)
     with pytest.raises(CompileError, match="file for 'src' is missing"):

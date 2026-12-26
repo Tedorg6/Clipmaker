@@ -8,7 +8,7 @@ import { asApi, soundDuration, type AudioItem, type AudioTrack, type Doc } from 
 import { formatClock } from "./geometry";
 import { listen, useListening } from "./listen";
 import type { PreviewEngine } from "./preview/engine";
-import { Section } from "./Inspector";
+import { Section } from "./panel-parts";
 import type { SoundInfo } from "./sources";
 import { DUCK_DEFAULT, FADE_MAX, findSound, loopToFit, removeSounds, setFade } from "./sound-ops";
 import { shownDoc, type EditorStore } from "./store";

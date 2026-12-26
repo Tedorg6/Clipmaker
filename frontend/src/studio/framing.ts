@@ -2,44 +2,70 @@
 // the preview needs a crop plan per clip. Plans that follow faces come from the server (the same code the
 // export uses); the rest are worked out here exactly as the backend does.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type CropPlan, type FramingMode, type MediaInfo } from "../api/client";
+import { api, type AssetOut, type CropPlan, type FramingMode, type MediaInfo } from "../api/client";
 import { centerPlan, manualPlan } from "./geometry";
 import { mainTrack, shapeOf, type Doc, type Layout, type VideoItem } from "./doc";
 
+/** Whether the layout's parts are placed by hand (regions), so no faces need finding. */
+export const placedByHand = (layout: Layout) => layout.mode === "side" || (layout.mode === "split" && !!layout.regions);
+
 /** The old clip framing name for a layout (backend/timeline/migrate.py framing_of). */
 export function framingOf(layout: Layout): FramingMode {
+  if (placedByHand(layout)) return "center"; // its crop plan isn't drawn: the regions are
   if (layout.mode === "fit") return "fit";
   if (layout.mode === "split") return "split";
   if (layout.mode === "auto") return "auto";
   return layout.crop.track === "manual" ? "manual" : layout.crop.track === "center" ? "center" : "face";
 }
 
+const layout = (mode: Layout["mode"], track: Layout["crop"]["track"] = "face", x = 0.5, y = 0.5): Layout => ({
+  mode,
+  crop: { track, x, y },
+  regions: null,
+  split: 0.5,
+});
+
 /** The layout for an old framing name (backend/timeline/migrate.py layout_for). */
 export function layoutFor(mode: FramingMode, x = 0.5, y = 0.5): Layout {
   switch (mode) {
     case "auto":
-      return { mode: "auto", crop: { track: "face", x: 0.5, y: 0.5 } };
+      return layout("auto");
     case "face":
-      return { mode: "full", crop: { track: "face", x: 0.5, y: 0.5 } };
+      return layout("full");
     case "center":
-      return { mode: "full", crop: { track: "center", x: 0.5, y: 0.5 } };
+      return layout("full", "center");
     case "manual":
-      return { mode: "full", crop: { track: "manual", x, y } };
+      return layout("full", "manual", x, y);
     case "fit":
-      return { mode: "fit", crop: { track: "face", x: 0.5, y: 0.5 } };
+      return layout("fit");
     case "split":
-      return { mode: "split", crop: { track: "face", x: 0.5, y: 0.5 } };
+      return layout("split");
   }
 }
 
 export const needsServer = (mode: FramingMode) => mode === "auto" || mode === "face" || mode === "split";
 
-type Want = { key: string; item: VideoItem; mode: FramingMode; shape: string };
+type Want = { key: string; item: VideoItem; mode: FramingMode; shape: string; libraryId: number | null };
+
+/** The imported video a piece plays (its library id), or null for the project's own video. */
+export function libraryIdOf(doc: Doc, it: VideoItem): number | null {
+  return it.assetId === "src" ? null : doc.assets[it.assetId]?.libraryId ?? null;
+}
 
 function wantFor(doc: Doc, it: VideoItem): Want {
   const mode = framingOf(it.layout);
   const shape = shapeOf(doc);
-  return { key: `${shape}|${mode}|${it.sourceIn.toFixed(3)}|${it.sourceOut.toFixed(3)}`, item: it, mode, shape };
+  const libraryId = libraryIdOf(doc, it);
+  const from = libraryId == null ? "" : `a${libraryId}|`;
+  return { key: `${from}${shape}|${mode}|${it.sourceIn.toFixed(3)}|${it.sourceOut.toFixed(3)}`, item: it, mode, shape, libraryId };
+}
+
+/** The size and length of the video a piece plays: the project's, or an imported one's (the project's until the
+ * library has loaded). */
+export function mediaOf(doc: Doc, it: VideoItem, media: MediaInfo, videos: AssetOut[]): MediaInfo {
+  const id = libraryIdOf(doc, it);
+  const v = id == null ? undefined : videos.find((x) => x.id === id);
+  return v ? { ...media, width: v.width, height: v.height, duration: v.duration, has_audio: v.has_audio } : media;
 }
 
 /** A plan worked out in the browser (no faces to find), as the backend's prepare step makes it. */
@@ -58,7 +84,7 @@ export type Plans = { get: (it: VideoItem) => CropPlan; busy: boolean; failed: b
  * Crop plans for every clip on the main track. Face plans are asked for a moment after the edit settles,
  * and kept, so undo and redo show the right framing at once. Until one arrives the clip is centred.
  */
-export function usePlans(clipId: number, doc: Doc, media: MediaInfo, seed: { plan: CropPlan; key: string } | null): Plans {
+export function usePlans(clipId: number, doc: Doc, media: MediaInfo, seed: { plan: CropPlan; key: string } | null, videos: AssetOut[] = []): Plans {
   const cache = useRef(new Map<string, CropPlan>(seed ? [[seed.key, seed.plan]] : []));
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -75,7 +101,7 @@ export function usePlans(clipId: number, doc: Doc, media: MediaInfo, seed: { pla
       Promise.all(
         missing.map((w) =>
           api
-            .framingPreview(clipId, { start: w.item.sourceIn, end: w.item.sourceOut, shape: w.shape as never, framing_mode: w.mode })
+            .framingPreview(clipId, { start: w.item.sourceIn, end: w.item.sourceOut, shape: w.shape as never, framing_mode: w.mode, asset_id: w.libraryId })
             .then((plan) => cache.current.set(w.key, plan)),
         ),
       )
@@ -96,12 +122,12 @@ export function usePlans(clipId: number, doc: Doc, media: MediaInfo, seed: { pla
 
   return useMemo(
     () => ({
-      get: (it: VideoItem) => cache.current.get(wantFor(doc, it).key) ?? localPlan(doc, it, media),
+      get: (it: VideoItem) => cache.current.get(wantFor(doc, it).key) ?? localPlan(doc, it, mediaOf(doc, it, media, videos)),
       busy,
       failed,
       version,
     }),
-    [doc, media, busy, failed, version],
+    [doc, media, videos, busy, failed, version],
   );
 }
 

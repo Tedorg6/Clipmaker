@@ -36,6 +36,8 @@ export const asApi = (d: Doc): S["TimelineDoc"] => d;
 export const SPEED_MIN = 0.25;
 export const SPEED_MAX = 4;
 export const MIN_ITEM = 0.2; // seconds: the shortest piece a trim or split leaves
+export const REVERSE_MAX = 30; // seconds of the video a piece may play backwards (backend/timeline/document.py)
+export const FREEZE_MAX = 30; // seconds a frame may be held
 
 export const SHAPES = {
   "9:16": [1080, 1920],
@@ -48,6 +50,12 @@ export type Shape = keyof typeof SHAPES;
 export function shapeOf(doc: Doc): Shape {
   const found = (Object.keys(SHAPES) as Shape[]).find((k) => SHAPES[k][0] === doc.canvas.width && SHAPES[k][1] === doc.canvas.height);
   return found ?? "9:16";
+}
+
+/** Whether a main-track piece's words are heard: it plays the clip's own video forwards (a held frame is silent,
+ * backwards speech has no words, and an imported video has no transcript). The export's word_spans agrees. */
+export function speaks(it: VideoItem): boolean {
+  return it.assetId === "src" && !it.freeze && !it.reverse;
 }
 
 export function mainTrack(doc: Doc): VideoTrack {

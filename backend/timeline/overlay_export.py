@@ -13,9 +13,10 @@ from pathlib import Path
 from typing import Optional, Union
 
 from backend.services import emoji, fonts
+from backend.timeline import keyframes as kfm
 from backend.timeline import overlays as ov
 from backend.timeline.document import (
-    ImageItem, OverlayTrack, ProgressItem, ShapeItem, StickerItem, TextItem, TimelineDoc,
+    ImageItem, OverlayTrack, ProgressItem, ShapeItem, StickerItem, TextItem, TimelineDoc, VideoItem, VideoTrack,
 )
 
 HIGHLIGHT_OPACITY = 0.45  # a highlighter stroke is see-through
@@ -207,7 +208,7 @@ def shape_events(item: ShapeItem, doc: TimelineDoc, layer: int) -> list[str]:
     w, h = item.width * S, item.height * S
     mo = ov.motion(item, doc.canvas.width, doc.canvas.height, h)
     centre = (item.transform.x * doc.canvas.width, item.transform.y * doc.canvas.height)
-    lines = ov.shape_lines(item.shape, w, h)
+    lines = ov.flip_lines(ov.shape_lines(item.shape, w, h), item.transform.flip_x, item.transform.flip_y)
     stroke = ov.shape_width(item.shape, item.thickness * S, h)
     opacity = HIGHLIGHT_OPACITY if item.shape == "highlight" else 1.0
     out = []
@@ -285,32 +286,68 @@ def piecewise(keys: list[tuple[float, float]]) -> str:
     return "+".join(terms)
 
 
-def picture_chain(p: Picture, inp: str, out: str, base: str, fps: float) -> list[str]:
-    """Filters that size, turn, fade and place one picture over `base`."""
-    keys = p.mo.keys
-    size = f"{max(2, round(p.width))}:{max(2, round(p.height)) if p.height else -1}"
-    chain = [f"setpts=PTS-STARTPTS+{p.mo.start:.2f}/TB", "format=rgba", f"scale={size}:flags=lanczos"]
-    rots = [(k.t, math.radians(k.rot)) for k in keys]
+def turn_and_scale(mo: ov.Motion) -> list[str]:
+    """Filters that turn and grow a picture by its keys (it stays centred: the overlay places its middle). The
+    corners a turn uncovers are filled with transparent black: rotate's c=none leaves them unpainted, so a
+    reused frame buffer shows earlier frames there while the angle changes."""
+    chain = []
+    rots = [(k.t, math.radians(k.rot)) for k in mo.keys]
     if any(abs(r) > 1e-9 for _, r in rots):
-        chain.append(f"rotate=a='{piecewise(rots)}':ow='hypot(iw,ih)':oh='hypot(iw,ih)':c=none")
-    scales = [(k.t, k.s) for k in keys]
+        chain.append(f"rotate=a='{piecewise(rots)}':ow='hypot(iw,ih)':oh='hypot(iw,ih)':c=black@0")
+    scales = [(k.t, k.s) for k in mo.keys]
     if any(abs(s - 1) > 1e-9 for _, s in scales):
         chain.append(f"scale=w='max(2,iw*({piecewise(scales)}))':h=-1:eval=frame")
-    op = p.item.transform.opacity
+    return chain
+
+
+def opacity(mo: ov.Motion, item, name: str, files: dict, fps: float) -> list[str]:
+    """Filters for how see-through a picture is: a fixed level and fades, or, when its opacity has keyframes,
+    the level at every frame (sent to the filter as the frames pass). Chain it before turn_and_scale: in ffmpeg
+    6.1 a frame-by-frame scale that comes before a sendcmd stops changing size (fading and resizing commute)."""
+    if kfm.keyed(item.keyframes, "opacity"):
+        step = 1.0 / fps
+        lines, last, n = [], None, 0
+        while mo.start + n * step <= mo.end + step:
+            t = mo.start + n * step
+            a = round(min(1.0, max(0.0, mo.at(t).alpha)), 4)
+            if a != last:
+                lines.append(f"{math.floor(t * 10000) / 10000:.4f} [enter] colorchannelmixer@{name} aa {a:.4f};")
+                last = a
+            n += 1
+        files[f"{name}.cmd"] = "\n".join(lines) + "\n"
+        return [f"sendcmd=f={name}.cmd", f"colorchannelmixer@{name}=aa={round(mo.at(mo.start).alpha, 4):.4f}"]
+    chain = []
+    op = item.transform.opacity
     if op < 1:
         chain.append(f"colorchannelmixer=aa={op:.4f}")
-    if p.mo.fade_in and p.mo.fade_in[1] > p.mo.fade_in[0]:
-        a, b = p.mo.fade_in
+    if mo.fade_in and mo.fade_in[1] > mo.fade_in[0]:
+        a, b = mo.fade_in
         chain.append(f"fade=t=in:st={a:.2f}:d={b - a:.2f}:alpha=1")
-    if p.mo.fade_out and p.mo.fade_out[1] > p.mo.fade_out[0]:
-        a, b = p.mo.fade_out
+    if mo.fade_out and mo.fade_out[1] > mo.fade_out[0]:
+        a, b = mo.fade_out
         chain.append(f"fade=t=out:st={a:.2f}:d={b - a:.2f}:alpha=1")
-    cx = piecewise([(k.t, p.centre[0] + k.dx) for k in keys])
-    cy = piecewise([(k.t, p.centre[1] + k.dy) for k in keys])
-    end = p.mo.end - 0.001
-    return [f"{inp}{','.join(chain)}[pic{out}]",
-            f"{base}[pic{out}]overlay=x='{cx}-w/2':y='{cy}-h/2':eval=frame:eof_action=pass:"
-            f"enable='between(t,{p.mo.start:.2f},{end:.3f})'[{out}]"]
+    return chain
+
+
+def flips(transform) -> list[str]:
+    return (["hflip"] if transform.flip_x else []) + (["vflip"] if transform.flip_y else [])
+
+
+def place(mo: ov.Motion, centre: tuple[float, float], base: str, pic: str, out: str, always: bool = False) -> str:
+    """Put a picture's middle where its keys say, over `base`, while the item shows (`always`: the base is
+    the item's own time, so no limit is needed)."""
+    cx = piecewise([(k.t, centre[0] + k.dx) for k in mo.keys])
+    cy = piecewise([(k.t, centre[1] + k.dy) for k in mo.keys])
+    when = "" if always else f":enable='between(t,{mo.start:.2f},{mo.end - 0.001:.3f})'"
+    return f"{base}{pic}overlay=x='{cx}-w/2':y='{cy}-h/2':eval=frame:eof_action=pass{when}[{out}]"
+
+
+def picture_chain(p: Picture, inp: str, out: str, base: str, fps: float, files: Optional[dict] = None) -> list[str]:
+    """Filters that size, turn, fade and place one picture over `base`."""
+    size = f"{max(2, round(p.width))}:{max(2, round(p.height)) if p.height else -1}"
+    chain = [f"setpts=PTS-STARTPTS+{p.mo.start:.2f}/TB", "format=rgba", f"scale={size}:flags=lanczos",
+             *flips(p.item.transform), *opacity(p.mo, p.item, f"a{out}", files if files is not None else {}, fps), *turn_and_scale(p.mo)]
+    return [f"{inp}{','.join(chain)}[pic{out}]", place(p.mo, p.centre, base, f"[pic{out}]", out)]
 
 
 # --- the passes ---------------------------------------------------------------------------------------
@@ -334,8 +371,13 @@ class GradientPass:
 
 
 @dataclass
+class VideoPass:
+    item: VideoItem  # an inset video (picture in picture), cut to the end of the edit
+
+
+@dataclass
 class Plan:
-    passes: list[Union[AssPass, PicturePass, GradientPass]] = field(default_factory=list)
+    passes: list[Union[AssPass, PicturePass, GradientPass, VideoPass]] = field(default_factory=list)
     files: dict[str, str] = field(default_factory=dict)  # name -> ASS text
     fonts: set[Path] = field(default_factory=set)
 
@@ -348,6 +390,7 @@ def items_in_order(doc: TimelineDoc) -> list:
 
 def plan(doc: TimelineDoc, files: dict[str, Path], sizes: dict[str, tuple[int, int]],
          imported: dict[str, fonts.FontChoice]) -> Plan:
+    """The passes that draw every overlay track and inset video track, bottom to top, in track order."""
     out = Plan()
     W, H = doc.canvas.width, doc.canvas.height
     batch: list[str] = []
@@ -361,27 +404,41 @@ def plan(doc: TimelineDoc, files: dict[str, Path], sizes: dict[str, tuple[int, i
             out.passes.append(AssPass(name, out.files[name]))
             batch = []
 
-    for it in items_in_order(doc):
-        if it.start + it.duration > doc.duration:
-            it = it.model_copy(update={"duration": max(0.01, doc.duration - it.start)})
-        layer += 3
-        if isinstance(it, TextItem):
-            tp = text_parts(it, doc, imported)
-            out.fonts.add(tp.font.path)
-            batch += text_events(tp, layer)
-            if it.style.fill2:
+    shown = {id(it) for it in items_in_order(doc)}
+    for track in doc.tracks:
+        if isinstance(track, VideoTrack) and not track.main and not track.hidden:
+            for v in track.items:
+                if v.start < doc.duration - 0.01:
+                    flush()
+                    if v.end > doc.duration:  # cut its end off, keeping its speed
+                        v = v.model_copy(update={"source_out": v.source_in + (doc.duration - v.start) * v.speed})
+                    out.passes.append(VideoPass(v))
+            continue
+        if not isinstance(track, OverlayTrack) or track.hidden:
+            continue
+        for it in track.items:
+            if id(it) not in shown:
+                continue
+            if it.start + it.duration > doc.duration:
+                it = it.model_copy(update={"duration": max(0.01, doc.duration - it.start)})
+            layer += 3
+            if isinstance(it, TextItem):
+                tp = text_parts(it, doc, imported)
+                out.fonts.add(tp.font.path)
+                batch += text_events(tp, layer)
+                if it.style.fill2:
+                    flush()
+                    k = len(out.files)
+                    bands, mask = f"gradient{k}.ass", f"mask{k}.ass"
+                    out.files[bands] = header(W, H) + "".join(text_events(tp, 1, "bands"))
+                    out.files[mask] = header(W, H) + "".join(text_events(tp, 1, "mask"))
+                    out.passes.append(GradientPass(bands, mask))
+            elif isinstance(it, ShapeItem):
+                batch += shape_events(it, doc, layer)
+            elif isinstance(it, ProgressItem):
+                batch += progress_events(it, doc, layer)
+            else:
                 flush()
-                k = len(out.files)
-                bands, mask = f"gradient{k}.ass", f"mask{k}.ass"
-                out.files[bands] = header(W, H) + "".join(text_events(tp, 1, "bands"))
-                out.files[mask] = header(W, H) + "".join(text_events(tp, 1, "mask"))
-                out.passes.append(GradientPass(bands, mask))
-        elif isinstance(it, ShapeItem):
-            batch += shape_events(it, doc, layer)
-        elif isinstance(it, ProgressItem):
-            batch += progress_events(it, doc, layer)
-        else:
-            flush()
-            out.passes.append(PicturePass(picture(it, doc, files, sizes)))
+                out.passes.append(PicturePass(picture(it, doc, files, sizes)))
     flush()
     return out

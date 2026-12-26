@@ -2,15 +2,15 @@
 // The clip is a timeline document (backend/timeline/document.py); every change is undoable and saved on
 // its own a moment later. Export renders the saved document into the clip's video file.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Captions, Copy, Crop, Download as DownloadIcon, FileText, History as HistoryIcon, Music, Palette, Redo2, Scissors, SlidersHorizontal, Smile, Sparkles, Trash2, Type, Undo2, X, ZoomIn, ZoomOut, Maximize2, type LucideIcon } from "lucide-react";
+import { Captions, Clapperboard, Copy, Crop, Download as DownloadIcon, FileText, History as HistoryIcon, Music, Palette, Redo2, Scissors, SlidersHorizontal, Smile, Sparkles, Trash2, Type, Undo2, X, ZoomIn, ZoomOut, Maximize2, type LucideIcon } from "lucide-react";
 import { api, ApiError, toFriendly, type BuiltinSound, type CaptionLayout, type ClipOut, type FriendlyError, type ProjectDetail, type RegistryEntry, type TimelineOut } from "../api/client";
 import { useMedia } from "../hooks/useMedia";
 import { useProject } from "../hooks/useProject";
 import { Link } from "../router";
 import { AnchorButton, Button, Dialog, EmptyState, ErrorPanel, IconButton, LinkButton, Notice, ProgressBar, Segmented, Spinner, toast } from "../ui";
 import { clearUnsaved, readUnsaved, startAutosave, type Autosave } from "./autosave";
-import { asApi, audioTracks, captionsTrack, itemDuration, mainTrack, SHAPES, type AudioItem, type Doc } from "./doc";
-import { framingOf, layoutFor, needsServer, seedKey, usePlans } from "./framing";
+import { asApi, audioTracks, captionsTrack, itemDuration, mainTrack, SHAPES, speaks, type AudioItem, type Doc, type VideoItem } from "./doc";
+import { framingOf, layoutFor, mediaOf, needsServer, seedKey, usePlans } from "./framing";
 import History from "./History";
 import Inspector from "./Inspector";
 import { deleteSelected, isTyping, splitAtPlayhead, useShortcuts, zoomTimeline } from "./keys";
@@ -29,6 +29,8 @@ import StickersDrawer from "./StickersDrawer";
 import TextDrawer from "./TextDrawer";
 import TranscriptDrawer from "./TranscriptDrawer";
 import AudioDrawer from "./AudioDrawer";
+import { isInset } from "./motion-ops";
+import MediaDrawer from "./MediaDrawer";
 import { formatClock } from "./geometry";
 import { useLibrary } from "./library";
 import { isSound, timelineBeats } from "./sound-ops";
@@ -36,8 +38,9 @@ import type { Segment } from "./audio";
 import { CAPTION_HIGHLIGHT_DEFAULT, CAPTION_TEXT_DEFAULT } from "../content/colors";
 import { TEST_HOOKS } from "./test-hooks";
 
-type Tool = "text" | "stickers" | "look" | "effects" | "audio" | "words" | "history";
+type Tool = "media" | "text" | "stickers" | "look" | "effects" | "audio" | "words" | "history";
 const DRAWERS: { id: Tool; label: string; icon: LucideIcon }[] = [
+  { id: "media", label: "Media", icon: Clapperboard },
   { id: "text", label: "Text", icon: Type },
   { id: "stickers", label: "Stickers", icon: Smile },
   { id: "look", label: "Look", icon: Palette },
@@ -45,7 +48,7 @@ const DRAWERS: { id: Tool; label: string; icon: LucideIcon }[] = [
   { id: "audio", label: "Audio", icon: Music },
   { id: "words", label: "Words", icon: FileText },
 ];
-const TOOL_LABEL: Record<Tool, string> = { text: "Text", stickers: "Stickers", look: "Look", effects: "Effects", audio: "Audio", words: "Words", history: "History" };
+const TOOL_LABEL: Record<Tool, string> = { media: "Media", text: "Text", stickers: "Stickers", look: "Look", effects: "Effects", audio: "Audio", words: "Words", history: "History" };
 const TL_KEY = "clipmaker-timeline-height";
 
 function Page({ children }: { children: ReactNode }) {
@@ -162,7 +165,8 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
     const key = seedKey(d);
     return same && key ? { plan, key } : null;
   }, [clip, timeline]);
-  const plans = usePlans(clip.id, doc, media, seed);
+  const lib = useLibrary(project.id);
+  const plans = usePlans(clip.id, doc, media, seed, lib.videos);
   const wave = useWave(project);
   const strip = useStrip(project);
   const words = useWords(project, doc);
@@ -175,12 +179,23 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
   }, []);
   const transitions = useMemo(() => registry.filter((e) => e.kind === "transition"), [registry]);
   const stickers = useMemo(() => registry.filter((e) => e.kind === "sticker"), [registry]);
-  const env = useMemo<Env>(() => ({ fonts: registry.filter((e) => e.kind === "font"), stickers: stickerIndex(registry) }), [registry]);
+  // An inset's box takes its shape from the video it plays (the original's size, not the light copy's).
+  const sizeRef = useRef({ doc, videos: lib.videos });
+  sizeRef.current = { doc, videos: lib.videos };
+  const durationOf = useCallback((it: VideoItem) => mediaOf(sizeRef.current.doc, it, media, sizeRef.current.videos).duration, [media]);
+  const env = useMemo<Env>(() => ({
+    fonts: registry.filter((e) => e.kind === "font"),
+    stickers: stickerIndex(registry),
+    mediaSize: (it) => {
+      const m = mediaOf(sizeRef.current.doc, it, media, sizeRef.current.videos);
+      return [m.width, m.height];
+    },
+  }), [registry, media]);
 
   // Captions laid out by the server, exactly as the export will draw them, for what the preview shows.
   const [captions, setCaptions] = useState<CaptionLayout | null>(null);
   const captionKey = useMemo(
-    () => JSON.stringify([shown.canvas.width, shown.canvas.height, captionsTrack(shown), mainTrack(shown).items.map((i) => [i.start, i.sourceIn, i.sourceOut, i.speed])]),
+    () => JSON.stringify([shown.canvas.width, shown.canvas.height, captionsTrack(shown), mainTrack(shown).items.map((i) => [i.start, i.sourceIn, i.sourceOut, i.speed, speaks(i)])]),
     [shown],
   );
   useEffect(() => {
@@ -197,7 +212,6 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
 
   // --- music and sounds ---------------------------------------------------------------------------------------------
   const soundInfos = useSoundInfo(doc, wave, media.duration);
-  const lib = useLibrary(project.id);
   const [builtins, setBuiltins] = useState<BuiltinSound[]>([]);
   useEffect(() => void builtinSounds().then(setBuiltins), []);
   const soundName = useCallback((it: AudioItem) => {
@@ -213,7 +227,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
   // When people talk, worked out by the server as the export does: music marked to get quieter follows it.
   const [speech, setSpeech] = useState<Segment[]>([]);
   const speechKey = useMemo(() => JSON.stringify([
-    mainTrack(shown).muted, mainTrack(shown).items.map((i) => [i.start, i.sourceIn, i.sourceOut, i.speed, i.muted]),
+    mainTrack(shown).muted, mainTrack(shown).items.map((i) => [i.start, i.sourceIn, i.sourceOut, i.speed, i.muted, speaks(i)]),
     audioTracks(shown).filter((t) => t.role === "voice").map((t) => [t.muted, t.hidden, t.items.map((i) => [i.start, i.sourceIn, i.sourceOut, i.speed, i.muted])]),
   ]), [shown]);
   const needsSpeech = hasSpeech && audioTracks(shown).some((t) => t.items.some((i) => i.duck.enabled));
@@ -332,7 +346,8 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
   const tlH = wide ? Math.min(Math.max(TIMELINE_MIN, tlHeight), Math.max(TIMELINE_MIN, Math.round(window.innerHeight * 0.5))) : TIMELINE_MIN;
   const pieceIds = selection.filter((s) => s !== "captions");
   const soundSelected = pieceIds.length === 1 && isSound(doc, pieceIds[0]);
-  const layerSelected = pieceIds.length === 1 && !soundSelected && !mainTrack(doc).items.some((i) => i.id === pieceIds[0]);
+  const insetSelected = pieceIds.length === 1 && isInset(doc, pieceIds[0]);
+  const layerSelected = pieceIds.length === 1 && !soundSelected && !insetSelected && !mainTrack(doc).items.some((i) => i.id === pieceIds[0]);
   const notice = (
     <>
       {!project.has_source && (
@@ -378,10 +393,10 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
   );
 
   const preview = (
-    <Preview store={store} previewUrl={project.preview_url!} getPlan={plans.get} plansVersion={plans.version} captions={hasSpeech ? captions : null} env={env} onEngine={setEngine} />
+    <Preview store={store} clipId={clip.id} previewUrl={project.preview_url!} getPlan={plans.get} plansVersion={plans.version} captions={hasSpeech ? captions : null} env={env} onEngine={setEngine} />
   );
   const inspector = (
-    <Inspector store={store} sourceDuration={media.duration} words={words?.words ?? []} transitions={transitions} advanced={advanced} compact={!wide}
+    <Inspector store={store} durationOf={durationOf} media={media} videos={lib.videos} words={words?.words ?? []} transitions={transitions} advanced={advanced} compact={!wide}
       registry={registry} projectId={project.id} clipId={clip.id} engine={engine} soundInfos={soundInfos} soundName={soundName} hasSpeech={hasSpeech} />
   );
   const drawer = (t: Tool) =>
@@ -391,6 +406,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
     : t === "look" ? <LookDrawer store={store} engine={engine} registry={registry} />
     : t === "effects" ? <EffectsDrawer store={store} engine={engine} registry={registry} advanced={advanced && wide} />
     : t === "audio" ? <AudioDrawer store={store} engine={engine} projectId={project.id} hasSpeech={hasSpeech} />
+    : t === "media" ? <MediaDrawer store={store} engine={engine} projectId={project.id} clipId={clip.id} clips={project.clips} sourceDuration={media.duration} />
     : <StickersDrawer store={store} engine={engine} stickers={stickers} projectId={project.id} />;
 
   const bar = (
@@ -433,7 +449,8 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
   if (!wide) {
     // Phone: preview on top, a short timeline, a row of tools; tools open as sheets from the bottom.
     const sheets: { id: NonNullable<typeof sheet>; label: string; icon: LucideIcon }[] = [
-      { id: "piece", label: soundSelected ? "Sound" : layerSelected ? "Layer" : "Piece", icon: SlidersHorizontal },
+      { id: "piece", label: soundSelected ? "Sound" : insetSelected ? "Inset" : layerSelected ? "Layer" : "Piece", icon: SlidersHorizontal },
+      { id: "media", label: "Media", icon: Clapperboard },
       { id: "text", label: "Text", icon: Type },
       { id: "stickers", label: "Stickers", icon: Smile },
       { id: "look", label: "Look", icon: Palette },
@@ -450,7 +467,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
         {notice}
         <div className="min-h-0 flex-1">{preview}</div>
         {/* An open tool takes the timeline's place, so the whole picture stays in view above it. */}
-        {engine && !sheet && <Timeline store={store} engine={engine} sourceDuration={media.duration} wave={wave} strip={strip} wordEdges={edges} captions={hasSpeech ? captions : null} transitions={transitions} advanced={false} height={tlH}
+        {engine && !sheet && <Timeline store={store} engine={engine} durationOf={durationOf} wave={wave} strip={strip} wordEdges={edges} captions={hasSpeech ? captions : null} transitions={transitions} advanced={false} height={tlH}
           soundInfos={soundInfos} speech={speech} soundName={soundName} hasSpeech={hasSpeech} />}
         {sheet && (
           <div
@@ -523,7 +540,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
       </div>
       <Divider height={tlH} onChange={(h) => { setTlHeight(h); localStorage.setItem(TL_KEY, String(h)); }} />
       <TimelineBar store={store} engine={engine} onCantSplit={cantSplit} />
-      {engine && <Timeline store={store} engine={engine} sourceDuration={media.duration} wave={wave} strip={strip} wordEdges={edges} captions={hasSpeech ? captions : null} transitions={transitions} advanced={advanced} height={tlH}
+      {engine && <Timeline store={store} engine={engine} durationOf={durationOf} wave={wave} strip={strip} wordEdges={edges} captions={hasSpeech ? captions : null} transitions={transitions} advanced={advanced} height={tlH}
         soundInfos={soundInfos} speech={speech} soundName={soundName} hasSpeech={hasSpeech} />}
       {conflict}
     </div>

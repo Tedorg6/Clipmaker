@@ -395,6 +395,7 @@ class FramingPreviewRequest(BaseModel):
     shape: Shape = "9:16"
     framing_mode: FramingMode = "auto"
     manual_crop: Optional[dict[str, float]] = None
+    asset_id: Optional[int] = None  # an imported video's library id; empty: the project's own video
 
 
 class WindowWord(Out):

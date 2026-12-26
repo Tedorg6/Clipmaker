@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { api, toFriendly, type SnapshotOut } from "../api/client";
 import { Button, toast } from "../ui";
 import type { Doc } from "./doc";
-import { Section } from "./Inspector";
+import { Section } from "./panel-parts";
 import { redo, undo, useEditor, useHistory, type EditorStore } from "./store";
 
 const REASONS: Record<string, string> = { autosave: "While you worked", export: "Before an export", "before restore": "Before going back" };

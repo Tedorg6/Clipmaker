@@ -177,13 +177,13 @@ def estimate(seconds: float, model_key: str) -> float:
     return (tokens_in * m["input"] + tokens_out * m["output"]) / 1_000_000
 
 
-def _ask(client, model: str, system: str, user: str, cancel: proc.CancelToken):
+def _ask(client, model: str, system: str, user: str, cancel: proc.CancelToken, fmt=Picks):
     kwargs = dict(
         model=model,
         max_tokens=config.AI_MAX_OUTPUT_TOKENS,
         system=system,
         messages=[{"role": "user", "content": user}],
-        output_format=Picks,
+        output_format=fmt,
         output_config={"effort": config.AI_EFFORT},
     )
     if model not in NO_FALLBACK_MODELS:
@@ -199,11 +199,13 @@ def _ask(client, model: str, system: str, user: str, cancel: proc.CancelToken):
             cancel.check()
 
 
-def _request(client, model: str, system: str, user: str, cancel: proc.CancelToken) -> tuple[list[Pick], float]:
+def _request(client, model: str, system: str, user: str, cancel: proc.CancelToken, fmt=Picks,
+             field: str = "picks") -> tuple[list, float]:
+    """Ask, and return the answer's list (`field` of the `fmt` model) and what it cost."""
     cost = 0.0
     for attempt in range(2):
         try:
-            resp = _ask(client, model, system, user, cancel)
+            resp = _ask(client, model, system, user, cancel, fmt)
         except Cancelled:
             raise
         except Exception as exc:  # the SDK's errors, and a JSON error if the answer doesn't parse
@@ -218,7 +220,7 @@ def _request(client, model: str, system: str, user: str, cancel: proc.CancelToke
             raise AIError("the AI's answer was cut off")
         if reason != "end_turn" or resp.parsed_output is None:
             raise AIError("the AI's answer wasn't usable", f"stop_reason={reason}")
-        return list(resp.parsed_output.picks), cost
+        return list(getattr(resp.parsed_output, field)), cost
     raise AIError("the AI's answer wasn't usable", "schema_enforcement_failed twice")
 
 

@@ -2,14 +2,14 @@ import { describe, expect, it } from "vitest";
 import { itemEnd, mainTrack, type Doc, type VideoItem } from "./doc";
 import { activeAt, duplicateItem, moveItem, newId, relayout, removeItems, setShape, setSpeed, setTransition, snap, snapPoints, split, trimAtTimeline, trimTo } from "./ops";
 
-function item(id: string, sourceIn: number, sourceOut: number, extra: Partial<VideoItem> = {}): VideoItem {
+export function item(id: string, sourceIn: number, sourceOut: number, extra: Partial<VideoItem> = {}): VideoItem {
   return {
     id, type: "video", assetId: "src", start: 0, sourceIn, sourceOut, speed: 1, keepPitch: true, volumeDb: 0, muted: false, fadeIn: 0, fadeOut: 0,
-    layout: { mode: "auto", crop: { track: "face", x: 0.5, y: 0.5 } }, look: null, adjust: {}, effects: [], transitionOut: null, ...extra,
+    layout: { mode: "auto", crop: { track: "face", x: 0.5, y: 0.5 }, regions: null, split: 0.5 }, reverse: false, freeze: false, transform: { x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1, flipX: false, flipY: false }, keyframes: {}, pip: null, look: null, adjust: {}, effects: [], transitionOut: null, ...extra,
   };
 }
 
-function doc(...items: VideoItem[]): Doc {
+export function doc(...items: VideoItem[]): Doc {
   const d: Doc = {
     schemaVersion: 2, canvas: { width: 1080, height: 1920, fps: 30, background: { type: "blur", color: "#000000", color2: "#000000", assetId: null } },
     duration: 0, assets: { src: { kind: "video", source: "project", libraryId: null, name: null } },

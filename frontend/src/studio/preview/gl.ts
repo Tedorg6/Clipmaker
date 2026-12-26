@@ -16,6 +16,31 @@ void main() {
   v_uv = u_src.xy + a_pos * u_src.zw;
 }`;
 
+// Like VERT, but the unit square goes through a 2D matrix to target pixels: a picture moved, grown and turned.
+const VERT_PLACE = `#version 300 es
+in vec2 a_pos;
+uniform mat3 u_m;     // unit square -> target pixels, top left origin
+uniform vec2 u_size;  // the target's size in pixels
+uniform vec4 u_src;
+uniform float u_flip;
+out vec2 v_uv;
+void main() {
+  vec2 p = (u_m * vec3(a_pos, 1.0)).xy / u_size;
+  float y = mix(p.y * 2.0 - 1.0, 1.0 - p.y * 2.0, u_flip);
+  gl_Position = vec4(p.x * 2.0 - 1.0, y, 0.0, 1.0);
+  v_uv = u_src.xy + a_pos * u_src.zw;
+}`;
+
+// An opaque picture laid over the target at an opacity (premultiplied, blended ONE / ONE_MINUS_SRC_ALPHA), as
+// ffmpeg's overlay lays a faded picture over the background.
+const PLACE = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+uniform sampler2D u_tex;
+uniform float u_alpha;
+out vec4 o;
+void main() { o = vec4(texture(u_tex, v_uv).rgb * u_alpha, u_alpha); }`;
+
 const COPY = `#version 300 es
 precision highp float;
 in vec2 v_uv;
@@ -209,7 +234,7 @@ export type Rect = [number, number, number, number]; // x, y, w, h in 0..1
 
 type Program = { prog: WebGLProgram; loc: (name: string) => WebGLUniformLocation | null };
 
-function compile(gl: WebGL2RenderingContext, frag: string): Program {
+function compile(gl: WebGL2RenderingContext, frag: string, vert = VERT): Program {
   const make = (type: number, src: string) => {
     const s = gl.createShader(type)!;
     gl.shaderSource(s, src);
@@ -218,7 +243,7 @@ function compile(gl: WebGL2RenderingContext, frag: string): Program {
     return s;
   };
   const prog = gl.createProgram()!;
-  gl.attachShader(prog, make(gl.VERTEX_SHADER, VERT));
+  gl.attachShader(prog, make(gl.VERTEX_SHADER, vert));
   gl.attachShader(prog, make(gl.FRAGMENT_SHADER, frag));
   gl.bindAttribLocation(prog, 0, "a_pos");
   gl.linkProgram(prog);
@@ -266,6 +291,8 @@ export class Compositor {
   private xfade: Program;
   private gradeProg: Program;
   private fxProg: Program;
+  private placeProg: Program;
+  private pictures = new Map<string, WebGLTexture>();
   private lutTex: WebGLTexture | null = null;
   private lutData: Float32Array | null = null;
   private noiseTex = new Map<string, WebGLTexture>();
@@ -283,6 +310,7 @@ export class Compositor {
     this.xfade = compile(gl, XFADE);
     this.gradeProg = compile(gl, GRADE);
     this.fxProg = compile(gl, FX);
+    this.placeProg = compile(gl, PLACE, VERT_PLACE);
     this.quad = gl.createVertexArray()!;
     gl.bindVertexArray(this.quad);
     const buf = gl.createBuffer();
@@ -317,6 +345,55 @@ export class Compositor {
     gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
     return tex;
+  }
+
+  /** A still picture (a background) as a texture, kept under `key`; made by `make` the first time. */
+  picture(key: string, make: () => TexImageSource | null): WebGLTexture | null {
+    const had = this.pictures.get(key);
+    if (had) return had;
+    const src = make();
+    if (!src) return null;
+    const gl = this.gl;
+    const tex = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    setLinear(gl);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    if (this.pictures.size >= 6) {
+      const [k, old] = this.pictures.entries().next().value!;
+      gl.deleteTexture(old);
+      this.pictures.delete(k);
+    }
+    this.pictures.set(key, tex);
+    return tex;
+  }
+
+  /**
+   * Lay `tex` (its `src` part) over the target: w x h target pixels, its middle at (cx, cy), turned `deg`
+   * degrees clockwise, at `alpha`. Flip by giving `src` a negative width or height.
+   */
+  place(tex: WebGLTexture, target: Target | null, cx: number, cy: number, w: number, h: number, deg: number, alpha: number, src: Rect = [0, 0, 1, 1]): void {
+    const gl = this.gl;
+    this.bindTarget(target);
+    const p = this.placeProg;
+    gl.useProgram(p.prog);
+    const r = (deg * Math.PI) / 180;
+    const c = Math.cos(r);
+    const sn = Math.sin(r);
+    // Columns: where the square's x and y edges go, then where its corner goes.
+    gl.uniformMatrix3fv(p.loc("u_m"), false, [c * w, sn * w, 0, -sn * h, c * h, 0, cx - 0.5 * c * w + 0.5 * sn * h, cy - 0.5 * sn * w - 0.5 * c * h, 1]);
+    gl.uniform2f(p.loc("u_size"), target ? target.w : gl.drawingBufferWidth, target ? target.h : gl.drawingBufferHeight);
+    gl.uniform4f(p.loc("u_src"), ...src);
+    gl.uniform1f(p.loc("u_flip"), target ? 0 : 1);
+    gl.uniform1f(p.loc("u_alpha"), Math.max(0, Math.min(1, alpha)));
+    gl.bindVertexArray(this.quad);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.uniform1i(p.loc("u_tex"), 0);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.BLEND);
   }
 
   forget(video: HTMLVideoElement): void {
@@ -475,6 +552,8 @@ export class Compositor {
     if (this.lutTex) this.gl.deleteTexture(this.lutTex);
     for (const tex of this.noiseTex.values()) this.gl.deleteTexture(tex);
     this.noiseTex.clear();
+    for (const tex of this.pictures.values()) this.gl.deleteTexture(tex);
+    this.pictures.clear();
     for (const t of this.targets.values()) t.dispose();
     for (const tex of this.videoTex.values()) this.gl.deleteTexture(tex);
     this.targets.clear();

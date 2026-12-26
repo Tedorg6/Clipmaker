@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sqlite3
 import struct
 from dataclasses import dataclass
@@ -32,6 +33,10 @@ AUDIO_NOTE = "Imported by you. You need the rights to the music and sounds you u
 MAX_AUDIO_BYTES = 150 * 1024**2
 MAX_AUDIO_SECONDS = 20 * 60
 AUDIO_EXT = {"mp3": ".mp3", "aac": ".aac", "wav": ".wav", "m4a": ".m4a"}
+VIDEO_NOTE = "Imported by you. Use videos you own or have permission to use."
+MAX_VIDEO_BYTES = 4 * 1024**3
+MAX_VIDEO_SECONDS = 10 * 60
+VIDEO_EXT = {".mp4", ".mov", ".mkv", ".webm", ".m4v"}
 
 
 class AssetError(ValueError):
@@ -180,6 +185,101 @@ def check_audio(path: Path) -> dict:
     return {"duration": round(info.duration, 3), "bpm": found.bpm, "beats": found.times, "step": probe.LEVEL_STEP, "peaks": peaks}
 
 
+def check_video(path: Path) -> dict:
+    """Read an imported video's header: it must have a picture and last between half a second and 10 minutes."""
+    from backend.pipeline import probe
+
+    try:
+        info = probe.probe(path)
+    except Exception:
+        raise AssetError("that file isn't a video this app can read") from None
+    if not info.has_video or info.width < 16 or info.height < 16:
+        raise AssetError("there's no picture in that file")
+    if info.duration < 0.5:
+        raise AssetError("the video is too short (under half a second)")
+    if info.duration > MAX_VIDEO_SECONDS:
+        raise AssetError(f"the video is too long ({info.duration / 60:.0f} minutes); the limit is 10 minutes")
+    return {"duration": round(info.duration, 3), "width": info.width, "height": info.height, "has_audio": info.has_audio,
+            "info": info}
+
+
+def preview_of(path: Path) -> Path:
+    """The light copy of an imported video that the editor plays (the export uses the file itself)."""
+    return path.with_name(path.stem + ".preview.mp4")
+
+
+def _sha256_file(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def add_video(conn: sqlite3.Connection, project: dict, filename: str, temp: Path) -> Stored:
+    """Keep an imported video that was streamed to `temp` (inside the project's assets folder): checked, given
+    a light copy for the editor, and moved to its place. The same file twice gives the first one back."""
+    from backend.pipeline import probe
+
+    ext = Path(filename).suffix.lower()
+    try:
+        if ext not in VIDEO_EXT:
+            raise AssetError("import an MP4, MOV, MKV, WebM or M4V video")
+        meta = check_video(temp)
+        info = meta.pop("info")
+        digest = _sha256_file(temp)
+        row = conn.execute("SELECT * FROM assets WHERE project_id=? AND kind='video' AND sha256=?", (project["id"], digest)).fetchone()
+        if row is not None and Path(row["path"]).is_file():
+            return stored(dict(row))
+        stem = storage.safe_filename(Path(filename).stem or "video", 60) or "video"
+        cur = conn.execute(
+            "INSERT INTO assets(project_id, kind, name, path, size_bytes, sha256, source, license_note, created_at)"
+            " VALUES(?, 'video', ?, '', ?, ?, 'import', ?, ?)",
+            (project["id"], (Path(filename).stem or "video")[:120], temp.stat().st_size, digest,
+             json.dumps({"note": VIDEO_NOTE, **meta}), db.now()),
+        )
+        aid = int(cur.lastrowid)
+        path = folder(project) / f"{aid}-{stem}{ext}"
+        temp.replace(path)
+        try:
+            probe.make_preview(path, preview_of(path), info)
+        except Exception:
+            path.unlink(missing_ok=True)
+            preview_of(path).unlink(missing_ok=True)
+            conn.execute("DELETE FROM assets WHERE id=?", (aid,))
+            raise AssetError("the video couldn't be read all the way through") from None
+        conn.execute("UPDATE assets SET path=? WHERE id=?", (str(path), aid))
+        return stored(dict(conn.execute("SELECT * FROM assets WHERE id=?", (aid,)).fetchone()))
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+STILL_SECONDS = 20.0  # a picture made into a piece of video can be trimmed to up to this long
+STILL_LONG_SIDE = 2160
+
+
+def still_video(conn: sqlite3.Connection, project: dict, image: "Stored") -> "Stored":
+    """A picture from the project made into a video of it standing still, so it can be a piece of the edit like
+    any other video. The same picture twice gives the first video back. Transparent parts become black."""
+    from backend.services import ffmpeg
+
+    if image.kind != "image":
+        raise AssetError("only a picture can be made into a still video")
+    temp = folder(project) / f".still-{image.id}-{os.getpid()}.mp4"
+    side = STILL_LONG_SIDE
+    vf = (f"scale=w='min(iw,{side})':h='min(ih,{side})':force_original_aspect_ratio=decrease,"
+          "scale=trunc(iw/2)*2:trunc(ih/2)*2,format=yuv420p")
+    args = ["-loop", "1", "-framerate", "30", "-i", str(image.path), "-t", f"{STILL_SECONDS:g}", "-vf", vf,
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-tune", "stillimage", "-r", "30", "-pix_fmt", "yuv420p",
+            "-an", "-map_metadata", "-1", "-movflags", "+faststart", str(temp)]
+    try:
+        ffmpeg.run_ffmpeg(args, duration=STILL_SECONDS)
+    except Exception:
+        temp.unlink(missing_ok=True)
+        raise AssetError("that picture couldn't be made into a video") from None
+    return add_video(conn, project, f"{Path(image.name).stem or 'picture'} (still).mp4", temp)
+
+
 # --- storage -------------------------------------------------------------------------------------------
 
 @dataclass
@@ -195,8 +295,9 @@ class Stored:
     height: int = 0
     transparent: bool = False
     family: str = ""
-    duration: float = 0.0  # music and sounds
+    duration: float = 0.0  # music, sounds and videos
     bpm: float = 0.0
+    has_audio: bool = False  # videos
 
 
 def folder(project: dict) -> Path:
@@ -267,7 +368,8 @@ def stored(row: dict) -> Stored:
     return Stored(id=row["id"], kind=row["kind"], name=row["name"], path=Path(row["path"]), size_bytes=row["size_bytes"],
                   license_note=meta.get("note", ""), created_at=row["created_at"], width=int(meta.get("width", 0)),
                   height=int(meta.get("height", 0)), transparent=bool(meta.get("transparent", False)), family=meta.get("family", ""),
-                  duration=float(meta.get("duration", 0.0)), bpm=float(meta.get("bpm", 0.0)))
+                  duration=float(meta.get("duration", 0.0)), bpm=float(meta.get("bpm", 0.0)),
+                  has_audio=bool(meta.get("has_audio", False)))
 
 
 def get(conn: sqlite3.Connection, asset_id: int, project_id: Optional[int] = None) -> Optional[Stored]:
@@ -304,6 +406,8 @@ def remove(conn: sqlite3.Connection, s: Stored) -> None:
     conn.execute("DELETE FROM assets WHERE id=?", (s.id,))
     s.path.unlink(missing_ok=True)
     sidecar(s.path).unlink(missing_ok=True)
+    if s.kind == "video":
+        preview_of(s.path).unlink(missing_ok=True)
 
 
 # --- at export and in the preview ----------------------------------------------------------------------
@@ -328,7 +432,7 @@ def resolve(conn: sqlite3.Connection, doc, project_id: int) -> Resolved:
                 sounds.ensure()
                 out.files[key] = sounds.path_of(name)
             continue
-        if a.source != "library" or a.library_id is None or a.kind not in ("image", "font", "audio"):
+        if a.source != "library" or a.library_id is None or a.kind not in ("image", "font", "audio", "video"):
             continue
         s = get(conn, a.library_id, project_id)
         if s is None or s.kind != a.kind:
@@ -336,7 +440,7 @@ def resolve(conn: sqlite3.Connection, doc, project_id: int) -> Resolved:
         if a.kind == "image":
             out.files[key] = s.path
             out.sizes[key] = (s.width, s.height)
-        elif a.kind == "audio":
+        elif a.kind in ("audio", "video"):
             out.files[key] = s.path
         else:
             out.fonts[key] = fonts.FontChoice(s.family, s.path.name, False, folder=s.path.parent)

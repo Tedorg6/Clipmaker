@@ -13,6 +13,7 @@ export const EFFECT_PARAMS: Record<string, Param[]> = {
   shake: [P("amount", 16, 2, 60), LEN(1.0)],
   "zoom-pulse": [P("amount", 8, 2, 30), P("every", 0.5, 0.2, 2), LEN(2.0)],
   "slow-zoom": [P("amount", 12, 2, 40), { key: "direction", default: "in", choices: ["in", "out"] }, LEN(0)],
+  "punch-in": [P("amount", 15, 4, 40), LEN(0.6)],
   "blur-in": [P("amount", 24, 2, 60), LEN(0.6)],
   "blur-out": [P("amount", 24, 2, 60), LEN(0.6)],
   "rgb-split": [P("amount", 8, 1, 40), LEN(1.0)],
@@ -58,7 +59,7 @@ const progress = (e: EffectRef, piece: number, t: number) => {
 };
 const scaled = (v: number, w: number) => (v * w) / 1080;
 /** Python's round(): halves go to the even neighbour. */
-function pyRound(v: number, digits = 0): number {
+export function pyRound(v: number, digits = 0): number {
   const m = 10 ** digits;
   const x = v * m;
   const f = Math.floor(x);
@@ -81,7 +82,15 @@ function zoom(e: EffectRef, piece: number, t: number): number {
     return 1 + a * (1 - (x - Math.floor(x))) ** 3;
   }
   const u = progress(e, piece, t);
+  if (e.id === "punch-in") return 1 + a * Math.min(smooth(u / PUNCH_EDGE), smooth((1 - u) / PUNCH_EDGE));
   return 1 + a * (param(e, "direction") === "in" ? u : 1 - u);
+}
+
+export const PUNCH_EDGE = 0.3; // a punch-in zooms in over the first 30% of its length and out over the last 30%
+
+function smooth(x: number): number {
+  x = Math.min(1, Math.max(0, x));
+  return x * x * (3 - 2 * x);
 }
 
 /** What the effect does at time t, or null when it isn't on. */
@@ -96,7 +105,8 @@ export function frameValues(e: EffectRef, piece: number, w: number, h: number, t
       return { rect: [Math.trunc((w - sw) / 2 + dx), Math.trunc((h - sh) / 2 + dy), sw, sh] };
     }
     case "zoom-pulse":
-    case "slow-zoom": {
+    case "slow-zoom":
+    case "punch-in": {
       const z = zoom(e, piece, t);
       const sw = 2 * Math.trunc((w * z) / 2);
       const sh = 2 * Math.trunc((h * z) / 2);

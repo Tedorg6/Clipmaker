@@ -52,6 +52,8 @@ EFFECTS: dict[str, Effect] = {e.id: e for e in [
            (Param("amount", "Zoom (%)", 8, 2, 30, 1), Param("every", "Every (seconds)", 0.5, 0.2, 2, 0.05), _length(2.0))),
     Effect("slow-zoom", "Slow zoom", "A slow push in (or out) across the piece.", 0,
            (Param("amount", "Zoom (%)", 12, 2, 40, 1), Param("direction", "Direction", "in", choices=("in", "out")), _length(0))),
+    Effect("punch-in", "Punch in", "A quick zoom in and back out, on a word that matters.", 0.6,
+           (Param("amount", "Zoom (%)", 15, 4, 40, 1), _length(0.6))),
     Effect("blur-in", "Blur in", "Starts blurred and comes into focus.", 0.6,
            (Param("amount", "Blur (pixels)", 24, 2, 60, 1), _length(0.6))),
     Effect("blur-out", "Blur out", "Goes out of focus at the end.", 0.6,
@@ -118,6 +120,9 @@ def shake_offset(e: EffectRef, w: int, h: int, t: float) -> tuple[int, int]:
     return math.trunc((w - sw) / 2 + dx), math.trunc((h - sh) / 2 + dy)
 
 
+ZOOMS = ("zoom-pulse", "slow-zoom", "punch-in")  # a bigger copy laid over the frame, centred
+
+
 def zoom(e: EffectRef, piece: float, t: float) -> float:
     s, _ = window(e, piece)
     a = param(e, "amount") / 100
@@ -125,7 +130,17 @@ def zoom(e: EffectRef, piece: float, t: float) -> float:
         x = (t - s + EPS) / param(e, "every")
         return 1 + a * (1 - (x - math.floor(x))) ** 3
     u = progress(e, piece, t)
+    if e.id == "punch-in":
+        return 1 + a * min(_smooth(u / PUNCH_EDGE), _smooth((1 - u) / PUNCH_EDGE))
     return 1 + a * (u if param(e, "direction") == "in" else 1 - u)
+
+
+PUNCH_EDGE = 0.3  # a punch-in zooms in over the first 30% of its length and out over the last 30%
+
+
+def _smooth(x: float) -> float:
+    x = min(1.0, max(0.0, x))
+    return x * x * (3 - 2 * x)
 
 
 def zoom_size(z: float, w: int, h: int) -> tuple[int, int]:
@@ -159,7 +174,7 @@ def frame_values(e: EffectRef, piece: float, w: int, h: int, t: float) -> Option
         sw, sh = shake_size(e, w, h)
         x, y = shake_offset(e, w, h, t)
         return {"rect": [x, y, sw, sh]}
-    if e.id in ("zoom-pulse", "slow-zoom"):
+    if e.id in ZOOMS:
         sw, sh = zoom_size(zoom(e, piece, t), w, h)
         return {"rect": [(w - sw) // 2, (h - sh) // 2, sw, sh]}
     if e.id in ("blur-in", "blur-out"):
@@ -215,12 +230,16 @@ def export_chain(effects: list[EffectRef], piece: float, w: int, h: int, fps: fl
             y = (f"{_expr((h - sh) / 2)}+{a}*(0.6*sin(2*PI*6.1*t+0.7)+0.4*sin(2*PI*2.3*t+2.1))")
             chains.append(f"{cur}split[fb{name}][fs{name}];[fs{name}]scale={sw}:{sh}:flags=bilinear[fz{name}];"
                           f"[fb{name}][fz{name}]overlay=x='{x}':y='{y}':eval=frame:format=gbrp:{_gate(e, piece)}{nxt}")
-        elif e.id in ("zoom-pulse", "slow-zoom"):
+        elif e.id in ZOOMS:
             s, end = window(e, piece)
             a = _expr(param(e, "amount") / 100)
             if e.id == "zoom-pulse":
                 every = _expr(param(e, "every"))
                 z = f"(1+{a}*pow(1-((t-{_expr(s)}+{EPS})/{every}-floor((t-{_expr(s)}+{EPS})/{every})),3))"
+            elif e.id == "punch-in":
+                u = f"clip((t-{_expr(s)})/{_expr(max(end - s, 1e-9))},0,1)"
+                up, down = f"clip({u}/{PUNCH_EDGE},0,1)", f"clip((1-{u})/{PUNCH_EDGE},0,1)"
+                z = f"(1+{a}*min({up}*{up}*(3-2*{up}),{down}*{down}*(3-2*{down})))"
             else:
                 u = f"clip((t-{_expr(s)})/{_expr(max(end - s, 1e-9))},0,1)"
                 z = f"(1+{a}*{u if param(e, 'direction') == 'in' else '(1-' + u + ')'})"

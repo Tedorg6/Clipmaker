@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api, toFriendly, type AssetKind, type AssetOut } from "../api/client";
 import { toast } from "../ui";
 
-type Lib = { images: AssetOut[]; fonts: AssetOut[]; sounds: AssetOut[]; loaded: boolean };
+type Lib = { images: AssetOut[]; fonts: AssetOut[]; sounds: AssetOut[]; videos: AssetOut[]; loaded: boolean };
 
 const libs = new Map<number, Lib>();
 const listeners = new Map<number, Set<() => void>>();
@@ -14,7 +14,10 @@ function changed(projectId: number): void {
 
 export async function refreshLibrary(projectId: number): Promise<void> {
   const all = await api.assets(projectId);
-  libs.set(projectId, { images: all.filter((a) => a.kind === "image"), fonts: all.filter((a) => a.kind === "font"), sounds: all.filter((a) => a.kind === "audio"), loaded: true });
+  libs.set(projectId, {
+    images: all.filter((a) => a.kind === "image"), fonts: all.filter((a) => a.kind === "font"), sounds: all.filter((a) => a.kind === "audio"),
+    videos: all.filter((a) => a.kind === "video"), loaded: true,
+  });
   changed(projectId);
 }
 
@@ -26,12 +29,12 @@ export function useLibrary(projectId: number): Lib {
     const fn = () => bump((n) => n + 1);
     set.add(fn);
     if (!libs.has(projectId)) {
-      libs.set(projectId, { images: [], fonts: [], sounds: [], loaded: false });
+      libs.set(projectId, { images: [], fonts: [], sounds: [], videos: [], loaded: false });
       refreshLibrary(projectId).catch(() => undefined);
     }
     return () => void set.delete(fn);
   }, [projectId]);
-  return libs.get(projectId) ?? { images: [], fonts: [], sounds: [], loaded: false };
+  return libs.get(projectId) ?? { images: [], fonts: [], sounds: [], videos: [], loaded: false };
 }
 
 /** Import a file the person chose. Returns the new asset, or null (a message was shown). */

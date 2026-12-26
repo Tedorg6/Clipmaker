@@ -1,7 +1,8 @@
 // Editing operations on a timeline document. Each one changes the document it is given (an immer draft in
 // the store) and leaves it valid by the backend's rules: the main track is magnetic (items end to end, a
 // transition overlapping two clips by its length), nothing shorter than MIN_ITEM, speeds in range.
-import { MIN_ITEM, SHAPES, SPEED_MAX, SPEED_MIN, itemDuration, itemEnd, mainTrack, type Doc, type Layout, type Shape, type Transition, type VideoItem } from "./doc";
+import { FREEZE_MAX, MIN_ITEM, REVERSE_MAX, SHAPES, SPEED_MAX, SPEED_MIN, itemDuration, itemEnd, mainTrack, type Doc, type EffectRef, type Layout, type Shape, type Transition, type VideoItem } from "./doc";
+import { CHANNELS, keyed, valueAt, type Keyframes } from "./keyframes";
 
 const EPS = 1e-6;
 
@@ -41,12 +42,21 @@ export function relayout(doc: Doc): void {
   fitLayers(doc, before);
 }
 
-/** Keep text, stickers and the rest inside the clip after its length changed. A progress bar that ran the
- * whole clip keeps running the whole clip. */
+/** Keep text, stickers, insets and the rest inside the clip after its length changed. A progress bar that ran
+ * the whole clip keeps running the whole clip. */
 function fitLayers(doc: Doc, before: number): void {
   const len = doc.duration;
   if (len <= 0) return;
   for (const t of doc.tracks) {
+    if (t.kind === "video" && !t.main) {
+      for (const it of t.items) {
+        const d = itemDuration(it);
+        if (it.start + d <= len + EPS) continue;
+        it.start = r3(Math.max(0, Math.min(it.start, len - d)));
+        if (it.start + d > len + EPS && !it.freeze) it.sourceOut = r3(it.sourceIn + (len - it.start) * it.speed);
+      }
+      continue;
+    }
     if (t.kind !== "overlay") continue;
     for (const it of t.items) {
       if (it.type === "progress" && it.start < 0.01 && Math.abs(it.start + it.duration - before) < 0.01) {
@@ -101,22 +111,86 @@ export function split(doc: Doc, t: number, newId: string): string | null {
   const i = items.findIndex((it) => at > it.start + MIN_ITEM - EPS && at < itemEnd(it) - MIN_ITEM + EPS);
   if (i < 0) return null;
   const it = items[i];
-  const cut = r3(sourceTimeAt(it, at));
-  const piece: VideoItem = clone({ ...it, id: newId, sourceIn: cut });
-  it.sourceOut = cut;
+  const local = at - it.start;
+  const piece: VideoItem = clone({ ...it, id: newId });
+  if (it.freeze) {
+    // The same frame, held for each part of the time.
+    piece.sourceOut = r3(it.sourceOut - local);
+    it.sourceOut = r3(it.sourceIn + local);
+  } else if (it.reverse) {
+    // Backwards: the first part shows the end of its stretch of the video.
+    const cut = r3(it.sourceOut - local * it.speed);
+    piece.sourceOut = cut;
+    it.sourceIn = cut;
+  } else {
+    const cut = r3(sourceTimeAt(it, at));
+    piece.sourceIn = cut;
+    it.sourceOut = cut;
+  }
+  [it.effects, piece.effects] = splitEffects(it.effects ?? [], local);
+  [it.keyframes, piece.keyframes] = splitKeys(it.keyframes ?? {}, local, it.transform);
+  piece.fadeIn = 0;
+  it.fadeOut = 0;
   it.transitionOut = null;
   items.splice(i + 1, 0, piece);
   relayout(doc);
   return newId;
 }
 
+/** A piece's effects, shared out at `cut` seconds into it: each goes with the part it starts in (cut short at the
+ * split), one that runs to the end of the piece continues into the second part. */
+export function splitEffects(effects: EffectRef[], cut: number): [EffectRef[], EffectRef[]] {
+  const first: EffectRef[] = [];
+  const second: EffectRef[] = [];
+  for (const e of effects) {
+    const length = Number(e.params?.length ?? -1);
+    if (e.start < cut - EPS) {
+      const toEnd = length === 0;
+      first.push(clone(toEnd || length < 0 ? e : { ...e, params: { ...e.params, length: r3(Math.min(length, cut - e.start)) } }));
+      if (toEnd) second.push(clone({ ...e, start: 0 }));
+    } else second.push(clone({ ...e, start: r3(e.start - cut) }));
+  }
+  return [first, second];
+}
+
+/** Keyframes shared out at `cut` seconds into an item: both parts get a key at the cut with the value there, so
+ * nothing jumps. */
+export function splitKeys(keyframes: Keyframes, cut: number, transform: Record<string, unknown>): [Keyframes, Keyframes] {
+  const first: Keyframes = {};
+  const second: Keyframes = {};
+  for (const ch of CHANNELS) {
+    const ks = keyed(keyframes, ch);
+    if (!ks) continue;
+    const v = valueAt(ks, cut, Number(transform[ch]));
+    const before = ks.filter((k) => k.t < cut - EPS);
+    const after = ks.filter((k) => k.t > cut + EPS).map((k) => ({ ...k, t: r3(k.t - cut) }));
+    const easeAt = [...ks].reverse().find((k) => k.t <= cut + EPS)?.ease ?? "linear";
+    first[ch] = [...before.map((k) => ({ ...k })), { t: r3(cut), v, ease: easeAt }];
+    second[ch] = [{ t: 0, v, ease: easeAt }, ...after];
+  }
+  return [first, second];
+}
+
 /** Move one edge of a clip to a time in the source video (seconds). The other edge stays. */
+/** Move one edge of a clip to a time in the source video (seconds). The other edge stays. A held frame's "in"
+ * is the frame it holds (moving it keeps the length) and its "out" sets how long it is held. A piece played
+ * backwards keeps to REVERSE_MAX seconds of the video. */
 export function trimTo(doc: Doc, id: string, edge: "in" | "out", sourceTime: number, sourceDuration: number): void {
   const it = mainTrack(doc).items.find((x) => x.id === id);
   if (!it) return;
+  if (it.freeze) {
+    const len = it.sourceOut - it.sourceIn;
+    if (edge === "in") {
+      it.sourceIn = r3(clamp(sourceTime, 0, Math.max(0, sourceDuration - 1 / doc.canvas.fps)));
+      it.sourceOut = r3(it.sourceIn + len);
+    } else it.sourceOut = r3(clamp(sourceTime, it.sourceIn + MIN_ITEM, it.sourceIn + FREEZE_MAX));
+    relayout(doc);
+    return;
+  }
   const minLen = MIN_ITEM * it.speed;
-  if (edge === "in") it.sourceIn = r3(clamp(sourceTime, 0, it.sourceOut - minLen));
-  else it.sourceOut = r3(clamp(sourceTime, it.sourceIn + minLen, sourceDuration));
+  const most = it.reverse ? REVERSE_MAX : Infinity;
+  if (edge === "in") it.sourceIn = r3(clamp(sourceTime, Math.max(0, it.sourceOut - most), it.sourceOut - minLen));
+  else it.sourceOut = r3(clamp(sourceTime, it.sourceIn + minLen, Math.min(sourceDuration, it.sourceIn + most)));
   relayout(doc);
 }
 
@@ -124,9 +198,17 @@ export function trimTo(doc: Doc, id: string, edge: "in" | "out", sourceTime: num
 export function trimAtTimeline(doc: Doc, id: string, edge: "in" | "out", timelineTime: number, sourceDuration: number): void {
   const it = mainTrack(doc).items.find((x) => x.id === id);
   if (!it) return;
-  // The start edge moves the source in point; the clip keeps its place and the ones after it follow.
+  if (it.freeze) {
+    // Either edge sets how long the frame is held.
+    const len = edge === "in" ? itemEnd(it) - timelineTime : timelineTime - it.start;
+    trimTo(doc, id, "out", it.sourceIn + len, sourceDuration);
+    return;
+  }
+  // The start edge moves the source in point; the clip keeps its place and the ones after it follow. Played
+  // backwards, the start of the piece is the end of its stretch of the video.
   const delta = edge === "in" ? (timelineTime - it.start) * it.speed : (timelineTime - itemEnd(it)) * it.speed;
-  trimTo(doc, id, edge, (edge === "in" ? it.sourceIn : it.sourceOut) + delta, sourceDuration);
+  if (it.reverse) trimTo(doc, id, edge === "in" ? "out" : "in", edge === "in" ? it.sourceOut - delta : it.sourceIn - delta, sourceDuration);
+  else trimTo(doc, id, edge, (edge === "in" ? it.sourceIn : it.sourceOut) + delta, sourceDuration);
 }
 
 /** Remove clips from the main track; the gap closes. The last clip can't be removed. Returns how many went. */
@@ -167,7 +249,8 @@ export function setTransition(doc: Doc, id: string, transition: Transition | nul
 }
 
 export function setSpeed(doc: Doc, ids: string[], speed: number): void {
-  for (const it of mainTrack(doc).items) if (ids.includes(it.id)) it.speed = r3(clamp(speed, SPEED_MIN, SPEED_MAX));
+  // A held frame has no speed (its length is how long it is held).
+  for (const it of mainTrack(doc).items) if (ids.includes(it.id) && !it.freeze) it.speed = r3(clamp(speed, SPEED_MIN, SPEED_MAX));
   relayout(doc);
 }
 

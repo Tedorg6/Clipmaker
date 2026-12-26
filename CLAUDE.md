@@ -298,6 +298,45 @@ The user said "just go" to every recommended answer, so these are decided:
   `preview/sound.ts` (WebAudio mixer: buffers for music and effects, the voice chain approximating Clean
   up voice, an analyser for the meter), `SoundPanel.tsx`, and the Audio drawer (Music and Sound effects
   tabs). History moved to the top bar so the rail fits a 900 px tall window.
+- **Motion and layout (M10):** `timeline/keyframes.py` (easings linear, in, out, inOut, bounce; values at a
+  time; the points an eased stretch is drawn through, every 0.05 s) and `timeline/layouts.py` (slots for
+  split and side by side, a region of the source fitted to its slot, picture-in-picture size and shadow) are
+  copied in `studio/keyframes.ts` and `layouts.ts`, tested on shared golden files. Every visual item has
+  `transform` (x, y, scale, rotation, opacity, flipX, flipY) and `keyframes` per channel; the editor edits
+  them through `motion-ops.ts` (`setChannel` writes the key at the playhead when the channel has keys, else
+  the plain value). A piece can be `freeze` (one frame held, silent, `sourceOut` is the held length), or
+  `reverse` (30 s at most, no captions, no sound; the preview plays a reversed light copy made on demand).
+  Speed ramps are not built (the brief puts them "later, Advanced only").
+- **Export (M10):** per main piece: framing, then the speed/hold/reverse step, grade and effects, then
+  `motion_export.piece_motion` (position, size, turn, opacity over the background), then the join. Layouts
+  `split` and `side` cut two regions and stack them; Whole picture's background is blurred video, a colour,
+  a gradient PNG or the user's picture. Insets are other video tracks: each is cut, sized by its `pip`
+  settings (rounded corners, border, shadow) and laid over the joined picture with its own motion; an inset
+  of the same video is muted unless asked. Three ffmpeg traps found here: (1) a frame-by-frame `scale`
+  before a `sendcmd` stops resizing in ffmpeg 6.1, so `opacity` comes before `turn_and_scale`; (2)
+  `rotate` with `c=none` leaves the uncovered corners unpainted, and reused buffers show old frames there,
+  so it is `c=black@0`; (3) a held frame made of one lone frame is dropped by `fps` after an overlay ends the
+  stream, so it is `trim=end_frame=1` then `loop` for the whole length.
+- **Media (M10):** `POST /assets/video?project_id=` imports a video (sniffed, probed: a picture, 0.5 s to
+  10 minutes, 4 GB at most) and makes a 480p light copy for the preview; `POST /assets/{id}/still` turns a
+  picture into a 20-second still video (long side at most 2160, transparent parts black) so it can be a
+  piece. Pieces can come from the clip's own source (`assetId: "src"`, any moment of it, so a clip reaches
+  past its first cut), another clip of the project, or an imported video. Punch-ins on key words:
+  `pipeline/emphasis.py` picks words at least 3 dB louder than the median of the words within 3 s,
+  skipping filler words, about one every 6 s; with a key saved and AI mode on, the AI chooses word numbers
+  instead (checked against the words sent). Either way the editor lists them to tick before any is added.
+- **Editor (M10):** `LayoutSection` (layouts, `RegionEditor` boxes over a still of the source, split, swap,
+  `BackgroundFields`, Add picture in picture), `PlacementSection` (position rows, keys at the playhead in
+  Advanced mode, ease to the next key, mirror), `MotionSections` (speed, keep pitch, backwards, held frame,
+  punch-in, key-word punch-ins), `InsetPanel` and `InsetLane` (the Insets lane), and the Media drawer.
+  Insets drag on the preview like layers (`insetAt`, `insetBoxOf`). Text can't be mirrored: libass draws
+  nothing for mirrored text, so the flip toggles are hidden for text layers (shapes flip their outline).
+- **Parity (M10):** `e2e/motion.spec.ts` compares the preview with the export for layouts, backgrounds,
+  motion, insets, held frames and reversed pieces. Where the preview enlarges its 480p copy more than 2x
+  (facecam boxes, a moving punch-in), a fixture sets `detail`: both pictures are shrunk by that factor
+  before comparing and the colour limit is `MAGNIFIED_COLOUR_LIMIT` (40, against 20): the browser smooths
+  sharp colour edges differently when it enlarges, which gives 20 to 35 on a test pattern, while a picture
+  three frames off still gives 70 or more. `e2e/motion-ui.spec.ts` drives the new controls end to end.
 - **Parity fixtures:** looks, adjustments and effects each get a piece of their own on a 360 x 640 canvas
   (manual framing, so nothing moves); the wrong picture is the next piece, caught by either measure. Zoom
   in is placed first among the transitions so its outgoing piece fills the frame: its middle frame is a

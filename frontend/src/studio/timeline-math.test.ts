@@ -9,7 +9,7 @@ import { mainTrack, type Doc, type VideoItem } from "./doc";
 function item(id: string, sourceIn: number, sourceOut: number): VideoItem {
   return {
     id, type: "video", assetId: "src", start: 0, sourceIn, sourceOut, speed: 1, keepPitch: true, volumeDb: 0, muted: false, fadeIn: 0, fadeOut: 0,
-    layout: { mode: "auto", crop: { track: "face", x: 0.5, y: 0.5 } }, look: null, adjust: {}, effects: [], transitionOut: null,
+    layout: { mode: "auto", crop: { track: "face", x: 0.5, y: 0.5 }, regions: null, split: 0.5 }, reverse: false, freeze: false, transform: { x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1, flipX: false, flipY: false }, keyframes: {}, pip: null, look: null, adjust: {}, effects: [], transitionOut: null,
   };
 }
 

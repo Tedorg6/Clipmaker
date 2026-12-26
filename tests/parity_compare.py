@@ -12,6 +12,10 @@ preview at that frame, and the part of the picture to compare:
 
 Either way the outer edge is left out: the preview's corners are rounded and show the page behind them.
 
+A job may give "detail": how many export pixels one pixel of the editor's preview copy covers where the picture
+is blown up (registry.MAGNIFIED_COLOUR_LIMIT). Both pictures are then made that many times smaller before they
+are measured, so the copy's missing detail isn't counted as a difference.
+
 Each check gets two numbers:
 
 - "ssim": SSIM of the brightness (luma), as SSIM is defined; 1 is identical. Not of red, green and blue one by
@@ -67,6 +71,13 @@ def ssim(a: np.ndarray, b: np.ndarray) -> float:
 
 
 COLOUR_BLUR = 4.0
+
+
+def smaller(im: np.ndarray, factor: float) -> np.ndarray:
+    """The picture `factor` times smaller (for "detail"); as it is for 1 or less."""
+    if factor <= 1:
+        return im
+    return cv2.resize(im, (max(1, round(im.shape[1] / factor)), max(1, round(im.shape[0] / factor))), interpolation=cv2.INTER_AREA)
 
 
 def colour(a: np.ndarray, b: np.ndarray) -> float:
@@ -134,6 +145,7 @@ def main() -> None:
     full = job["checks"][0]["region"] == "full"
     # Fixtures of pieces that each show one look or effect give the next piece's frame as the wrong picture.
     offset = int(job.get("control_frames", CONTROL_FRAMES))
+    detail = float(job.get("detail", 1.0))
     later = [c["frame"] + offset for c in job["checks"]] if full else []
     with tempfile.TemporaryDirectory() as tmp:
         pulled = frames(tools.tools().ffmpeg, Path(job["video"]), [c["frame"] for c in job["checks"]] + later, Path(tmp))
@@ -154,6 +166,8 @@ def main() -> None:
                 prev = cv2.resize(prev, (exp.shape[1], exp.shape[0]), interpolation=cv2.INTER_AREA)
             exp = load(c["frame"], (prev.shape[1], prev.shape[0]))
             exp = align(prev, exp)
+            big = prev
+            prev, exp = smaller(prev, detail), smaller(exp, detail)
             box = region(prev, exp, c["region"], bg)
             if box is None:
                 results.append(1.0)  # both show nothing there
@@ -170,7 +184,7 @@ def main() -> None:
             colours.append(round(colour(prev[y0:y1, x0:x1], exp[y0:y1, x0:x1]), 2))
             if control is None:
                 if full:
-                    wrong = align(prev, load(c["frame"] + offset, (prev.shape[1], prev.shape[0])))
+                    wrong = smaller(align(big, load(c["frame"] + offset, (big.shape[1], big.shape[0]))), detail)
                 else:
                     wrong = cv2.warpAffine(exp, np.float32([[1, 0, 0], [0, 1, CONTROL_SHIFT]]), (exp.shape[1], exp.shape[0]),
                                            borderMode=cv2.BORDER_REPLICATE)

@@ -40,6 +40,7 @@ export type AssetOut = S["AssetOut"];
 export type SoundOut = S["SoundOut"];
 export type BuiltinSound = S["BuiltinSound"];
 export type AssetKind = "image" | "font" | "audio";
+export type EmphasisSpot = S["EmphasisSpot"];
 export type FontMetricsOut = S["FontMetricsOut"];
 export type EmojiSuggestion = S["EmojiSuggestion"];
 export type CaptionLook = S["CaptionLookOut"];
@@ -131,6 +132,12 @@ export const api = {
   timelineCaptions: (id: number, document: S["TimelineDoc"], signal?: AbortSignal) =>
     request<CaptionLayout>("POST", `/api/clips/${id}/timeline-captions`, { document }, signal),
   registry: () => request<RegistryEntry[]>("GET", "/api/registry"),
+  /** A light copy of start..end played backwards, for a reversed piece (the project's video, or an imported one). */
+  reversed: (id: number, start: number, end: number, assetId: number | null) =>
+    request<S["ReversedOut"]>("POST", `/api/clips/${id}/reversed`, { start, end, asset_id: assetId }),
+  /** Words worth a punch-in: the loudest, or the AI's choice (useAi, with a key saved). */
+  emphasis: (id: number, document: S["TimelineDoc"], useAi: boolean) =>
+    request<S["EmphasisOut"]>("POST", `/api/clips/${id}/emphasis`, { document, use_ai: useAi }),
   timelineSpeech: (id: number, document: S["TimelineDoc"], signal?: AbortSignal) =>
     request<S["SpeechOut"]>("POST", `/api/clips/${id}/timeline-speech`, { document }, signal),
   /** Clean up voice on a few seconds of the video's own sound: before, a pause, after (a WAV). */
@@ -146,6 +153,8 @@ export const api = {
   assetSound: (id: number) => request<SoundOut>("GET", `/api/assets/${id}/sound`),
   assets: (projectId: number, kind?: AssetKind) =>
     request<AssetOut[]>("GET", `/api/assets?project_id=${projectId}${kind ? `&kind=${kind}` : ""}`),
+  /** A picture made into a 20-second video of it standing still, to use as a piece of the edit. */
+  stillVideo: (id: number) => request<AssetOut>("POST", `/api/assets/${id}/still`),
   deleteAsset: (id: number, force = false) => request<AssetOut | null>("DELETE", `/api/assets/${id}${force ? "?force=true" : ""}`),
   fontMetrics: (url: string, chars?: string) =>
     request<FontMetricsOut>("GET", chars === undefined ? url : `${url}?chars=${encodeURIComponent(chars)}`),
@@ -179,15 +188,15 @@ export const api = {
   cleanup: () => request<CleanupResult>("POST", "/api/storage/cleanup", { originals: true, temp: true }),
 };
 
-/** Upload a file with progress. Resolves with the new project. */
-export function uploadFile(
-  file: File,
-  options: ClipOptions,
-  onProgress: (fraction: number) => void,
-): { promise: Promise<ProjectDetail>; abort: () => void } {
+/** Import a video into a project's library, with progress (it is written to disk as it arrives, then checked
+ * and given a light copy for the editor, which takes a moment for a long one). */
+export function importVideo(projectId: number, file: File, onProgress: (fraction: number) => void): { promise: Promise<AssetOut>; abort: () => void } {
+  return send<AssetOut>(`/api/assets/video?project_id=${projectId}&filename=${encodeURIComponent(file.name)}`, file, onProgress);
+}
+
+function send<T>(url: string, file: File, onProgress: (fraction: number) => void): { promise: Promise<T>; abort: () => void } {
   const xhr = new XMLHttpRequest();
-  const promise = new Promise<ProjectDetail>((resolve, reject) => {
-    const url = `/api/projects/upload?filename=${encodeURIComponent(file.name)}&options=${encodeURIComponent(JSON.stringify(options))}`;
+  const promise = new Promise<T>((resolve, reject) => {
     xhr.open("POST", url);
     xhr.setRequestHeader("Content-Type", "application/octet-stream");
     xhr.upload.onprogress = (e) => {
@@ -207,4 +216,13 @@ export function uploadFile(
     xhr.send(file);
   });
   return { promise, abort: () => xhr.abort() };
+}
+
+/** Upload a file with progress. Resolves with the new project. */
+export function uploadFile(
+  file: File,
+  options: ClipOptions,
+  onProgress: (fraction: number) => void,
+): { promise: Promise<ProjectDetail>; abort: () => void } {
+  return send<ProjectDetail>(`/api/projects/upload?filename=${encodeURIComponent(file.name)}&options=${encodeURIComponent(JSON.stringify(options))}`, file, onProgress);
 }

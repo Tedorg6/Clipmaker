@@ -9,7 +9,7 @@ function doc(): Doc {
     duration: 0, assets: { src: { kind: "video", source: "project", libraryId: null, name: null } },
     tracks: [{ id: "t-main", kind: "video", main: true, name: "Video", hidden: false, locked: false, muted: false, items: [
       { id: "v1", type: "video", assetId: "src", start: 0, sourceIn: 10, sourceOut: 20, speed: 1, keepPitch: true, volumeDb: 0, muted: false, fadeIn: 0, fadeOut: 0,
-        layout: { mode: "auto", crop: { track: "face", x: 0.5, y: 0.5 } }, look: null, adjust: {}, effects: [], transitionOut: null }] }],
+        layout: { mode: "auto", crop: { track: "face", x: 0.5, y: 0.5 }, regions: null, split: 0.5 }, reverse: false, freeze: false, transform: { x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1, flipX: false, flipY: false }, keyframes: {}, pip: null, look: null, adjust: {}, effects: [], transitionOut: null }] }],
     voice: { clean: 0 },
     markers: [],
   } as Doc;
@@ -66,7 +66,7 @@ describe("editing through the store (immer drafts)", () => {
     const s = createEditorStore(1, doc(), 1);
     s.getState().edit("Split", (d) => void split(d, 4, "v2"));
     s.getState().edit("Duplicate", (d) => void duplicateItem(d, "v2", "v3"));
-    s.getState().edit("Frame", (d) => setLayout(d, ["v3"], { mode: "full", crop: { track: "manual", x: 0.2, y: 0.5 } }));
+    s.getState().edit("Frame", (d) => setLayout(d, ["v3"], { mode: "full", crop: { track: "manual", x: 0.2, y: 0.5 }, regions: null, split: 0.5 }));
     const items = mainTrack(s.getState().doc).items;
     expect(items.map((i) => [i.id, i.sourceIn, i.sourceOut, i.start])).toEqual([["v1", 10, 14, 0], ["v2", 14, 20, 4], ["v3", 14, 20, 10]]);
     expect(items[2].layout.crop.x).toBe(0.2);

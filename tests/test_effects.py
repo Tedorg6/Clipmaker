@@ -33,6 +33,7 @@ CASES = [
     EffectRef(id="bw-pop", start=1.5),
     EffectRef(id="mirror", start=1, params={"length": 2}),
     EffectRef(id="vignette-pulse", start=0.5, params={"amount": 90, "every": 0.5}),
+    EffectRef(id="punch-in", start=1.6, params={"amount": 20, "length": 1.2}),
     EffectRef(id="shake", start=0, enabled=False),
 ]
 MOMENTS = [n / FPS for n in (0, 6, 12, 15, 24, 30, 45, 52, 60, 61, 75, 90, 102, 105, 119)]

@@ -13,7 +13,7 @@ import pytest
 from backend.services import fonts
 from backend.timeline import overlays as ov
 from backend.timeline.document import (
-    Animation, Animations, ShapeItem, StickerItem, TextItem, TextStyle, Transform,
+    Animation, Animations, Keyframe, ShapeItem, StickerItem, TextItem, TextStyle, Transform,
 )
 
 FIXTURE = Path(__file__).parent / "golden" / "overlay_cases.json"
@@ -58,6 +58,15 @@ MOTION_CASES = [
     ("typewriter", dict(start=0.5, duration=3.0), anim(("typewriter", 1.0)), 9),
     ("bounce", dict(start=0.0, duration=2.3), anim(("fade", 0.2), loop=("bounce", 0.8)), 0),
     ("wiggle", dict(start=1.0, duration=2.0, transform=Transform(rotation=-4, opacity=0.8)), anim(("slide-up", 0.4), loop=("wiggle", 0.6)), 0),
+    ("keyframes", dict(start=0.5, duration=3.0, transform=Transform(x=0.3, y=0.6, scale=1.2), keyframes={
+        "x": [Keyframe(t=0, v=0.3, ease="out"), Keyframe(t=1.2, v=0.7)],
+        "y": [Keyframe(t=0.5, v=0.6, ease="inOut"), Keyframe(t=1.5, v=0.4)],
+        "scale": [Keyframe(t=0.2, v=1.2, ease="bounce"), Keyframe(t=1.0, v=2.0, ease="inOut"), Keyframe(t=2.5, v=1.0)],
+        "rotation": [Keyframe(t=0, v=0, ease="in"), Keyframe(t=2, v=30)],
+        "opacity": [Keyframe(t=1, v=1), Keyframe(t=3, v=0.2)]}), anim(("fade", 0.3)), 0),
+    ("keyframes-under-animation", dict(start=0.0, duration=2.0, transform=Transform(rotation=10), keyframes={
+        "rotation": [Keyframe(t=0.4, v=-20, ease="out"), Keyframe(t=1.6, v=20)],
+        "x": [Keyframe(t=1, v=0.5)]}), anim(("pop", 0.3), ("slide-left-out", 0.4), loop=("wiggle", 0.6)), 0),
 ]
 
 
@@ -96,7 +105,9 @@ def build_cases() -> dict:
         probes = [mo.start + f * (mo.end - mo.start) for f in (0.0, 0.07, 0.31, 0.5, 0.77, 0.99)]
         out["motion"].append({
             "name": name, "item": {"start": item.start, "duration": item.duration,
-                                   "transform": {"rotation": item.transform.rotation, "opacity": item.transform.opacity},
+                                   "transform": {"x": item.transform.x, "y": item.transform.y, "scale": item.transform.scale,
+                                                 "rotation": item.transform.rotation, "opacity": item.transform.opacity},
+                                   "keyframes": {c: [k.model_dump() for k in ks] for c, ks in item.keyframes.items()},
                                    "animation": {"in": animations.in_.model_dump() if animations.in_ else None,
                                                  "out": animations.out.model_dump() if animations.out else None,
                                                  "loop": animations.loop.model_dump() if animations.loop else None}},

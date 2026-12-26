@@ -98,7 +98,7 @@ test("upload a file and edit a clip in the editor", async ({ page, request }) =>
 
   // The list of changes goes back to any step.
   await page.getByRole("button", { name: "History", exact: true }).click();
-  await expect(page.getByText("Framing: Whole picture", { exact: false })).toBeVisible();
+  await expect(page.getByText("Layout: Whole picture", { exact: false })).toBeVisible();
   await expectAccessible(page, "Editor, history");
 
   // Changes that couldn't be saved (the computer lost its power, say) come back next time.

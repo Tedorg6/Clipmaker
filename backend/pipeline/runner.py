@@ -740,7 +740,8 @@ def noise_floor_of(src: Path, doc, cancel: proc.CancelToken = proc.NEVER) -> flo
 
     if doc.voice.clean <= 0:
         return audio.NOISE_FLOOR
-    return probe.noise_floor(src, [(it.source_in, it.source_out) for it in doc.main().items], cancel=cancel)
+    return probe.noise_floor(src, [(it.source_in, it.source_out) for it in doc.main().items if it.asset_id == "src"] or [(0.0, 10.0)],
+                             cancel=cancel)
 
 
 def make_clip(clip_id: int, pdir: Path, media: MediaInfo, transcript: Transcript,
@@ -760,20 +761,30 @@ def make_clip(clip_id: int, pdir: Path, media: MediaInfo, transcript: Transcript
         progress(0.02, True)
         sig = load_signals(pdir)
         items = doc.main().items
+        with db.db() as conn:
+            found = assets.resolve(conn, doc, clip["project_id"])
+        files = {"src": src, **found.files}
+        # Imported videos (more pieces of the edit, insets) are read here; the project's own video already was.
+        medias = {"src": media}
+        for key, ref in doc.assets.items():
+            if ref.kind == "video" and key != "src" and key in files:
+                medias[key] = probe.probe(files[key])
         plans: dict[str, CropPlan] = {}
         for n, it in enumerate(items):
+            if it.asset_id not in medias:
+                raise ClipMakerError("source_missing", "a video this edit uses has been removed")
             mode, manual = migrate.framing_of(it.layout)
+            own = it.asset_id == "src"
             plans[it.id] = framing.plan_crop(
-                src, media, it.source_in, it.source_out, out_w, out_h, mode=mode, manual=manual, cancel=cancel,
-                preview=pdir / "preview" / "preview.mp4", scene_cuts=sig.scene_cuts if sig else None,
+                files[it.asset_id], medias[it.asset_id], it.source_in, it.source_out, out_w, out_h, mode=mode, manual=manual,
+                cancel=cancel, preview=pdir / "preview" / "preview.mp4" if own else assets.preview_of(files[it.asset_id]),
+                scene_cuts=sig.scene_cuts if sig and own else None,
             )
             progress(0.02 + 0.23 * (n + 1) / len(items), n + 1 < len(items))
         temp = pdir / "temp" / f"clip{clip_id}"
         shutil.rmtree(temp, ignore_errors=True)
         temp.mkdir(parents=True, exist_ok=True)
-        with db.db() as conn:
-            found = assets.resolve(conn, doc, clip["project_id"])
-        ctx = compiler.Context(files={"src": src, **found.files}, media={"src": media}, plans=plans, transcript=transcript,
+        ctx = compiler.Context(files=files, media=medias, plans=plans, transcript=transcript,
                                ffmpeg_major=compiler.ffmpeg_major(ffmpeg.tools().version), tonemap=probe.tonemap_filter(),
                                has_eq=ffmpeg.has_filter("eq"), fonts=found.fonts, image_sizes=found.sizes,
                                noise_floor=noise_floor_of(src, doc, cancel))

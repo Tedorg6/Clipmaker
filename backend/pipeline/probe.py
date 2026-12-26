@@ -122,6 +122,32 @@ def make_preview(src: Path, dst: Path, media: MediaInfo, cancel: proc.CancelToke
     tmp.replace(dst)
 
 
+def make_reversed(proxy: Path, dst: Path, start: float, end: float, has_audio: bool,
+                  cancel: proc.CancelToken = proc.NEVER) -> None:
+    """start..end of a light copy, played backwards, for the editor's preview of a reversed piece. Turned around
+    a couple of seconds at a time (each part its own input), so it never holds the whole part in memory."""
+    from backend.timeline.motion_export import chunks
+
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dst.with_name(dst.stem + ".part.mp4")
+    parts = chunks(end - start, 30.0)
+    args: list[str] = []
+    graph = []
+    for i, (a, b) in enumerate(parts):
+        args += ["-ss", f"{start + a:.3f}", "-t", f"{b - a:.3f}", "-i", str(proxy)]
+        graph.append(f"[{i}:v:0]setpts=PTS-STARTPTS,reverse[r{i}]")
+    graph.append("".join(f"[r{i}]" for i in reversed(range(len(parts)))) + f"concat=n={len(parts)}:v=1:a=0,format=yuv420p[v]")
+    maps = ["-map", "[v]"]
+    if has_audio:
+        args += ["-ss", f"{start:.3f}", "-t", f"{end - start:.3f}", "-i", str(proxy)]
+        graph.append(f"[{len(parts)}:a:0]areverse[a]")
+        maps += ["-map", "[a]", "-c:a", "aac", "-b:a", "96k"]
+    args += ["-filter_complex", ";".join(graph), *maps, "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
+             "-force_key_frames", "expr:gte(t,n_forced*1)", "-pix_fmt", "yuv420p", "-movflags", "+faststart", str(tmp)]
+    ffmpeg.run_ffmpeg(args, cancel=cancel, duration=end - start)
+    tmp.replace(dst)
+
+
 def extract_audio(src: Path, dst: Path, start: float = 0.0, end: Optional[float] = None,
                   cancel: proc.CancelToken = proc.NEVER) -> None:
     """16 kHz mono audio, the format the listening model wants."""

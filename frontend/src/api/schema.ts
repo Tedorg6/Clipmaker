@@ -45,6 +45,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/assets/video": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Import Video
+         * @description Import a video into a project, for an inset or as more pieces of the edit (the raw file as the request
+         *     body, written straight to disk). It is checked, and given a light copy the editor plays.
+         */
+        post: operations["import_video_api_assets_video_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assets/{asset_id}": {
         parameters: {
             query?: never;
@@ -114,6 +135,26 @@ export interface paths {
         get: operations["asset_sound_api_assets__asset_id__sound_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/assets/{asset_id}/still": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Still Video
+         * @description A picture made into a video of it standing still (20 seconds, to trim), to use as a piece of the edit.
+         */
+        post: operations["still_video_api_assets__asset_id__still_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -238,6 +279,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clips/{clip_id}/emphasis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Emphasis
+         * @description Words to punch in on, for review in the editor: the loudest ones, or the AI's choice when asked and a
+         *     key is saved (it costs a little on the user's Anthropic account).
+         */
+        post: operations["emphasis_api_clips__clip_id__emphasis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clips/{clip_id}/framing-preview": {
         parameters: {
             query?: never;
@@ -289,6 +351,26 @@ export interface paths {
         put?: never;
         /** Render Clip */
         post: operations["render_clip_api_clips__clip_id__render_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/reversed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reversed Preview
+         * @description A light copy of start..end played backwards, for the preview of a reversed piece (made once, then kept).
+         */
+        post: operations["reversed_preview_api_clips__clip_id__reversed_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1050,6 +1132,11 @@ export interface components {
              */
             family: string;
             /**
+             * Has Audio
+             * @default false
+             */
+            has_audio: boolean;
+            /**
              * Height
              * @default 0
              */
@@ -1060,7 +1147,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "image" | "font" | "audio";
+            kind: "image" | "font" | "audio" | "video";
             /** License Note */
             license_note: string;
             /** Name */
@@ -1891,6 +1978,54 @@ export interface components {
             /** Word */
             word: number;
         };
+        /** EmphasisOut */
+        EmphasisOut: {
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "loudness" | "ai";
+            /** Spots */
+            spots: components["schemas"]["EmphasisSpot"][];
+        };
+        /** EmphasisRequest */
+        EmphasisRequest: {
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+            /**
+             * Use Ai
+             * @default false
+             */
+            use_ai?: boolean;
+        };
+        /** EmphasisSpot */
+        EmphasisSpot: {
+            /** End */
+            end: number;
+            /** I */
+            i: number;
+            /**
+             * Lift
+             * @default 0
+             */
+            lift: number;
+            /** T */
+            t: number;
+            /** Text */
+            text: string;
+        };
         /**
          * FontMetricsOut
          * @description What the preview needs to wrap text exactly as the export does.
@@ -1919,6 +2054,8 @@ export interface components {
         };
         /** FramingPreviewRequest */
         FramingPreviewRequest: {
+            /** Asset Id */
+            asset_id?: number | null;
             /** End */
             end: number;
             /**
@@ -2097,6 +2234,10 @@ export interface components {
          * Layout
          * @description How the picture fills the frame. "auto" lets the app choose per shot (crop to the speaker, both
          *     people stacked, or the whole picture over a blurred copy), which is what clips get at first.
+         *
+         *     "split" stacks two parts of the source, "side" puts them side by side. With `regions` (the first on top
+         *     or on the left) those two parts are exactly where I put them, as in Facecam + gameplay; without, a split
+         *     follows the two people the face finder sees. `split` is the first part's share of the frame.
          */
         Layout: {
             crop?: components["schemas"]["Crop"];
@@ -2105,7 +2246,14 @@ export interface components {
              * @default auto
              * @enum {string}
              */
-            mode?: "auto" | "full" | "fit" | "split";
+            mode?: "auto" | "full" | "fit" | "split" | "side";
+            /** Regions */
+            regions?: components["schemas"]["Region"][] | null;
+            /**
+             * Split
+             * @default 0.5
+             */
+            split?: number;
         };
         /** LengthEstimate */
         LengthEstimate: {
@@ -2286,6 +2434,40 @@ export interface components {
             name?: string;
         };
         /**
+         * Pip
+         * @description An inset picture (picture in picture): a part of the source, or another video, in a box. Where it
+         *     sits and how big it is come from the item's transform (centre and scale); `width` is the box's width
+         *     as a share of the canvas width at scale 1.
+         */
+        Pip: {
+            /**
+             * Bordercolor
+             * @default #FFFFFF
+             */
+            borderColor?: string;
+            /**
+             * Borderwidth
+             * @default 0
+             */
+            borderWidth?: number;
+            /**
+             * Radius
+             * @default 28
+             */
+            radius?: number;
+            region?: components["schemas"]["Region"] | null;
+            /**
+             * Shadow
+             * @default true
+             */
+            shadow?: boolean;
+            /**
+             * Width
+             * @default 0.38
+             */
+            width?: number;
+        };
+        /**
          * ProgressItem
          * @description A thin bar along the top or bottom edge that fills from left to right while the item shows.
          */
@@ -2454,6 +2636,20 @@ export interface components {
             /** Count */
             count?: "auto" | number | null;
         };
+        /**
+         * Region
+         * @description A part of the source picture, as fractions of its width and height (x, y: the top left corner).
+         */
+        Region: {
+            /** H */
+            h: number;
+            /** W */
+            w: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** RegistryEntry */
         RegistryEntry: {
             /**
@@ -2494,6 +2690,20 @@ export interface components {
         RenameRequest: {
             /** Title */
             title: string;
+        };
+        /** ReversedOut */
+        ReversedOut: {
+            /** Url */
+            url: string;
+        };
+        /** ReversedRequest */
+        ReversedRequest: {
+            /** Asset Id */
+            asset_id?: number | null;
+            /** End */
+            end: number;
+            /** Start */
+            start: number;
         };
         /** Sentence */
         Sentence: {
@@ -3137,6 +3347,11 @@ export interface components {
              * @default 0
              */
             fadeOut?: number;
+            /**
+             * Freeze
+             * @default false
+             */
+            freeze?: boolean;
             /** Id */
             id: string;
             /**
@@ -3144,6 +3359,10 @@ export interface components {
              * @default true
              */
             keepPitch?: boolean;
+            /** Keyframes */
+            keyframes?: {
+                [key: string]: components["schemas"]["Keyframe"][];
+            };
             layout?: components["schemas"]["Layout"];
             look?: components["schemas"]["Look"] | null;
             /**
@@ -3151,6 +3370,12 @@ export interface components {
              * @default false
              */
             muted?: boolean;
+            pip?: components["schemas"]["Pip"] | null;
+            /**
+             * Reverse
+             * @default false
+             */
+            reverse?: boolean;
             /** Sourcein */
             sourceIn: number;
             /** Sourceout */
@@ -3162,6 +3387,7 @@ export interface components {
             speed?: number;
             /** Start */
             start: number;
+            transform?: components["schemas"]["Transform"];
             transitionOut?: components["schemas"]["Transition"] | null;
             /**
              * Type
@@ -3298,7 +3524,7 @@ export interface operations {
         parameters: {
             query: {
                 project_id: number;
-                kind?: ("image" | "font" | "audio") | null;
+                kind?: ("image" | "font" | "audio" | "video") | null;
             };
             header?: never;
             path?: never;
@@ -3331,6 +3557,38 @@ export interface operations {
             query: {
                 project_id: number;
                 kind: "image" | "font" | "audio";
+                filename: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    import_video_api_assets_video_post: {
+        parameters: {
+            query: {
+                project_id: number;
                 filename: string;
             };
             header?: never;
@@ -3474,6 +3732,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SoundOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    still_video_api_assets__asset_id__still_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                asset_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetOut"];
                 };
             };
             /** @description Validation Error */
@@ -3771,6 +4060,41 @@ export interface operations {
             };
         };
     };
+    emphasis_api_clips__clip_id__emphasis_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmphasisRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmphasisOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     framing_preview_api_clips__clip_id__framing_preview_post: {
         parameters: {
             query?: never;
@@ -3855,6 +4179,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClipOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reversed_preview_api_clips__clip_id__reversed_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReversedRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReversedOut"];
                 };
             };
             /** @description Validation Error */

@@ -3,7 +3,7 @@
 // and beats of the music and sounds added to the clip.
 import { useEffect, useMemo, useState } from "react";
 import { api, type BuiltinSound, type ProjectDetail, type WindowWord } from "../api/client";
-import { mainTrack, type Doc } from "./doc";
+import { mainTrack, speaks, type Doc } from "./doc";
 
 export type StripInfo = { interval: number; tile_w: number; tile_h: number; cols: number; rows: number; count: number; sheets: string[] };
 export type Wave = { step: number; peaks: number[] };
@@ -83,6 +83,7 @@ export function useWords(project: ProjectDetail, doc: Doc): Words | null {
 export function wordEdges(doc: Doc, words: WindowWord[]): number[] {
   const out: number[] = [];
   for (const it of mainTrack(doc).items) {
+    if (!speaks(it)) continue;
     for (const w of words) {
       const mid = (w.start + w.end) / 2;
       if (mid < it.sourceIn || mid > it.sourceOut) continue;
@@ -151,4 +152,45 @@ export function useSoundInfo(doc: Doc, wave: Wave | null, sourceDuration: number
     };
   }, [ids, wave, sourceDuration]); // eslint-disable-line react-hooks/exhaustive-deps
   return infos;
+}
+
+// --- reversed pieces -----------------------------------------------------------------------------------------
+
+const reversedCopies = new Map<string, string>(); // what was asked for -> the copy's address
+const reversedAsked = new Set<string>();
+const reversedWanted = new Map<string, { key: string; timer: ReturnType<typeof setTimeout> }>(); // per piece
+const reversedListeners = new Set<() => void>();
+
+/** Called when a reversed copy becomes ready. */
+export function onReversedReady(fn: () => void): () => void {
+  reversedListeners.add(fn);
+  return () => void reversedListeners.delete(fn);
+}
+
+/**
+ * The light copy of a reversed piece's part, played backwards (made by the server, kept), or null until it is
+ * ready. A piece being trimmed asks for a new part with every move: only the part it still wants half a second
+ * later is made.
+ */
+export function reversedUrl(clipId: number, pieceId: string, libraryId: number | null, start: number, end: number): string | null {
+  const key = `${clipId}|${libraryId ?? "src"}|${start.toFixed(3)}|${end.toFixed(3)}`;
+  const ready = reversedCopies.get(key);
+  if (ready) return ready;
+  if (reversedAsked.has(key)) return null;
+  const was = reversedWanted.get(pieceId);
+  if (was?.key === key) return null;
+  if (was) clearTimeout(was.timer);
+  const timer = setTimeout(() => {
+    reversedWanted.delete(pieceId);
+    reversedAsked.add(key);
+    api
+      .reversed(clipId, start, end, libraryId)
+      .then((r) => {
+        reversedCopies.set(key, r.url);
+        for (const fn of reversedListeners) fn();
+      })
+      .catch(() => setTimeout(() => reversedAsked.delete(key), 5000)); // try again a little later
+  }, 500);
+  reversedWanted.set(pieceId, { key, timer });
+  return null;
 }
