@@ -332,6 +332,7 @@ class CaptionStyleDoc(Doc):
     preset: Literal["bold", "clean", "box", "pop", "karaoke", "typewriter", "minimal", "none"] = "bold"
     text_color: str = Field("#FFFFFF", pattern=HEX)
     highlight_color: str = Field("#FFD60A", pattern=HEX)
+    keyword_color: str = Field("#4ADE80", pattern=HEX)  # the key words (CaptionsTrack.keywords) when not being said
     size: float = Field(1.0, ge=0.6, le=1.6)
     position: Literal["low", "middle", "high"] = "low"
     uppercase: bool = True
@@ -419,6 +420,7 @@ class CaptionsTrack(TrackBase):
     breaks: list[int] = Field(default_factory=list)  # words that always start a new caption
     joins: list[int] = Field(default_factory=list)  # words that never start one
     emoji: dict[str, str] = Field(default_factory=dict)  # word index -> emoji shown above its caption from that word on
+    keywords: list[Annotated[int, Field(ge=0)]] = Field(default_factory=list)  # words shown in the keyword colour
 
     @field_validator("word_edits", "word_times", "emoji")
     @classmethod
@@ -469,6 +471,7 @@ class TimelineDoc(Doc):
     tracks: list[Track]
     markers: list[Marker] = Field(default_factory=list)
     voice: Voice = Field(default_factory=Voice)
+    jump_zoom: bool = False  # every other piece of the main track 8% bigger, so each cut changes the size
 
     @model_validator(mode="after")
     def _check(self) -> "TimelineDoc":

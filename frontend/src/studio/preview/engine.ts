@@ -9,7 +9,7 @@ import { itemDuration, itemEnd, mainTrack, type Doc, type VideoItem, type VideoT
 import { placedByHand } from "../framing";
 import { cover as coverOf, gradientRows, slots as slotsOf } from "../layouts";
 import { at as keyAt, motion } from "../overlays";
-import { frameValues } from "../effects";
+import { frameValues, jumpEffects } from "../effects";
 import { blurSigma, changesColour, GRAIN_FRAMES, grainAmp, grainNoise, grainSize, lut, LUT_SIZE, sharpenWeight, vignetteAngle } from "../grade";
 import { activeAt, sourceTimeAt } from "../ops";
 import { Compositor, type Rect, type Target } from "./gl";
@@ -506,7 +506,8 @@ export class PreviewEngine {
     const adjust = (it.adjust ?? {}) as Record<string, number>;
     const look = it.look?.id ?? null;
     const strength = it.look?.strength ?? 0;
-    const effects = (it.effects ?? []).filter((e) => e.enabled !== false);
+    const main = mainTrack(doc).items;
+    const effects = jumpEffects(!!doc.jumpZoom && main.includes(it), main.indexOf(it), (it.effects ?? []).filter((e) => e.enabled !== false));
     if (this.original) return framed;
     let cur = framed;
     let flip = 0;

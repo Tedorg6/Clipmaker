@@ -345,6 +345,52 @@ The user said "just go" to every recommended answer, so these are decided:
   in is placed first among the transitions so its outgoing piece fills the frame: its middle frame is a
   single enlarged pixel, which on a "fit" piece can land on a bar edge.
 
+## Smart tools (brief section 5.6, milestone 11)
+
+- **Where:** `pipeline/smart.py` (the logic, no web), `api/smart.py` (routes `POST /api/clips/{id}/find-fillers`,
+  `/find-pauses`, `/fit-length`, `/keywords`, `/hook-titles`, each taking the editor's current document), and
+  the Smart drawer `studio/SmartDrawer.tsx`; key words also in `CaptionsPanel.tsx` (`KeyWordHighlights`) and
+  `TranscriptDrawer.tsx` (the **Key word** button). The routes work on the clip's words as they are on the
+  timeline (`compiler.word_spans`, source pieces only), with the captions' word fixes for anything shown or
+  sent to the AI. Nothing changes the document on the server: the editor applies what you keep as one edit
+  (one Undo), through `caption-ops.cutWordNumbers`, `cutSentences` and `cutSource`.
+- **Filler words:** a fixed list of sounds (um, uh, er, ah, hmm and spellings) plus stumbles: a run of one
+  to three words said again straight away (the first saying goes), unless the word is doubled on purpose
+  ("very very", "no no", "bye bye"), the gap is over 1.2 s, or a sentence ended between them. "Like" and
+  "so" are never found. Whisper drops "um" and "uh" unless prompted, so English transcription passes a
+  short `FILLER_PROMPT` as `initial_prompt` (the language is detected first when not given). On the test
+  speech, which has no fillers, the transcript is word for word the same with and without it.
+- **Pauses:** measured on the sound of the preview copy, in 20 ms windows: quiet is 20 dB under the speech
+  level of the clip. Within a piece the silence keeps `NATURAL_GAP` (0.25 s) split either side; across a cut
+  the tail of one piece and the head of the next are cut so the pause comes out as one natural gap; the
+  start keeps a 0.1 s lead-in and the end a 0.3 s tail. A soft word the transcript missed still counts as
+  sound, so it isn't cut.
+- **Fit to length:** sentences come from the transcript's sentences; each "saves" the time from its start to
+  the next sentence's start. The first (hook) and last (payoff) are fixed. Free choice
+  (`fit_free`): each sentence is worth its score (`sentence_score`: the free picker's hook, insight, how-to,
+  story, reaction and funny cues, numbers, minus filler and very short sentences) for every second it lasts,
+  and the sentences kept are the set worth most that fits the target, an exact 0/1 knapsack on a 0.1 s grid
+  (so a long sentence isn't dropped when a short one is enough). Auto: over a minute comes down to 60 s;
+  otherwise only sentences scoring under 0.9 go, keeping at least 20 s. The AI's choice (`fit_ai`) is checked:
+  only numbers that were sent and aren't the hook or payoff count. A sentence is cut from its first word to
+  just before the next sentence (`sentenceSpan`), so the next one follows on naturally.
+- **Key words:** `captions.keywords` lists transcript word numbers; `style.keywordColor` (default #4ADE80)
+  colours them. The layout gives timeline word numbers (`CaptionLayout.keywords`). Export: in plain styles a
+  key word is `{\1c key}word{\1c primary}`; in karaoke the waiting colour (`\2c`) is the key colour. The
+  active word now resets with explicit `{\1c primary\fscx100\fscy100}` instead of `{\r}` (which also
+  reset the group's own size), so the goldens changed only by that tag. Free picks (`guess_keywords`):
+  numbers first, then nouns after a determiner, names (capitals mid-sentence) and noun endings, at most one
+  every 2.5 s. The AI also offers emoji, which must be among the app's own.
+- **Jump-cut zoom:** `doc.jumpZoom` adds a hidden effect `jump-zoom` (8%, constant) in front of the effects of
+  every other main piece (`jump_effects` in `effects.py`, `jumpEffects` in `effects.ts`); it isn't in the
+  Effects drawer, and a document that names it directly is refused.
+- **AI helpers:** `select_ai._request(..., field=None)` returns the whole parsed answer. Hook titles have
+  hashtags and quotes taken off and are at most 70 characters. Costs shown before a request come from
+  `studio/ai.ts` (`estimate(tokensIn, tokensOut)` at the chosen model's prices), the same for punch-ins.
+- **Tests:** `tests/test_smart.py` (fillers, pauses on made sound, fit choices, key words, titles, the ASS
+  output, every route), `studio/layers.test.ts` ("smart tools"), and `e2e/smart.spec.ts` (the drawer end
+  to end, then preview against export for key words in bold and karaoke, and the jump-cut zoom).
+
 ## Rules (from the brief, section 16)
 
 - Working software over impressive code. No placeholders, fake data, TODO stubs or buttons that do

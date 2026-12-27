@@ -21,7 +21,16 @@ export const EFFECT_PARAMS: Record<string, Param[]> = {
   "bw-pop": [LEN(1.0)],
   mirror: [LEN(0)],
   "vignette-pulse": [P("amount", 80, 10, 100), P("every", 0.6, 0.2, 2), LEN(2.0)],
+  // Not in the Effects list: the clip's "Jump-cut zoom" switch puts it on every other piece (jumpEffects).
+  "jump-zoom": [P("amount", 8, 2, 20), LEN(0)],
 };
+
+/** A piece's effects with the jump-cut zoom first when it's on: pieces 2, 4, 6... (index 1, 3, 5...) are 8%
+ * bigger, so the picture changes size at every cut. Matches jump_effects in backend/timeline/effects.py. */
+export function jumpEffects(on: boolean, index: number, effects: EffectRef[]): EffectRef[] {
+  if (!on || index < 0 || index % 2 === 0) return effects;
+  return [{ id: "jump-zoom", start: 0, params: {}, enabled: true }, ...effects];
+}
 
 export type FrameValues = {
   rect?: [number, number, number, number]; // the bigger copy: x, y, width, height
@@ -81,6 +90,7 @@ function zoom(e: EffectRef, piece: number, t: number): number {
     const x = (t - s + EPS) / num(e, "every");
     return 1 + a * (1 - (x - Math.floor(x))) ** 3;
   }
+  if (e.id === "jump-zoom") return 1 + a;
   const u = progress(e, piece, t);
   if (e.id === "punch-in") return 1 + a * Math.min(smooth(u / PUNCH_EDGE), smooth((1 - u) / PUNCH_EDGE));
   return 1 + a * (param(e, "direction") === "in" ? u : 1 - u);
@@ -106,7 +116,8 @@ export function frameValues(e: EffectRef, piece: number, w: number, h: number, t
     }
     case "zoom-pulse":
     case "slow-zoom":
-    case "punch-in": {
+    case "punch-in":
+    case "jump-zoom": {
       const z = zoom(e, piece, t);
       const sw = 2 * Math.trunc((w * z) / 2);
       const sh = 2 * Math.trunc((h * z) / 2);

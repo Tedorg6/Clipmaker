@@ -34,6 +34,7 @@ CASES = [
     EffectRef(id="mirror", start=1, params={"length": 2}),
     EffectRef(id="vignette-pulse", start=0.5, params={"amount": 90, "every": 0.5}),
     EffectRef(id="punch-in", start=1.6, params={"amount": 20, "length": 1.2}),
+    EffectRef(id="jump-zoom"),
     EffectRef(id="shake", start=0, enabled=False),
 ]
 MOMENTS = [n / FPS for n in (0, 6, 12, 15, 24, 30, 45, 52, 60, 61, 75, 90, 102, 105, 119)]
@@ -64,10 +65,29 @@ def test_windows_and_values():
     assert effects.frame_values(CASES[5], PIECE, 540, 960, 1.0)["shift"] == 6  # pixels scale with the frame
 
 
+def test_jump_cut_zoom_is_on_every_other_piece():
+    mine = [EffectRef(id="flash")]
+    assert effects.jump_effects(False, 1, mine) == mine
+    assert effects.jump_effects(True, 0, mine) == mine and effects.jump_effects(True, 2, mine) == mine
+    got = effects.jump_effects(True, 1, mine)
+    assert [e.id for e in got] == ["jump-zoom", "flash"]  # first, so the flash works on the zoomed picture
+    x, y, sw, sh = effects.frame_values(got[0], PIECE, W, H, 3.99)["rect"]
+    assert (sw, sh) == (1166, 2072) and (x, y) == (-43, -76)  # 108%, centred, the whole piece
+    doc = upgrade.load({
+        "schemaVersion": 2, "canvas": {"width": 1080, "height": 1920, "fps": 30}, "jumpZoom": True,
+        "assets": {"src": {"kind": "video", "source": "project"}},
+        "tracks": [{"id": "t-main", "kind": "video", "main": True,
+                    "items": [{"id": f"v{n}", "assetId": "src", "start": 2.0 * n, "sourceIn": 10 + 3.0 * n,
+                               "sourceOut": 12 + 3.0 * n} for n in range(3)]}]})
+    c = ctx({f"v{n}": plan(still()) for n in range(3)})
+    g = compiler.compile_export(doc, c, compiler.Encoder(["-c:v", "libx264"])).graph
+    assert "[fs1_0]scale=w='2*trunc(1080*1.08/2)'" in g and "[fs0_0]" not in g and "[fs2_0]" not in g
+
+
 def test_export_steps_are_named_and_files_written():
     doc = single(look={"id": "film", "strength": 0.6},
                  adjust={"contrast": 0.2, "sharpness": 0.5, "blur": 0.1, "vignette": 0.5, "grain": 0.4},
-                 effects=[e.model_dump(by_alias=True) for e in CASES[:-1]])
+                 effects=[e.model_dump(by_alias=True) for e in CASES[:-1] if e.id != "jump-zoom"])
     c = ctx({"v1": plan(still())})
     cmd = compiler.compile_export(doc, c, compiler.Encoder(["-c:v", "libx264"]))
     g = cmd.graph
@@ -101,7 +121,7 @@ def test_a_real_export_with_every_effect(tmp_path):
              "effects": [e.model_dump(by_alias=True) for e in CASES[:5]],
              "transitionOut": {"id": "pixelate", "duration": 0.5}},
             {"id": "v2", "assetId": "src", "start": 2.5, "sourceIn": 5, "sourceOut": 7.5,
-             "effects": [e.model_dump(by_alias=True) for e in CASES[5:]]}]},
+             "effects": [e.model_dump(by_alias=True) for e in CASES[5:] if e.id != "jump-zoom"]}]},
             {"id": "t-capt", "kind": "captions", "style": {"preset": "none"}}],
     })
     plans = {i: CropPlan(src_w=640, src_h=360, crop_w=202, crop_h=360,

@@ -58,7 +58,7 @@ export type Words = { words: WindowWord[]; from: number; to: number };
 /** The transcript's words over the part of the video the clip's pieces use (plus a margin to trim into). */
 export function useWords(project: ProjectDetail, doc: Doc): Words | null {
   const hasSpeech = project.has_transcript && !project.no_speech;
-  const items = mainTrack(doc).items;
+  const items = mainTrack(doc).items.filter((i) => i.assetId === "src");
   const lo = Math.min(...items.map((i) => i.sourceIn));
   const hi = Math.max(...items.map((i) => i.sourceOut));
   const [words, setWords] = useState<Words | null>(null);

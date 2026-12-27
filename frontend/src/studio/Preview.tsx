@@ -26,7 +26,7 @@ export function captionStyleOf(doc: Doc): CaptionStyle {
   if (!t || t.hidden) return { preset: "none" };
   const s = t.style;
   return {
-    preset: s.preset, text_color: s.textColor, highlight_color: s.highlightColor, size: s.size, position: s.position, uppercase: s.uppercase,
+    preset: s.preset, text_color: s.textColor, highlight_color: s.highlightColor, keyword_color: s.keywordColor, size: s.size, position: s.position, uppercase: s.uppercase,
     font: s.font, outline: s.outline, outline_color: s.outlineColor, background: s.background, background_opacity: s.backgroundOpacity,
     y: s.y, words_per_group: s.wordsPerGroup,
   };

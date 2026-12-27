@@ -16,6 +16,7 @@ export function doc(...items: VideoItem[]): Doc {
     tracks: [{ id: "t-main", kind: "video", main: true, name: "Video", hidden: false, locked: false, muted: false, items }],
     voice: { clean: 0 },
     markers: [],
+    jumpZoom: false,
   };
   relayout(d);
   return d;

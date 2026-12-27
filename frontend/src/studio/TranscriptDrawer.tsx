@@ -1,11 +1,12 @@
 // Edit by text: the words of the clip in the order they were said. Select words (click, then Shift-click or
 // drag to the last one) and press Delete to cut them out of the video; cut words stay in the list, struck
-// through, so they can be brought back.
+// through, so they can be brought back. Selected words can also be marked as key words (shown in the key word
+// colour in the captions).
 import { useMemo, useRef, useState, type KeyboardEvent } from "react";
 import type { WindowWord } from "../api/client";
 import { Button, toast } from "../ui";
 import { clipWords, cutSource, isKept, restoreSource, spanOf } from "./caption-ops";
-import { mainTrack } from "./doc";
+import { captionsTrack, mainTrack, speaks } from "./doc";
 import { timelineTimeOf } from "./ops";
 import type { PreviewEngine } from "./preview/engine";
 import { useEditor, type EditorStore } from "./store";
@@ -27,10 +28,25 @@ export default function TranscriptDrawer({ store, engine, words, hasSpeech }: { 
   const selKept = range ? kept.slice(range[0], range[1] + 1) : [];
   const anyKept = selKept.some(Boolean);
   const anyCut = selKept.some((k) => !k);
+  const track = captionsTrack(doc);
+  const keySet = new Set(track?.keywords ?? []);
+  const selHeard = range ? list.slice(range[0], range[1] + 1).filter((_, j) => kept[range[0] + j]) : [];
+  const allKey = selHeard.length > 0 && selHeard.every((w) => keySet.has(w.i));
+
+  const markKey = () => {
+    const ids = selHeard.map((w) => w.i);
+    const n = ids.length;
+    const label = allKey ? (n === 1 ? "Unmarked a key word" : `Unmarked ${n} key words`) : n === 1 ? "Marked a key word" : `Marked ${n} key words`;
+    store.getState().edit(label, (d) => {
+      const t = captionsTrack(d);
+      if (!t) return;
+      t.keywords = allKey ? t.keywords.filter((k) => !ids.includes(k)) : [...new Set([...t.keywords, ...ids])].sort((a, b) => a - b);
+    });
+  };
 
   const seekTo = (w: WindowWord) => {
     if (!engine) return;
-    const it = mainTrack(store.getState().doc).items.find((i) => w.start >= i.sourceIn - 0.01 && w.start <= i.sourceOut);
+    const it = mainTrack(store.getState().doc).items.find((i) => speaks(i) && w.start >= i.sourceIn - 0.01 && w.start <= i.sourceOut);
     if (it) {
       engine.pause();
       engine.seek(Math.max(0, timelineTimeOf(it, Math.max(w.start, it.sourceIn))));
@@ -111,7 +127,7 @@ export default function TranscriptDrawer({ store, engine, words, hasSpeech }: { 
             key={w.i}
             role="option"
             aria-selected={inSel(k)}
-            aria-label={kept[k] ? w.text.trim() : `${w.text.trim()}, cut`}
+            aria-label={kept[k] ? `${w.text.trim()}${keySet.has(w.i) ? ", key word" : ""}` : `${w.text.trim()}, cut`}
             onPointerDown={(e) => {
               if (e.button !== 0) return;
               box.current?.focus({ preventScroll: true });
@@ -124,7 +140,7 @@ export default function TranscriptDrawer({ store, engine, words, hasSpeech }: { 
               dragging.current = true;
             }}
             onPointerEnter={() => dragging.current && anchor.current !== null && setSel([anchor.current, k])}
-            className={`mr-1 inline-block cursor-pointer rounded-sm px-0.5 leading-7 ${inSel(k) ? "bg-amber-fill text-amber-ink" : "hover:bg-raised"} ${kept[k] ? "" : "text-muted line-through"}`}
+            className={`mr-1 inline-block cursor-pointer rounded-sm px-0.5 leading-7 ${inSel(k) ? "bg-amber-fill text-amber-ink" : "hover:bg-raised"} ${kept[k] ? (keySet.has(w.i) ? "font-bold underline decoration-amber decoration-2 underline-offset-4" : "") : "text-muted line-through"}`}
           >
             {w.text.trim()}
           </span>
@@ -134,6 +150,7 @@ export default function TranscriptDrawer({ store, engine, words, hasSpeech }: { 
         <div className="mt-3 flex flex-wrap gap-2">
           {anyKept && <Button size="sm" variant="primary" onClick={cut}>Cut {range[1] - range[0] + 1 === 1 ? "this word" : "these words"}</Button>}
           {anyCut && <Button size="sm" onClick={bringBack}>Bring back</Button>}
+          {track && selHeard.length > 0 && <Button size="sm" onClick={markKey}>{allKey ? "Not a key word" : "Key word"}</Button>}
           <Button size="sm" variant="quiet" onClick={() => setSel(null)}>Clear</Button>
         </div>
       )}

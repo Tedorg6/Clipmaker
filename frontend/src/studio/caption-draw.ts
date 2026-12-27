@@ -4,7 +4,8 @@
 // - each line is as tall as the font's ascent plus descent at its biggest word (a word that pops makes its
 //   line taller), the lines stack up from the bottom margin (or down from the top, or around the middle), and
 //   each line is centred between the side margins;
-// - the spoken word takes the highlight colour and the pop size; the space before it doesn't;
+// - the spoken word takes the highlight colour and the pop size; the space before it doesn't; the key words
+//   take the keyword colour when they aren't being said (in karaoke: until they fill);
 // - typewriter: the words not yet spoken (and the space before the first of them) keep their room but aren't
 //   drawn; karaoke: each word fills from the left edge of its ink to the right edge, on libass's own clock
 //   (centiseconds counted from the caption's start);
@@ -12,7 +13,7 @@
 //   right, half see-through) and the box (one rectangle per line, the outline's width around the line's full
 //   height) are each drawn as one shape, so where pieces overlap they don't get darker.
 import type { CaptionLayout, CaptionStyle } from "../api/client";
-import { CAPTION_HIGHLIGHT_DEFAULT, CAPTION_TEXT_DEFAULT, VIDEO_BLACK } from "../content/colors";
+import { CAPTION_HIGHLIGHT_DEFAULT, CAPTION_KEYWORD_DEFAULT, CAPTION_TEXT_DEFAULT, VIDEO_BLACK } from "../content/colors";
 import { blit, scratchFor } from "./overlay-draw";
 
 const SHADOW_OPACITY = 1 - 0x80 / 255; // the export's shadow colour is &H80000000
@@ -97,6 +98,8 @@ export function drawCaptions(ctx: CanvasRenderingContext2D, lay: CaptionLayout, 
   const joiner = joinerFor(lay.font_family);
   const primary = style.text_color ?? CAPTION_TEXT_DEFAULT;
   const highlight = style.highlight_color ?? CAPTION_HIGHLIGHT_DEFAULT;
+  const keyColor = style.keyword_color ?? CAPTION_KEYWORD_DEFAULT;
+  const keys = new Set(lay.keywords ?? []);
   const fontFor = (scale: number) => `${lay.font_bold ? "bold " : ""}${fs * lay.em_scale * scale}px "${face}"`;
   const setup = (c: CanvasRenderingContext2D) => {
     c.setTransform(k, 0, 0, k, 0, 0);
@@ -137,7 +140,7 @@ export function drawCaptions(ctx: CanvasRenderingContext2D, lay: CaptionLayout, 
     const on = lk.mode !== "karaoke" && i === active;
     return [
       ...(n ? [{ text: joiner, scale: 1, color: primary, hidden: hiding, word: null }] : []),
-      { text: lay.texts[String(i)] ?? "", scale: on ? pop : 1, color: on ? highlight : primary, hidden: hiding, word: i },
+      { text: lay.texts[String(i)] ?? "", scale: on ? pop : 1, color: on ? highlight : keys.has(i) ? keyColor : primary, hidden: hiding, word: i },
     ];
   }), fontFor);
   const runs = lines.flatMap((l) => l.runs.map((r) => ({ r, y: l.baseline }))).filter(({ r }) => !r.hidden && r.text.trim());
@@ -186,7 +189,8 @@ export function drawCaptions(ctx: CanvasRenderingContext2D, lay: CaptionLayout, 
     const inkL = x - m.actualBoundingBoxLeft;
     const inkR = x + m.actualBoundingBoxRight;
     const edge = lay.rtl ? inkR - f * (inkR - inkL) : inkL + f * (inkR - inkL);
-    const parts: [string, number, number][] = lay.rtl ? [[primary, -FAR, edge], [highlight, edge, FAR]] : [[highlight, -FAR, edge], [primary, edge, FAR]];
+    const waiting = keys.has(r.word!) ? keyColor : primary; // a key word waits in its own colour
+    const parts: [string, number, number][] = lay.rtl ? [[waiting, -FAR, edge], [highlight, edge, FAR]] : [[highlight, -FAR, edge], [waiting, edge, FAR]];
     for (const [color, x0, x1] of parts) {
       ctx.save();
       ctx.beginPath();

@@ -10,6 +10,8 @@ export const GRADIENT_TOP = "#2B3A55";
 /** Caption defaults, matching CaptionStyle in backend/models.py. */
 export const CAPTION_TEXT_DEFAULT = "#FFFFFF";
 export const CAPTION_HIGHLIGHT_DEFAULT = "#FFD60A";
+/** Key words, when they aren't being said. */
+export const CAPTION_KEYWORD_DEFAULT = "#4ADE80";
 
 export const CAPTION_HIGHLIGHTS = [
   { value: "#FFD60A", label: "Yellow" },

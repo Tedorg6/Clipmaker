@@ -43,6 +43,11 @@ export type AssetKind = "image" | "font" | "audio";
 export type EmphasisSpot = S["EmphasisSpot"];
 export type FontMetricsOut = S["FontMetricsOut"];
 export type EmojiSuggestion = S["EmojiSuggestion"];
+export type FillerOut = S["FillerOut"];
+export type PauseOut = S["PauseOut"];
+export type FitOut = S["FitOut"];
+export type SentenceOut = S["SentenceOut"];
+export type KeywordsOut = S["KeywordsOut"];
 export type CaptionLook = S["CaptionLookOut"];
 
 export class ApiError extends Error {
@@ -159,6 +164,15 @@ export const api = {
   fontMetrics: (url: string, chars?: string) =>
     request<FontMetricsOut>("GET", chars === undefined ? url : `${url}?chars=${encodeURIComponent(chars)}`),
   captionEmoji: (id: number, document: S["TimelineDoc"]) => request<EmojiSuggestion[]>("POST", `/api/clips/${id}/caption-emoji`, { document }),
+  // Smart tools: each one only suggests, for review in the editor.
+  findFillers: (id: number, document: S["TimelineDoc"]) => request<S["FillersOut"]>("POST", `/api/clips/${id}/find-fillers`, { document }),
+  findPauses: (id: number, document: S["TimelineDoc"], minLength: number) =>
+    request<S["PausesOut"]>("POST", `/api/clips/${id}/find-pauses`, { document, min_length: minLength }),
+  fitLength: (id: number, document: S["TimelineDoc"], target: number | null, useAi: boolean) =>
+    request<S["FitOut"]>("POST", `/api/clips/${id}/fit-length`, { document, target, use_ai: useAi }),
+  keywords: (id: number, document: S["TimelineDoc"], useAi: boolean) =>
+    request<S["KeywordsOut"]>("POST", `/api/clips/${id}/keywords`, { document, use_ai: useAi }),
+  hookTitles: (id: number, document: S["TimelineDoc"]) => request<S["TitlesOut"]>("POST", `/api/clips/${id}/hook-titles`, { document }),
   captionLooks: () => request<CaptionLook[]>("GET", "/api/caption-looks"),
   saveCaptionLook: (name: string, style: Record<string, unknown>) => request<CaptionLook[]>("POST", "/api/caption-looks", { name, style }),
   deleteCaptionLook: (name: string) => request<CaptionLook[]>("DELETE", `/api/caption-looks/${encodeURIComponent(name)}`),

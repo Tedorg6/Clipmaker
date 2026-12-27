@@ -1,9 +1,10 @@
 // The inspector for the captions: the style, its font, colors, outline, box and size, where they sit (drag
-// them on the preview), how many words show at once, emoji above them, looks you saved, and fixing words.
+// them on the preview), how many words show at once, key words in a second colour, emoji above them, looks
+// you saved, and fixing words.
 import { useEffect, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { api, toFriendly, type CaptionLook, type EmojiSuggestion, type RegistryEntry, type WindowWord } from "../api/client";
-import { CAPTION_HIGHLIGHTS, CAPTION_HIGHLIGHT_DEFAULT, CAPTION_TEXT_COLORS, CAPTION_TEXT_DEFAULT, LAYER, LAYER_SWATCHES } from "../content/colors";
+import { CAPTION_HIGHLIGHTS, CAPTION_HIGHLIGHT_DEFAULT, CAPTION_KEYWORD_DEFAULT, CAPTION_TEXT_COLORS, CAPTION_TEXT_DEFAULT, LAYER, LAYER_SWATCHES } from "../content/colors";
 import { CAPTION_LABELS } from "../format";
 import { Button, ColorPicker, IconButton, Input, Segmented, Select, Slider, Toggle, toast } from "../ui";
 import { captionsTrack, mainTrack, speaks, type CaptionStyleDoc, type Doc } from "./doc";
@@ -11,6 +12,7 @@ import { Section } from "./panel-parts";
 import { useLibrary } from "./library";
 import { fontAsset } from "./overlay-ops";
 import { peek, type EditorStore } from "./store";
+import { dollars, useAi } from "./ai";
 
 const PRESETS = ["bold", "pop", "karaoke", "typewriter", "box", "clean", "minimal", "none"] as const;
 // The outline each preset draws (pixels at 1080), as captions.PRESETS has it: the slider starts there.
@@ -149,11 +151,164 @@ export default function CaptionsPanel({ store, doc, words, registry, projectId, 
             />
             <p className="text-sm text-muted">Or drag the captions up and down on the preview while they're selected.</p>
           </Section>
+          <Section title="Key words"><KeyWordHighlights store={store} doc={doc} words={words} clipId={clipId} /></Section>
           <EmojiSection store={store} doc={doc} heard={heard} clipId={clipId} />
           <LooksSection store={store} style={style} doc={doc} fonts={fonts} />
         </>
       )}
       <FixWords store={store} heard={heard} edits={track.wordEdits} />
+    </div>
+  );
+}
+
+// --- key words ---------------------------------------------------------------------------------------------------
+
+/** A word without the punctuation around it. */
+const plain = (text: string) => text.trim().replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "") || text.trim();
+
+type KeyOffer = {
+  keys: { i: number; text: string; on: boolean }[];
+  emoji: { i: number; text: string; emoji: string; on: boolean }[];
+  source: string;
+  note: string;
+  cost: number;
+};
+
+/** Words shown in a second colour: picked for you (numbers and names; or by the AI, which also offers emoji)
+ * and checked by you first, or marked one by one in Words. */
+export function KeyWordHighlights({ store, doc, words, clipId, compact = false }: {
+  store: EditorStore; doc: Doc; words: WindowWord[]; clipId: number; compact?: boolean;
+}) {
+  const track = captionsTrack(doc);
+  const ai = useAi();
+  const [offer, setOffer] = useState<KeyOffer | null>(null);
+  const [busy, setBusy] = useState<"ai" | "free" | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  if (!track) return null;
+  // As the captions show it (with your fixes), without the punctuation; the same word marked twice is one chip.
+  const textOf = (i: number) => plain(track.wordEdits[String(i)] ?? words.find((w) => w.i === i)?.text ?? `word ${i}`);
+  const chips = new Map<string, { text: string; ids: number[] }>();
+  for (const i of [...track.keywords].sort((a, b) => a - b)) {
+    const text = textOf(i);
+    const chip = chips.get(text.toLowerCase()) ?? { text, ids: [] };
+    chip.ids.push(i);
+    chips.set(text.toLowerCase(), chip);
+  }
+  const setKeys = (label: string, next: (old: number[]) => number[]) =>
+    store.getState().edit(label, (d) => {
+      const t = captionsTrack(d);
+      if (t) t.keywords = next(t.keywords);
+    });
+  const find = async (useAi: boolean) => {
+    setBusy(useAi ? "ai" : "free");
+    setError(null);
+    try {
+      const r = await api.keywords(clipId, store.getState().doc, useAi);
+      const had = new Set(track.keywords);
+      const fresh = r.keywords.filter((k) => !had.has(k.i));
+      const emoji = useAi ? r.emoji.filter((e) => !(String(e.i) in track.emoji)) : [];
+      if (!fresh.length && !emoji.length) {
+        toast(r.keywords.length ? "Those key words are already marked." : "No words stand out as key words.");
+        return;
+      }
+      setOffer({ keys: fresh.map((k) => ({ ...k, on: true })), emoji: emoji.map((e) => ({ ...e, on: true })), source: r.source, note: r.note, cost: r.cost_usd });
+    } catch (e) {
+      const f = toFriendly(e);
+      setError(f.message ? `${f.title} ${f.message}` : f.title);
+    } finally {
+      setBusy(null);
+    }
+  };
+  const use = () => {
+    if (!offer) return;
+    const take = offer.keys.filter((k) => k.on).map((k) => k.i);
+    const em = offer.emoji.filter((e) => e.on);
+    const label = take.length
+      ? take.length === 1 ? "Marked a key word" : `Marked ${take.length} key words`
+      : em.length === 1 ? "Added an emoji" : `Added ${em.length} emoji`;
+    store.getState().edit(label, (d) => {
+      const t = captionsTrack(d);
+      if (!t) return;
+      t.keywords = [...new Set([...t.keywords, ...take])].sort((a, b) => a - b);
+      for (const e of em) t.emoji[String(e.i)] = e.emoji;
+    });
+    setOffer(null);
+  };
+  return (
+    <div className="space-y-3">
+      {compact && <h3 className="text-sm font-semibold">Key words</h3>}
+      <ColorPicker label="Key word color" value={track.style.keywordColor || CAPTION_KEYWORD_DEFAULT} swatches={CAPTION_HIGHLIGHTS}
+        onChange={(c) => store.getState().edit("Changed the key word color", (d) => {
+          const t = captionsTrack(d);
+          if (t) t.style.keywordColor = c.toUpperCase();
+        }, "caption-keyword")} />
+      {chips.size > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <ul className="flex flex-wrap gap-2" aria-label="Key words">
+            {[...chips.values()].map(({ text, ids }) => (
+              <li key={ids[0]} className="flex items-center gap-1 rounded-full bg-raised py-0.5 pl-2.5 pr-0.5 text-sm">
+                <span className="max-w-[8rem] truncate font-semibold">{text}</span>
+                {ids.length > 1 && <span className="text-muted">×{ids.length}</span>}
+                <IconButton size="sm" label={`Not a key word: “${text}”`} icon={X}
+                  onClick={() => setKeys(ids.length === 1 ? "Unmarked a key word" : `Unmarked ${ids.length} key words`, (old) => old.filter((k) => !ids.includes(k)))} />
+              </li>
+            ))}
+          </ul>
+          <button type="button" className="text-sm underline underline-offset-2" onClick={() => setKeys("Unmarked the key words", () => [])}>Clear</button>
+        </div>
+      )}
+      {offer ? (
+        <div className="rounded-md border border-line p-3">
+          <p className="mb-2 text-sm text-muted">
+            {offer.source === "ai" ? `Chosen by the AI${offer.cost ? ` (cost $${offer.cost.toFixed(4)})` : ""}.` : "Numbers, names and nouns that stand out."} {offer.note}
+          </p>
+          <ul className="max-h-48 space-y-1 overflow-y-auto" aria-label="Suggested key words">
+            {offer.keys.map((k, n) => (
+              <li key={k.i}>
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={k.on} className="h-4 w-4 accent-amber-fill"
+                    onChange={(e) => setOffer({ ...offer, keys: offer.keys.map((o, m) => (m === n ? { ...o, on: e.target.checked } : o)) })} />
+                  <span className="font-semibold">{plain(k.text)}</span>
+                </label>
+              </li>
+            ))}
+          </ul>
+          {offer.emoji.length > 0 && (
+            <>
+              <p className="mb-1 mt-3 text-sm font-semibold">Emoji over them</p>
+              <ul className="space-y-1" aria-label="Suggested emoji">
+                {offer.emoji.map((o, n) => (
+                  <li key={o.i}>
+                    <label className="flex items-center gap-2 text-sm">
+                      <input type="checkbox" checked={o.on} className="h-4 w-4 accent-amber-fill"
+                        onChange={(e) => setOffer({ ...offer, emoji: offer.emoji.map((x, m) => (m === n ? { ...x, on: e.target.checked } : x)) })} />
+                      <span aria-hidden className="text-lg">{o.emoji}</span> <span>on “{plain(o.text)}”</span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <div className="mt-3 flex gap-2">
+            <Button size="sm" variant="primary" disabled={!offer.keys.some((k) => k.on) && !offer.emoji.some((e) => e.on)} onClick={use}>Use the ones chosen</Button>
+            <Button size="sm" variant="quiet" onClick={() => setOffer(null)}>Not now</Button>
+          </div>
+        </div>
+      ) : ai.on ? (
+        <>
+          <Button size="sm" busy={busy === "ai"} disabled={!!busy} onClick={() => void find(true)}>Pick key words and emoji with AI</Button>
+          <p className="text-sm text-muted">
+            Costs {dollars(ai.estimate(3 * words.length))} on your Anthropic account.{" "}
+            <button type="button" className="underline underline-offset-2" disabled={!!busy} onClick={() => void find(false)}>Pick from the words instead</button> (free).
+          </p>
+        </>
+      ) : (
+        <>
+          <Button size="sm" busy={busy === "free"} disabled={!!busy} onClick={() => void find(false)}>Pick key words</Button>
+          {!compact && <p className="text-sm text-muted">Or select words in Words and press Key word.</p>}
+        </>
+      )}
+      {error && <p className="text-sm text-danger" role="alert">{error}</p>}
     </div>
   );
 }

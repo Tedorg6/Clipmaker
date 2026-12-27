@@ -76,7 +76,7 @@ export function isKept(doc: Doc, w: { start: number; end: number }): boolean {
 
 /** The words from the clip's first moment to its last, in the order they were said. */
 export function clipWords(doc: Doc, words: WindowWord[]): WindowWord[] {
-  const items = mainTrack(doc).items;
+  const items = mainTrack(doc).items.filter((i) => i.assetId === "src");
   if (!items.length) return [];
   const lo = Math.min(...items.map((i) => i.sourceIn));
   const hi = Math.max(...items.map((i) => i.sourceOut));
@@ -96,8 +96,49 @@ export function spanOf(list: WindowWord[], a: number, b: number): [number, numbe
   return [r3(Math.max(0, s0)), r3(s1)];
 }
 
-/** Take a stretch of the video out of the clip: pieces that cover it are trimmed or split. Returns false if
- * that would leave nothing (and changes nothing). */
+/** The stretch to take out for a whole sentence (words `a`..`b` of `list`): from just before its first word
+ * to just before the word after it, so the pause after the sentence goes with it and the one before stays. */
+export function sentenceSpan(list: WindowWord[], a: number, b: number): [number, number] {
+  const [s0] = spanOf(list, a, b);
+  const next = list[b + 1];
+  const s1 = next ? Math.max(list[b].end + NEAR, next.start - NEAR) : list[b].end + NEAR;
+  return [s0, r3(s1)];
+}
+
+/** Take words out by their numbers in the transcript (neighbours go as one cut). Returns how many went. */
+export function cutWordNumbers(doc: Doc, list: WindowWord[], numbers: number[]): number {
+  const at = new Map(list.map((w, k) => [w.i, k]));
+  const ks = [...new Set(numbers)].map((i) => at.get(i)).filter((k): k is number => k !== undefined).sort((a, b) => a - b);
+  const runs: [number, number][] = [];
+  for (const k of ks) {
+    const last = runs[runs.length - 1];
+    if (last && last[1] === k - 1) last[1] = k;
+    else runs.push([k, k]);
+  }
+  let n = 0;
+  for (const [a, b] of runs.reverse()) {
+    const [s0, s1] = spanOf(list, a, b);
+    if (cutSource(doc, s0, s1)) n += b - a + 1;
+  }
+  return n;
+}
+
+/** Take whole sentences out, each given by its words' numbers in the transcript. Returns how many went. */
+export function cutSentences(doc: Doc, list: WindowWord[], sentences: number[][]): number {
+  const at = new Map(list.map((w, k) => [w.i, k]));
+  const spans: [number, number][] = [];
+  for (const ws of sentences) {
+    const ks = ws.map((i) => at.get(i)).filter((k): k is number => k !== undefined);
+    if (ks.length) spans.push(sentenceSpan(list, Math.min(...ks), Math.max(...ks)));
+  }
+  let n = 0;
+  for (const [s0, s1] of spans.sort((x, y) => y[0] - x[0])) if (cutSource(doc, s0, s1)) n++;
+  return n;
+}
+
+/** Take a stretch of the video out of the clip: pieces that cover it are trimmed or split. Only pieces whose
+ * words are heard are touched (an imported video's times are its own; a held frame or a backwards piece the
+ * user put there stays). Returns false if that would leave nothing (and changes nothing). */
 export function cutSource(doc: Doc, s0: number, s1: number): boolean {
   const main = mainTrack(doc);
   const used = new Set(doc.tracks.flatMap((t) => ("items" in t ? t.items.map((i) => i.id) : [])));
@@ -109,7 +150,7 @@ export function cutSource(doc: Doc, s0: number, s1: number): boolean {
   };
   const out: VideoItem[] = [];
   for (const it of main.items) {
-    if (s1 <= it.sourceIn + 1e-6 || s0 >= it.sourceOut - 1e-6) {
+    if (!speaks(it) || s1 <= it.sourceIn + 1e-6 || s0 >= it.sourceOut - 1e-6) {
       out.push(it);
       continue;
     }
@@ -141,8 +182,9 @@ export function cutSource(doc: Doc, s0: number, s1: number): boolean {
 export function restoreSource(doc: Doc, s0: number, s1: number): void {
   const main = mainTrack(doc);
   const items = main.items;
-  const before = items.find((it) => Math.abs(it.sourceOut - s0) < NEAR * 2);
-  const after = items.find((it) => Math.abs(it.sourceIn - s1) < NEAR * 2);
+  const own = items.filter(speaks);
+  const before = own.find((it) => Math.abs(it.sourceOut - s0) < NEAR * 2);
+  const after = own.find((it) => Math.abs(it.sourceIn - s1) < NEAR * 2);
   if (before) {
     if (after && after !== before && items.indexOf(after) === items.indexOf(before) + 1 && after.speed === before.speed
       && JSON.stringify(after.layout) === JSON.stringify(before.layout) && after.volumeDb === before.volumeDb && after.muted === before.muted) {
@@ -154,7 +196,7 @@ export function restoreSource(doc: Doc, s0: number, s1: number): void {
     after.sourceIn = r3(Math.min(after.sourceIn, s0));
   } else {
     // In the middle of nowhere: a new piece after the last piece that comes before it in the video.
-    const earlier = [...items].filter((i) => i.sourceOut <= s0).sort((a, b) => b.sourceOut - a.sourceOut)[0] ?? items[0];
+    const earlier = own.filter((i) => i.sourceOut <= s0).sort((a, b) => b.sourceOut - a.sourceOut)[0] ?? own[0] ?? items[0];
     const piece: VideoItem = JSON.parse(JSON.stringify(earlier));
     piece.id = newId(doc, "v");
     piece.sourceIn = r3(s0);

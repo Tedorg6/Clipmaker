@@ -22,6 +22,7 @@ from fastapi.staticfiles import StaticFiles
 
 from backend import config, db, logsetup
 from backend.api import assets as assets_api, clips, media, projects, settings, timeline
+from backend.api import smart as smart_api
 from backend.services import storage
 
 log = logging.getLogger("clipmaker")
@@ -59,6 +60,7 @@ def create_app(port: Optional[int] = None, extra_hosts: tuple[str, ...] = ()) ->
     app.include_router(media.router)
     app.include_router(timeline.router)
     app.include_router(assets_api.router)
+    app.include_router(smart_api.router)
 
     if config.FONTS_DIR.exists():
         app.mount("/fonts", StaticFiles(directory=config.FONTS_DIR), name="fonts")

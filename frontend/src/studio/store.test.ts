@@ -12,6 +12,7 @@ function doc(): Doc {
         layout: { mode: "auto", crop: { track: "face", x: 0.5, y: 0.5 }, regions: null, split: 0.5 }, reverse: false, freeze: false, transform: { x: 0.5, y: 0.5, scale: 1, rotation: 0, opacity: 1, flipX: false, flipY: false }, keyframes: {}, pip: null, look: null, adjust: {}, effects: [], transitionOut: null }] }],
     voice: { clean: 0 },
     markers: [],
+    jumpZoom: false,
   } as Doc;
   relayout(d);
   return d;

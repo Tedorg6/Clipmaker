@@ -71,8 +71,22 @@ EFFECTS: dict[str, Effect] = {e.id: e for e in [
 ]}
 
 
+# Not in the Effects list: put on every other piece by the clip's "Jump-cut zoom" switch (see jump_effects).
+JUMP_ZOOM = Effect("jump-zoom", "Jump-cut zoom", "A slight zoom on every other piece, so cuts feel deliberate.", 0,
+                   (Param("amount", "Zoom (%)", 8, 2, 20, 1), _length(0)))
+ALL = {**EFFECTS, JUMP_ZOOM.id: JUMP_ZOOM}
+
+
+def jump_effects(on: bool, index: int, effects: list[EffectRef]) -> list[EffectRef]:
+    """A piece's effects with the jump-cut zoom first when it's on: pieces 2, 4, 6... are 8% bigger, so the
+    picture changes size at every cut (100%, 108%, 100%...). The other effects work on the zoomed picture."""
+    if not on or index % 2 == 0:
+        return effects
+    return [EffectRef(id=JUMP_ZOOM.id), *effects]
+
+
 def param(e: EffectRef, key: str):
-    spec = next(p for p in EFFECTS[e.id].params if p.key == key)
+    spec = next(p for p in ALL[e.id].params if p.key == key)
     v = e.params.get(key, spec.default)
     if spec.choices:
         return v if v in spec.choices else spec.default
@@ -120,7 +134,7 @@ def shake_offset(e: EffectRef, w: int, h: int, t: float) -> tuple[int, int]:
     return math.trunc((w - sw) / 2 + dx), math.trunc((h - sh) / 2 + dy)
 
 
-ZOOMS = ("zoom-pulse", "slow-zoom", "punch-in")  # a bigger copy laid over the frame, centred
+ZOOMS = ("zoom-pulse", "slow-zoom", "punch-in", "jump-zoom")  # a bigger copy laid over the frame, centred
 
 
 def zoom(e: EffectRef, piece: float, t: float) -> float:
@@ -129,6 +143,8 @@ def zoom(e: EffectRef, piece: float, t: float) -> float:
     if e.id == "zoom-pulse":
         x = (t - s + EPS) / param(e, "every")
         return 1 + a * (1 - (x - math.floor(x))) ** 3
+    if e.id == "jump-zoom":
+        return 1 + a
     u = progress(e, piece, t)
     if e.id == "punch-in":
         return 1 + a * min(_smooth(u / PUNCH_EDGE), _smooth((1 - u) / PUNCH_EDGE))
@@ -168,7 +184,7 @@ def vignette_angle(e: EffectRef, piece: float, t: float) -> float:
 
 def frame_values(e: EffectRef, piece: float, w: int, h: int, t: float) -> Optional[dict]:
     """What the effect does at time t (None when it isn't on): the numbers the preview draws with."""
-    if not e.enabled or e.id not in EFFECTS or not active(e, piece, t):
+    if not e.enabled or e.id not in ALL or not active(e, piece, t):
         return None
     if e.id == "shake":
         sw, sh = shake_size(e, w, h)
@@ -220,7 +236,7 @@ def export_chain(effects: list[EffectRef], piece: float, w: int, h: int, fps: fl
     """Filter chains taking `inp` (planar RGB, time from 0 at the piece's start) to `out`, effects in order."""
     chains: list[str] = []
     cur = inp
-    for k, e in enumerate(x for x in effects if x.enabled and x.id in EFFECTS):
+    for k, e in enumerate(x for x in effects if x.enabled and x.id in ALL):
         nxt = f"[fx{tag}_{k}]"
         name = f"{tag}_{k}"
         if e.id == "shake":
@@ -233,7 +249,9 @@ def export_chain(effects: list[EffectRef], piece: float, w: int, h: int, fps: fl
         elif e.id in ZOOMS:
             s, end = window(e, piece)
             a = _expr(param(e, "amount") / 100)
-            if e.id == "zoom-pulse":
+            if e.id == "jump-zoom":
+                z = _expr(1 + param(e, "amount") / 100)
+            elif e.id == "zoom-pulse":
                 every = _expr(param(e, "every"))
                 z = f"(1+{a}*pow(1-((t-{_expr(s)}+{EPS})/{every}-floor((t-{_expr(s)}+{EPS})/{every})),3))"
             elif e.id == "punch-in":

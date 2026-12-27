@@ -717,6 +717,13 @@
       "title": "Height",
       "type": "integer"
      },
+     "keywords": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Keywords",
+      "type": "array"
+     },
      "look": {
       "$ref": "#/components/schemas/CaptionLook"
      },
@@ -775,7 +782,8 @@
      "look",
      "font_asset",
      "emoji",
-     "sources"
+     "sources",
+     "keywords"
     ],
     "title": "CaptionLayout",
     "type": "object"
@@ -973,6 +981,11 @@
       "title": "Highlight Color",
       "type": "string"
      },
+     "keyword_color": {
+      "default": "#4ADE80",
+      "title": "Keyword Color",
+      "type": "string"
+     },
      "outline": {
       "anyOf": [
        {
@@ -1100,6 +1113,12 @@
       "default": "#FFD60A",
       "pattern": "^#[0-9A-Fa-f]{6}$",
       "title": "Highlightcolor",
+      "type": "string"
+     },
+     "keywordColor": {
+      "default": "#4ADE80",
+      "pattern": "^#[0-9A-Fa-f]{6}$",
+      "title": "Keywordcolor",
       "type": "string"
      },
      "outline": {
@@ -1239,6 +1258,14 @@
        "type": "integer"
       },
       "title": "Joins",
+      "type": "array"
+     },
+     "keywords": {
+      "items": {
+       "minimum": 0.0,
+       "type": "integer"
+      },
+      "title": "Keywords",
       "type": "array"
      },
      "kind": {
@@ -1973,6 +2000,20 @@
     "title": "CropSegment",
     "type": "object"
    },
+   "DocRequest": {
+    "properties": {
+     "document": {
+      "additionalProperties": true,
+      "title": "Document",
+      "type": "object"
+     }
+    },
+    "required": [
+     "document"
+    ],
+    "title": "DocRequest",
+    "type": "object"
+   },
    "Duck": {
     "additionalProperties": false,
     "properties": {
@@ -2032,6 +2073,29 @@
      "id"
     ],
     "title": "EffectRef",
+    "type": "object"
+   },
+   "EmojiOut": {
+    "properties": {
+     "emoji": {
+      "title": "Emoji",
+      "type": "string"
+     },
+     "i": {
+      "title": "I",
+      "type": "integer"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "i",
+     "text",
+     "emoji"
+    ],
+    "title": "EmojiOut",
     "type": "object"
    },
    "EmojiSuggestion": {
@@ -2145,6 +2209,158 @@
      "lift"
     ],
     "title": "EmphasisSpot",
+    "type": "object"
+   },
+   "FillerOut": {
+    "properties": {
+     "after": {
+      "title": "After",
+      "type": "string"
+     },
+     "before": {
+      "title": "Before",
+      "type": "string"
+     },
+     "kind": {
+      "enum": [
+       "filler",
+       "repeat"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "t": {
+      "title": "T",
+      "type": "number"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "words": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Words",
+      "type": "array"
+     }
+    },
+    "required": [
+     "kind",
+     "words",
+     "text",
+     "t",
+     "before",
+     "after"
+    ],
+    "title": "FillerOut",
+    "type": "object"
+   },
+   "FillersOut": {
+    "properties": {
+     "fillers": {
+      "items": {
+       "$ref": "#/components/schemas/FillerOut"
+      },
+      "title": "Fillers",
+      "type": "array"
+     }
+    },
+    "required": [
+     "fillers"
+    ],
+    "title": "FillersOut",
+    "type": "object"
+   },
+   "FitOut": {
+    "properties": {
+     "cost_usd": {
+      "default": 0.0,
+      "title": "Cost Usd",
+      "type": "number"
+     },
+     "duration": {
+      "title": "Duration",
+      "type": "number"
+     },
+     "length_after": {
+      "title": "Length After",
+      "type": "number"
+     },
+     "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+     },
+     "sentences": {
+      "items": {
+       "$ref": "#/components/schemas/SentenceOut"
+      },
+      "title": "Sentences",
+      "type": "array"
+     },
+     "source": {
+      "enum": [
+       "scoring",
+       "ai"
+      ],
+      "title": "Source",
+      "type": "string"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     }
+    },
+    "required": [
+     "sentences",
+     "duration",
+     "length_after",
+     "target",
+     "source",
+     "cost_usd",
+     "note"
+    ],
+    "title": "FitOut",
+    "type": "object"
+   },
+   "FitRequest": {
+    "properties": {
+     "document": {
+      "additionalProperties": true,
+      "title": "Document",
+      "type": "object"
+     },
+     "target": {
+      "anyOf": [
+       {
+        "maximum": 600.0,
+        "minimum": 5.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Target"
+     },
+     "use_ai": {
+      "default": false,
+      "title": "Use Ai",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "document"
+    ],
+    "title": "FitRequest",
     "type": "object"
    },
    "FontMetricsOut": {
@@ -2636,6 +2852,29 @@
     "title": "KeyTestResult",
     "type": "object"
    },
+   "KeyWordOut": {
+    "properties": {
+     "i": {
+      "title": "I",
+      "type": "integer"
+     },
+     "t": {
+      "title": "T",
+      "type": "number"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "i",
+     "text",
+     "t"
+    ],
+    "title": "KeyWordOut",
+    "type": "object"
+   },
    "Keyframe": {
     "additionalProperties": false,
     "properties": {
@@ -2666,6 +2905,70 @@
      "v"
     ],
     "title": "Keyframe",
+    "type": "object"
+   },
+   "KeywordsOut": {
+    "properties": {
+     "cost_usd": {
+      "default": 0.0,
+      "title": "Cost Usd",
+      "type": "number"
+     },
+     "emoji": {
+      "items": {
+       "$ref": "#/components/schemas/EmojiOut"
+      },
+      "title": "Emoji",
+      "type": "array"
+     },
+     "keywords": {
+      "items": {
+       "$ref": "#/components/schemas/KeyWordOut"
+      },
+      "title": "Keywords",
+      "type": "array"
+     },
+     "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+     },
+     "source": {
+      "enum": [
+       "words",
+       "ai"
+      ],
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "keywords",
+     "emoji",
+     "source",
+     "cost_usd",
+     "note"
+    ],
+    "title": "KeywordsOut",
+    "type": "object"
+   },
+   "KeywordsRequest": {
+    "properties": {
+     "document": {
+      "additionalProperties": true,
+      "title": "Document",
+      "type": "object"
+     },
+     "use_ai": {
+      "default": false,
+      "title": "Use Ai",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "document"
+    ],
+    "title": "KeywordsRequest",
     "type": "object"
    },
    "Layout": {
@@ -3059,6 +3362,109 @@
      "id"
     ],
     "title": "OverlayTrack",
+    "type": "object"
+   },
+   "PauseOut": {
+    "properties": {
+     "after": {
+      "title": "After",
+      "type": "string"
+     },
+     "before": {
+      "title": "Before",
+      "type": "string"
+     },
+     "cuts": {
+      "items": {
+       "maxItems": 2,
+       "minItems": 2,
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array"
+      },
+      "title": "Cuts",
+      "type": "array"
+     },
+     "length": {
+      "title": "Length",
+      "type": "number"
+     },
+     "saves": {
+      "title": "Saves",
+      "type": "number"
+     },
+     "t": {
+      "title": "T",
+      "type": "number"
+     },
+     "where": {
+      "enum": [
+       "start",
+       "middle",
+       "end"
+      ],
+      "title": "Where",
+      "type": "string"
+     }
+    },
+    "required": [
+     "t",
+     "length",
+     "cuts",
+     "saves",
+     "where",
+     "before",
+     "after"
+    ],
+    "title": "PauseOut",
+    "type": "object"
+   },
+   "PausesOut": {
+    "properties": {
+     "pauses": {
+      "items": {
+       "$ref": "#/components/schemas/PauseOut"
+      },
+      "title": "Pauses",
+      "type": "array"
+     },
+     "saves": {
+      "title": "Saves",
+      "type": "number"
+     }
+    },
+    "required": [
+     "pauses",
+     "saves"
+    ],
+    "title": "PausesOut",
+    "type": "object"
+   },
+   "PausesRequest": {
+    "properties": {
+     "document": {
+      "additionalProperties": true,
+      "title": "Document",
+      "type": "object"
+     },
+     "min_length": {
+      "default": 0.6,
+      "maximum": 2.0,
+      "minimum": 0.3,
+      "title": "Min Length",
+      "type": "number"
+     }
+    },
+    "required": [
+     "document"
+    ],
+    "title": "PausesRequest",
     "type": "object"
    },
    "Pip": {
@@ -3837,6 +4243,62 @@
      "last_word"
     ],
     "title": "Sentence",
+    "type": "object"
+   },
+   "SentenceOut": {
+    "properties": {
+     "drop": {
+      "title": "Drop",
+      "type": "boolean"
+     },
+     "end": {
+      "title": "End",
+      "type": "number"
+     },
+     "fixed": {
+      "enum": [
+       "",
+       "hook",
+       "payoff"
+      ],
+      "title": "Fixed",
+      "type": "string"
+     },
+     "n": {
+      "title": "N",
+      "type": "integer"
+     },
+     "saves": {
+      "title": "Saves",
+      "type": "number"
+     },
+     "t": {
+      "title": "T",
+      "type": "number"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "words": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Words",
+      "type": "array"
+     }
+    },
+    "required": [
+     "n",
+     "words",
+     "text",
+     "t",
+     "end",
+     "saves",
+     "drop",
+     "fixed"
+    ],
+    "title": "SentenceOut",
     "type": "object"
    },
    "Setting": {
@@ -4861,6 +5323,11 @@
       "title": "Duration",
       "type": "number"
      },
+     "jumpZoom": {
+      "default": false,
+      "title": "Jumpzoom",
+      "type": "boolean"
+     },
      "markers": {
       "items": {
        "$ref": "#/components/schemas/Marker"
@@ -4959,6 +5426,27 @@
      "document"
     ],
     "title": "TimelineSave",
+    "type": "object"
+   },
+   "TitlesOut": {
+    "properties": {
+     "cost_usd": {
+      "title": "Cost Usd",
+      "type": "number"
+     },
+     "titles": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Titles",
+      "type": "array"
+     }
+    },
+    "required": [
+     "titles",
+     "cost_usd"
+    ],
+    "title": "TitlesOut",
     "type": "object"
    },
    "Transcript": {
@@ -6459,6 +6947,165 @@
     ]
    }
   },
+  "/api/clips/{clip_id}/find-fillers": {
+   "post": {
+    "description": "\"Um\", \"uh\", \"er\", \"ah\", \"hmm\" and words said twice by accident, for review. \"Like\" and \"so\" are never\non the list: they are often meant.",
+    "operationId": "find_fillers_api_clips__clip_id__find_fillers_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DocRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FillersOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Find Fillers",
+    "tags": [
+     "smart"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/find-pauses": {
+   "post": {
+    "description": "Quiet stretches between words longer than `min_length`, measured on the sound, each shortened to a\nnatural gap.",
+    "operationId": "find_pauses_api_clips__clip_id__find_pauses_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PausesRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PausesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Find Pauses",
+    "tags": [
+     "smart"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/fit-length": {
+   "post": {
+    "description": "Sentences to drop so the clip is at most `target` seconds, keeping the first (the hook) and the last\n(the payoff). Auto: bring a long clip down to a minute, else drop only the sentences that add little.",
+    "operationId": "fit_length_api_clips__clip_id__fit_length_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FitRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FitOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Fit Length",
+    "tags": [
+     "smart"
+    ]
+   }
+  },
   "/api/clips/{clip_id}/framing-preview": {
    "post": {
     "description": "How the clip would be framed with these settings (finds faces in the preview copy; takes a moment).",
@@ -6509,6 +7156,112 @@
     "summary": "Framing Preview",
     "tags": [
      "clips"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/hook-titles": {
+   "post": {
+    "description": "Three title ideas from the AI (it needs a saved Anthropic key and costs a little).",
+    "operationId": "hook_titles_api_clips__clip_id__hook_titles_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DocRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TitlesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Hook Titles",
+    "tags": [
+     "smart"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/keywords": {
+   "post": {
+    "description": "Words to show in the keyword colour (numbers and names first, without AI), and with AI also a few\nemoji, for review.",
+    "operationId": "keywords_api_clips__clip_id__keywords_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/KeywordsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KeywordsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Keywords",
+    "tags": [
+     "smart"
     ]
    }
   },

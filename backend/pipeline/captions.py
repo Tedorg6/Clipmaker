@@ -240,6 +240,8 @@ def build_ass(lay: CaptionLayout, style: CaptionStyle) -> str:
     lk = lay.look
     primary = _ass_color(style.text_color, "#FFFFFF")
     highlight = _ass_color(style.highlight_color, "#FFD60A")
+    key_colour = _ass_color(style.keyword_color, "#4ADE80")
+    keys = set(lay.keywords)
     outline_colour = _ass_color(lk.outline_color, "#000000")
     box_colour = _ass_color(lk.box_color, "#000000", alpha=round(255 * (1 - lk.box_opacity)))
     shadow_colour = "&H80000000"
@@ -285,7 +287,7 @@ def build_ass(lay: CaptionLayout, style: CaptionStyle) -> str:
             plain = "\\N".join(joiner.join(_ass_escape(lay.texts[str(i)]) for i in line.words) for line in g.lines)
             events.append(f"Dialogue: 0,{_ass_time(g.start)},{_ass_time(g.end)},Box,,0,0,0,,{prefix}{plain}")
         if lk.mode == "karaoke":
-            text = _karaoke_text(g, lay.texts, joiner)
+            text = _karaoke_text(g, lay.texts, joiner, keys, key_colour, primary)
             events.append(f"Dialogue: 1,{_ass_time(g.start)},{_ass_time(g.end)},Main,,0,0,0,,"
                           f"{{\\1c{highlight}\\2c{primary}}}{prefix}{text}")
             continue
@@ -295,15 +297,18 @@ def build_ass(lay: CaptionLayout, style: CaptionStyle) -> str:
             if seg_end - seg_start < 0.01:
                 continue
             text = _group_text(g, lay.texts, joiner, active=word_index, highlight=highlight, pop=lk.pop,
-                               hide_after=lk.mode == "typewriter")
+                               hide_after=lk.mode == "typewriter", primary=primary, keys=keys, key_colour=key_colour)
             events.append(f"Dialogue: 1,{_ass_time(seg_start)},{_ass_time(seg_end)},Main,,0,0,0,,{prefix}{text}")
     return "\n".join(header + events) + "\n"
 
 
 def _group_text(g: CaptionGroup, texts: dict[str, str], joiner: str, active: int, highlight: str, pop: int,
-                hide_after: bool = False) -> str:
-    """The caption with the spoken word highlighted. With `hide_after`, the words not yet spoken are there
-    (so nothing moves) but invisible."""
+                hide_after: bool = False, primary: str = "&H00FFFFFF", keys: set[int] | None = None,
+                key_colour: str = "") -> str:
+    """The caption with the spoken word highlighted and the key words in their colour. With `hide_after`, the
+    words not yet spoken are there (so nothing moves) but invisible. After a coloured word the colour (and
+    size) are set back by hand: a reset (\\r) would also undo the caption's own font size."""
+    keys = keys or set()
     lines = []
     hiding = False
     order = [i for line in g.lines for i in line.words]
@@ -317,15 +322,18 @@ def _group_text(g: CaptionGroup, texts: dict[str, str], joiner: str, active: int
                 hiding = True
                 parts.append("{\\alpha&HFF&}" + sep + t)
             elif i == active:
-                grow = f"\\fscx{pop}\\fscy{pop}" if pop != 100 else ""
-                parts.append(f"{sep}{{\\1c{highlight}{grow}}}{t}{{\\r}}")
+                grow, back = (f"\\fscx{pop}\\fscy{pop}", "\\fscx100\\fscy100") if pop != 100 else ("", "")
+                parts.append(f"{sep}{{\\1c{highlight}{grow}}}{t}{{\\1c{primary}{back}}}")
+            elif i in keys and not hiding:
+                parts.append(f"{sep}{{\\1c{key_colour}}}{t}{{\\1c{primary}}}")
             else:
                 parts.append(sep + t)
         lines.append("".join(parts))
     return "\\N".join(lines)
 
 
-def _karaoke_text(g: CaptionGroup, texts: dict[str, str], joiner: str) -> str:
+def _karaoke_text(g: CaptionGroup, texts: dict[str, str], joiner: str, keys: set[int] | None = None,
+                  key_colour: str = "", primary: str = "") -> str:
     """Each word fills from left to right while it's spoken (\\kf), the pauses between are instant (\\k)."""
     at = {i: (s, e) for i, s, e in g.word_times}
     cursor = g.start
@@ -337,7 +345,10 @@ def _karaoke_text(g: CaptionGroup, texts: dict[str, str], joiner: str) -> str:
             gap = max(0, round((s_ - cursor) * 100))
             dur = max(1, round((max(e_, s_) - max(s_, cursor)) * 100))
             sep = joiner if n else ""
-            parts.append(f"{{\\k{gap}}}{sep}{{\\kf{dur}}}{_ass_escape(texts[str(i)])}")
+            word = _ass_escape(texts[str(i)])
+            if keys and i in keys:  # a key word waits in its own colour, and fills like the others
+                word = f"{{\\2c{key_colour}}}{word}{{\\2c{primary}}}"
+            parts.append(f"{{\\k{gap}}}{sep}{{\\kf{dur}}}{word}")
             cursor = max(cursor, s_) + dur / 100
         lines.append("".join(parts))
     return "\\N".join(lines)

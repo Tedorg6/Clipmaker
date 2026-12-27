@@ -1,9 +1,9 @@
 // Speed and time for pieces of video (speed, voices' pitch, playing backwards, holding a frame, or the settings of
 // a held frame), the punch-in button, and punch-ins on the words that matter most (the loudest ones, or the AI's
 // choice), shown for review before anything changes.
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Pause, ZoomIn } from "lucide-react";
-import { api, toFriendly, type SettingsOut } from "../api/client";
+import { api, toFriendly } from "../api/client";
 import { Button, Segmented, Slider, Toggle } from "../ui";
 import { FREEZE_MAX, itemDuration, REVERSE_MAX, SPEED_MAX, SPEED_MIN, type Doc, type VideoItem } from "./doc";
 import { formatClock } from "./geometry";
@@ -13,6 +13,7 @@ import { newId, setSpeed, trimTo } from "./ops";
 import { usePlayhead } from "./playhead";
 import type { PreviewEngine } from "./preview/engine";
 import type { EditorStore } from "./store";
+import { dollars, useAi } from "./ai";
 
 const SPEEDS = [0.5, 1, 1.5, 2];
 
@@ -101,16 +102,14 @@ type Spot = { i: number; text: string; t: number };
 /** Punch-ins on the words that matter most in the whole clip: the list is shown, with boxes to untick, first. */
 export function KeyWordPunches({ store, doc, clipId, wordCount }: { store: EditorStore; doc: Doc; clipId: number; wordCount: number }) {
   const edit = store.getState().edit;
-  const [settings, setSettings] = useState<SettingsOut | null>(null);
+  const aiInfo = useAi();
   const [busy, setBusy] = useState(false);
   const [found, setFound] = useState<{ spots: Spot[]; source: "ai" | "loudness"; note: string; cost: number } | null>(null);
   const [on, setOn] = useState<Set<number>>(new Set());
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => void api.settings().then(setSettings).catch(() => undefined), []);
-  const model = settings?.ai_models.find((m) => m.key === settings.ai_model);
-  const ai = !!settings && settings.picking_mode === "ai" && settings.has_api_key && !!model;
-  // About 600 tokens of instructions and 6 per word in, a short list of word numbers out.
-  const estimate = model ? ((600 + 6 * wordCount) * Number(model.input) + 300 * Number(model.output)) / 1e6 : 0;
+  const ai = aiInfo.on;
+  // About 6 tokens a word in (its number, its time, the word), a short list of word numbers out.
+  const estimate = aiInfo.estimate(6 * wordCount);
 
   const find = async (useAi: boolean) => {
     setBusy(true);
@@ -176,7 +175,7 @@ export function KeyWordPunches({ store, doc, clipId, wordCount }: { store: Edito
         <>
           <Button size="sm" icon={ZoomIn} busy={busy} disabled={busy || !doc.duration} onClick={() => void find(true)}>Find key words with AI</Button>
           <p className="text-sm text-muted">
-            Sends this clip's words to Anthropic. Costs {estimate < 0.01 ? "under 1 cent" : `about $${estimate.toFixed(2)}`} on your account.{" "}
+            Sends this clip's words to Anthropic. Costs {dollars(estimate)} on your account.{" "}
             <button type="button" className="underline underline-offset-2" disabled={busy} onClick={() => void find(false)}>Use the loudest words instead</button> (free).
           </p>
         </>

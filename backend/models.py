@@ -104,6 +104,7 @@ class CaptionStyle(BaseModel):
     preset: CaptionPreset = "bold"
     text_color: str = "#FFFFFF"
     highlight_color: str = "#FFD60A"
+    keyword_color: str = "#4ADE80"
     size: float = Field(1.0, ge=0.6, le=1.6)
     position: Literal["low", "middle", "high"] = "low"
     uppercase: bool = True
@@ -478,6 +479,7 @@ class CaptionLayout(Out):
     font_asset: Optional[str] = None  # set: the captions use this imported font
     emoji: list[CaptionEmoji] = Field(default_factory=list)
     sources: dict[str, int] = Field(default_factory=dict)  # timeline word number -> word number in the transcript
+    keywords: list[int] = Field(default_factory=list)  # timeline word numbers drawn in the keyword colour
 
 
 class LicenseOut(Out):

@@ -2,7 +2,7 @@
 // The clip is a timeline document (backend/timeline/document.py); every change is undoable and saved on
 // its own a moment later. Export renders the saved document into the clip's video file.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Captions, Clapperboard, Copy, Crop, Download as DownloadIcon, FileText, History as HistoryIcon, Music, Palette, Redo2, Scissors, SlidersHorizontal, Smile, Sparkles, Trash2, Type, Undo2, X, ZoomIn, ZoomOut, Maximize2, type LucideIcon } from "lucide-react";
+import { Captions, Clapperboard, Copy, Crop, Download as DownloadIcon, FileText, History as HistoryIcon, Music, Palette, Redo2, Scissors, SlidersHorizontal, Smile, Sparkles, Trash2, Type, Undo2, Wand2, X, ZoomIn, ZoomOut, Maximize2, type LucideIcon } from "lucide-react";
 import { api, ApiError, toFriendly, type BuiltinSound, type CaptionLayout, type ClipOut, type FriendlyError, type ProjectDetail, type RegistryEntry, type TimelineOut } from "../api/client";
 import { useMedia } from "../hooks/useMedia";
 import { useProject } from "../hooks/useProject";
@@ -31,6 +31,7 @@ import TranscriptDrawer from "./TranscriptDrawer";
 import AudioDrawer from "./AudioDrawer";
 import { isInset } from "./motion-ops";
 import MediaDrawer from "./MediaDrawer";
+import SmartDrawer from "./SmartDrawer";
 import { formatClock } from "./geometry";
 import { useLibrary } from "./library";
 import { isSound, timelineBeats } from "./sound-ops";
@@ -38,7 +39,7 @@ import type { Segment } from "./audio";
 import { CAPTION_HIGHLIGHT_DEFAULT, CAPTION_TEXT_DEFAULT } from "../content/colors";
 import { TEST_HOOKS } from "./test-hooks";
 
-type Tool = "media" | "text" | "stickers" | "look" | "effects" | "audio" | "words" | "history";
+type Tool = "media" | "text" | "stickers" | "look" | "effects" | "audio" | "words" | "smart" | "history";
 const DRAWERS: { id: Tool; label: string; icon: LucideIcon }[] = [
   { id: "media", label: "Media", icon: Clapperboard },
   { id: "text", label: "Text", icon: Type },
@@ -47,8 +48,9 @@ const DRAWERS: { id: Tool; label: string; icon: LucideIcon }[] = [
   { id: "effects", label: "Effects", icon: Sparkles },
   { id: "audio", label: "Audio", icon: Music },
   { id: "words", label: "Words", icon: FileText },
+  { id: "smart", label: "Smart", icon: Wand2 },
 ];
-const TOOL_LABEL: Record<Tool, string> = { media: "Media", text: "Text", stickers: "Stickers", look: "Look", effects: "Effects", audio: "Audio", words: "Words", history: "History" };
+const TOOL_LABEL: Record<Tool, string> = { media: "Media", text: "Text", stickers: "Stickers", look: "Look", effects: "Effects", audio: "Audio", words: "Words", smart: "Smart tools", history: "History" };
 const TL_KEY = "clipmaker-timeline-height";
 
 function Page({ children }: { children: ReactNode }) {
@@ -406,6 +408,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
     : t === "look" ? <LookDrawer store={store} engine={engine} registry={registry} />
     : t === "effects" ? <EffectsDrawer store={store} engine={engine} registry={registry} advanced={advanced && wide} />
     : t === "audio" ? <AudioDrawer store={store} engine={engine} projectId={project.id} hasSpeech={hasSpeech} />
+    : t === "smart" ? <SmartDrawer store={store} engine={engine} clipId={clip.id} words={words?.words ?? []} hasSpeech={hasSpeech} />
     : t === "media" ? <MediaDrawer store={store} engine={engine} projectId={project.id} clipId={clip.id} clips={project.clips} sourceDuration={media.duration} />
     : <StickersDrawer store={store} engine={engine} stickers={stickers} projectId={project.id} />;
 
@@ -458,6 +461,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
       { id: "audio", label: "Audio", icon: Music },
       { id: "captions", label: "Captions", icon: Captions },
       { id: "words", label: "Words", icon: FileText },
+      { id: "smart", label: "Smart", icon: Wand2 },
       { id: "clip", label: "Shape", icon: Crop },
       { id: "history", label: "History", icon: HistoryIcon },
     ];

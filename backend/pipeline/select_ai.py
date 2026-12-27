@@ -12,7 +12,7 @@ import logging
 import math
 import re
 from dataclasses import dataclass
-from typing import Literal, Optional
+from typing import Any, Literal, Optional
 
 from pydantic import BaseModel
 
@@ -200,8 +200,9 @@ def _ask(client, model: str, system: str, user: str, cancel: proc.CancelToken, f
 
 
 def _request(client, model: str, system: str, user: str, cancel: proc.CancelToken, fmt=Picks,
-             field: str = "picks") -> tuple[list, float]:
-    """Ask, and return the answer's list (`field` of the `fmt` model) and what it cost."""
+             field: Optional[str] = "picks") -> tuple[Any, float]:
+    """Ask, and return the answer's list (`field` of the `fmt` model; with no field, the whole answer) and what
+    it cost."""
     cost = 0.0
     for attempt in range(2):
         try:
@@ -220,7 +221,7 @@ def _request(client, model: str, system: str, user: str, cancel: proc.CancelToke
             raise AIError("the AI's answer was cut off")
         if reason != "end_turn" or resp.parsed_output is None:
             raise AIError("the AI's answer wasn't usable", f"stop_reason={reason}")
-        return list(getattr(resp.parsed_output, field)), cost
+        return (list(getattr(resp.parsed_output, field)) if field else resp.parsed_output), cost
     raise AIError("the AI's answer wasn't usable", "schema_enforcement_failed twice")
 
 

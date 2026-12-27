@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { CaptionLayout, WindowWord } from "../api/client";
 import { captionsTrack, mainTrack, type CaptionsTrack, type Doc, type VideoItem } from "./doc";
-import { breakAt, clipWords, cutSource, fixCaption, isKept, joinAt, restoreSource, retimeWord, spanOf } from "./caption-ops";
+import { breakAt, clipWords, cutSentences, cutSource, cutWordNumbers, fixCaption, isKept, joinAt, restoreSource, retimeWord, sentenceSpan, spanOf } from "./caption-ops";
 import {
   addProgress, addShape, addSticker, addText, allLayers, duplicateLayer, findLayer, layerLabel, layersTrack, moveLayerTo,
   packRows, removeLayers, reorderLayer, TEXT_PRESETS, trimLayer,
 } from "./overlay-ops";
+import { jumpEffects } from "./effects";
 import { relayout, trimTo } from "./ops";
 
 function piece(id: string, sourceIn: number, sourceOut: number): VideoItem {
@@ -26,6 +27,7 @@ function doc(...items: VideoItem[]): Doc {
     tracks: [{ id: "t-main", kind: "video", main: true, name: "Video", hidden: false, locked: false, muted: false, items }, captions],
     voice: { clean: 0 },
     markers: [],
+    jumpZoom: false,
   } as Doc;
   relayout(d);
   return d;
@@ -115,6 +117,46 @@ describe("edit by text", () => {
     cutSource(d, 12, 13);
     const ids = mainTrack(d).items.map((i) => i.id);
     expect(new Set(ids).size).toBe(2);
+  });
+});
+
+describe("smart tools", () => {
+  const numbered = words.map((w, k) => ({ ...w, i: 100 + k }));
+
+  it("takes out words by their numbers, neighbours as one cut", () => {
+    const d = doc(piece("v1", 10, 16));
+    expect(cutWordNumbers(d, numbered, [103, 102])).toBe(2);
+    expect(pieces(d)).toEqual([[10, 11.95], [13.65, 16]]);
+    const e = doc(piece("v1", 10, 16));
+    expect(cutWordNumbers(e, numbered, [101, 104, 999])).toBe(2); // two cuts; a number not in the clip is skipped
+    expect(pieces(e)).toEqual([[10, 10.95], [11.65, 13.95], [14.65, 16]]);
+  });
+
+  it("takes out a sentence with the pause after it, so the next one follows on naturally", () => {
+    expect(sentenceSpan(numbered, 2, 3)).toEqual([11.95, 13.95]); // up to just before the next word
+    expect(sentenceSpan(numbered, 5, 5)).toEqual([14.95, 15.65]); // the last: just after its end
+    const d = doc(piece("v1", 10, 16));
+    expect(cutSentences(d, numbered, [[102, 103], [105]])).toBe(2);
+    expect(pieces(d)).toEqual([[10, 11.95], [13.95, 14.95], [15.65, 16]]);
+  });
+
+  it("cuts only pieces whose words are heard: a held frame or a backwards piece stays", () => {
+    const held = { ...piece("v2", 12, 12.5), freeze: true };
+    const back = { ...piece("v3", 12, 13), reverse: true };
+    const d = doc(piece("v1", 10, 16), held, back);
+    expect(cutSource(d, 11.95, 13.65)).toBe(true);
+    expect(pieces(d)).toEqual([[10, 11.95], [13.65, 16], [12, 12.5], [12, 13]]);
+    restoreSource(d, 11.95, 13.65);
+    expect(pieces(d)).toEqual([[10, 16], [12, 12.5], [12, 13]]);
+  });
+
+  it("zooms in on every other piece when jump-cut zoom is on", () => {
+    const fx = [{ id: "shake", start: 0, params: {}, enabled: true }];
+    expect(jumpEffects(false, 1, fx)).toBe(fx);
+    expect(jumpEffects(true, 0, fx)).toBe(fx);
+    expect(jumpEffects(true, 1, fx).map((e) => e.id)).toEqual(["jump-zoom", "shake"]);
+    expect(jumpEffects(true, 2, fx)).toBe(fx);
+    expect(jumpEffects(true, -1, fx)).toBe(fx); // not on the main track
   });
 });
 

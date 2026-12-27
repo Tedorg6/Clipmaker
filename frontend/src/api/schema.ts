@@ -300,6 +300,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clips/{clip_id}/find-fillers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Fillers
+         * @description "Um", "uh", "er", "ah", "hmm" and words said twice by accident, for review. "Like" and "so" are never
+         *     on the list: they are often meant.
+         */
+        post: operations["find_fillers_api_clips__clip_id__find_fillers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/find-pauses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Pauses
+         * @description Quiet stretches between words longer than `min_length`, measured on the sound, each shortened to a
+         *     natural gap.
+         */
+        post: operations["find_pauses_api_clips__clip_id__find_pauses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/fit-length": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fit Length
+         * @description Sentences to drop so the clip is at most `target` seconds, keeping the first (the hook) and the last
+         *     (the payoff). Auto: bring a long clip down to a minute, else drop only the sentences that add little.
+         */
+        post: operations["fit_length_api_clips__clip_id__fit_length_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clips/{clip_id}/framing-preview": {
         parameters: {
             query?: never;
@@ -314,6 +377,47 @@ export interface paths {
          * @description How the clip would be framed with these settings (finds faces in the preview copy; takes a moment).
          */
         post: operations["framing_preview_api_clips__clip_id__framing_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/hook-titles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hook Titles
+         * @description Three title ideas from the AI (it needs a saved Anthropic key and costs a little).
+         */
+        post: operations["hook_titles_api_clips__clip_id__hook_titles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/keywords": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Keywords
+         * @description Words to show in the keyword colour (numbers and names first, without AI), and with AI also a few
+         *     emoji, for review.
+         */
+        post: operations["keywords_api_clips__clip_id__keywords_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1421,6 +1525,8 @@ export interface components {
             groups: components["schemas"]["CaptionGroup"][];
             /** Height */
             height: number;
+            /** Keywords */
+            keywords: number[];
             look: components["schemas"]["CaptionLook"];
             /** Margin L */
             margin_l: number;
@@ -1548,6 +1654,11 @@ export interface components {
              * @default #FFD60A
              */
             highlight_color?: string;
+            /**
+             * Keyword Color
+             * @default #4ADE80
+             */
+            keyword_color?: string;
             /** Outline */
             outline?: number | null;
             /**
@@ -1603,6 +1714,11 @@ export interface components {
              * @default #FFD60A
              */
             highlightColor?: string;
+            /**
+             * Keywordcolor
+             * @default #4ADE80
+             */
+            keywordColor?: string;
             /** Outline */
             outline?: number | null;
             /**
@@ -1666,6 +1782,8 @@ export interface components {
             id: string;
             /** Joins */
             joins?: number[];
+            /** Keywords */
+            keywords?: number[];
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -1937,6 +2055,13 @@ export interface components {
             /** Start */
             start: number;
         };
+        /** DocRequest */
+        DocRequest: {
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+        };
         /** Duck */
         Duck: {
             /**
@@ -1968,6 +2093,15 @@ export interface components {
              * @default 0
              */
             start?: number;
+        };
+        /** EmojiOut */
+        EmojiOut: {
+            /** Emoji */
+            emoji: string;
+            /** I */
+            i: number;
+            /** Text */
+            text: string;
         };
         /** EmojiSuggestion */
         EmojiSuggestion: {
@@ -2025,6 +2159,69 @@ export interface components {
             t: number;
             /** Text */
             text: string;
+        };
+        /** FillerOut */
+        FillerOut: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "filler" | "repeat";
+            /** T */
+            t: number;
+            /** Text */
+            text: string;
+            /** Words */
+            words: number[];
+        };
+        /** FillersOut */
+        FillersOut: {
+            /** Fillers */
+            fillers: components["schemas"]["FillerOut"][];
+        };
+        /** FitOut */
+        FitOut: {
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: number;
+            /** Duration */
+            duration: number;
+            /** Length After */
+            length_after: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Sentences */
+            sentences: components["schemas"]["SentenceOut"][];
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "scoring" | "ai";
+            /** Target */
+            target: number | null;
+        };
+        /** FitRequest */
+        FitRequest: {
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+            /** Target */
+            target?: number | null;
+            /**
+             * Use Ai
+             * @default false
+             */
+            use_ai?: boolean;
         };
         /**
          * FontMetricsOut
@@ -2217,6 +2414,15 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** KeyWordOut */
+        KeyWordOut: {
+            /** I */
+            i: number;
+            /** T */
+            t: number;
+            /** Text */
+            text: string;
+        };
         /** Keyframe */
         Keyframe: {
             /**
@@ -2229,6 +2435,40 @@ export interface components {
             t: number;
             /** V */
             v: number;
+        };
+        /** KeywordsOut */
+        KeywordsOut: {
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: number;
+            /** Emoji */
+            emoji: components["schemas"]["EmojiOut"][];
+            /** Keywords */
+            keywords: components["schemas"]["KeyWordOut"][];
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "words" | "ai";
+        };
+        /** KeywordsRequest */
+        KeywordsRequest: {
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+            /**
+             * Use Ai
+             * @default false
+             */
+            use_ai?: boolean;
         };
         /**
          * Layout
@@ -2432,6 +2672,48 @@ export interface components {
              * @default
              */
             name?: string;
+        };
+        /** PauseOut */
+        PauseOut: {
+            /** After */
+            after: string;
+            /** Before */
+            before: string;
+            /** Cuts */
+            cuts: [
+                number,
+                number
+            ][];
+            /** Length */
+            length: number;
+            /** Saves */
+            saves: number;
+            /** T */
+            t: number;
+            /**
+             * Where
+             * @enum {string}
+             */
+            where: "start" | "middle" | "end";
+        };
+        /** PausesOut */
+        PausesOut: {
+            /** Pauses */
+            pauses: components["schemas"]["PauseOut"][];
+            /** Saves */
+            saves: number;
+        };
+        /** PausesRequest */
+        PausesRequest: {
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+            /**
+             * Min Length
+             * @default 0.6
+             */
+            min_length?: number;
         };
         /**
          * Pip
@@ -2719,6 +3001,28 @@ export interface components {
             start: number;
             /** Text */
             text: string;
+        };
+        /** SentenceOut */
+        SentenceOut: {
+            /** Drop */
+            drop: boolean;
+            /** End */
+            end: number;
+            /**
+             * Fixed
+             * @enum {string}
+             */
+            fixed: "" | "hook" | "payoff";
+            /** N */
+            n: number;
+            /** Saves */
+            saves: number;
+            /** T */
+            t: number;
+            /** Text */
+            text: string;
+            /** Words */
+            words: number[];
         };
         /** Setting */
         Setting: {
@@ -3153,6 +3457,11 @@ export interface components {
              * @default 0
              */
             duration?: number;
+            /**
+             * Jumpzoom
+             * @default false
+             */
+            jumpZoom?: boolean;
             /** Markers */
             markers?: components["schemas"]["Marker"][];
             /**
@@ -3183,6 +3492,13 @@ export interface components {
             };
             /** Version */
             version: number;
+        };
+        /** TitlesOut */
+        TitlesOut: {
+            /** Cost Usd */
+            cost_usd: number;
+            /** Titles */
+            titles: string[];
         };
         /** Transcript */
         Transcript: {
@@ -4095,6 +4411,111 @@ export interface operations {
             };
         };
     };
+    find_fillers_api_clips__clip_id__find_fillers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FillersOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_pauses_api_clips__clip_id__find_pauses_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PausesRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PausesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    fit_length_api_clips__clip_id__fit_length_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FitRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     framing_preview_api_clips__clip_id__framing_preview_post: {
         parameters: {
             query?: never;
@@ -4117,6 +4538,76 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CropPlan"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    hook_titles_api_clips__clip_id__hook_titles_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TitlesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    keywords_api_clips__clip_id__keywords_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KeywordsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeywordsOut"];
                 };
             };
             /** @description Validation Error */

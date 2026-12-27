@@ -162,6 +162,10 @@ def transcribe(
 
 
 CHUNK_SECONDS = 20 * 60  # long recordings are listened to in pieces, cut at a quiet moment
+# Whisper leaves out "um" and "uh" unless the text before shows them. Given this as what came before, it keeps
+# them, so the editor's Remove filler words has something to find. English only: in another language an
+# English prompt can steer the words toward English.
+FILLER_PROMPT = "Umm, let me think, like, hmm... Okay, uh, here's what I'm, um, thinking."
 CUT_SEARCH_SECONDS = 60
 
 
@@ -207,6 +211,8 @@ def _run(model, audio_path, model_name, lang, duration, cancel, on_progress) -> 
             piece, pending = samples[:cut], samples[cut:]
             chunk_start = offset_frames / SAMPLE_RATE
             audio = piece.astype(np.float32) / 32768.0
+            if detected is None:
+                detected = str(model.detect_language(audio, vad_filter=True)[0] or "") or None
             segments, info = model.transcribe(
                 audio,
                 language=detected,
@@ -214,6 +220,7 @@ def _run(model, audio_path, model_name, lang, duration, cancel, on_progress) -> 
                 vad_filter=True,
                 beam_size=1 if model_name == "base" else 5,
                 condition_on_previous_text=False,
+                initial_prompt=FILLER_PROMPT if detected == "en" else None,
             )
             if detected is None:
                 detected = str(getattr(info, "language", "") or "") or None

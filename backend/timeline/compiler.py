@@ -364,6 +364,8 @@ def caption_layout(doc: TimelineDoc, transcript: Transcript, asset: str = "src",
         lay.font_asset = font_asset
     lay.emoji = caption_emoji(lay, {n: track.emoji[str(i)] for n, i in origin.items() if track.emoji.get(str(i))})
     lay.sources = {str(n): i for n, i in origin.items()}
+    keys = set(track.keywords)
+    lay.keywords = sorted(n for n, i in origin.items() if i in keys)
     return lay, style
 
 
@@ -505,7 +507,7 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
             plan = ctx.plans.get(it.id)
             if plan is None:
                 raise CompileError(f"the framing for {it.id!r} hasn't been worked out")
-            effects_on = [e for e in it.effects if e.enabled]
+            effects_on = effects.jump_effects(doc.jump_zoom, n, [e for e in it.effects if e.enabled])
             styled = grade.changes_anything(it.look.id if it.look else None, it.look.strength if it.look else 0, it.adjust) or effects_on
             done = f"[v{tag}]" if not styled else f"[vr{tag}]"
             framed_out = done if not resample else f"[f{tag}]"

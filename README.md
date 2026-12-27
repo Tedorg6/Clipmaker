@@ -73,6 +73,19 @@ preview. Every piece, inset and layer has a **Position** section (place, size, t
 an easing from one key to the next. **Media** imports your own videos and pictures (they stay in the
 project's folder; use ones you own or may use) as pieces or on top, and adds another moment of the same
 video, or one from another clip, so a clip can go past where it was first cut.
+**Smart** has tools that tidy a talking clip, and each one shows what it found before anything changes.
+**Find filler words** lists every "um", "uh", "er", "ah" or "hmm" and any word said twice by mistake, each
+with the words around it and a button to hear it; untick any to keep, then **Remove** (it never takes out
+"like" or "so" for you). **Find pauses** lists the silences longer than the length you choose (0.3 to 2
+seconds, measured on the sound) and shortens each to a natural gap. **Fit to length**: turn the wheel to a
+length and press **Suggest what to drop**; the sentences come back with the ones to drop struck through,
+the opening and the ending always kept, and you can click any to keep or drop it before **Drop**. **Zoom
+in at every other cut** makes pieces 2, 4, 6… 8% closer, so jump cuts feel deliberate. With an Anthropic
+key saved and AI picking on, **Ask the AI** chooses the sentences instead, **Suggest 3 titles** gives hook
+titles (name the clip with one, or put it on the video), and each shows what it costs first. Every cut
+gets a short crossfade, so no cut clicks. **Key words** (in **Captions**) shows chosen words in a second
+colour: **Pick key words** suggests numbers, names and nouns that stand out (or the AI picks them, with an
+emoji or two), and in **Words** you select any word and press **Key word**.
 Every change is saved a moment later, and **Undo** goes back step by step (**History** lists them and
 keeps restore points). **Export clip** makes the new video, then **Download** it.
 Keys: Space plays, ← → step a frame (Shift: a second), ↑ ↓ jump between cuts, S splits, Delete removes,
