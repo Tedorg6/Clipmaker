@@ -83,7 +83,7 @@
       "checks": 3
     },
     "transition:crossfade": {
-      "ssim": 0.9934,
+      "ssim": 0.9936,
       "colour": 8.92,
       "checks": 3
     },
@@ -128,8 +128,8 @@
       "checks": 3
     },
     "transition:blur": {
-      "ssim": 0.9942,
-      "colour": 4.78,
+      "ssim": 0.9936,
+      "colour": 4.67,
       "checks": 3
     },
     "transition:pixelate": {
@@ -139,12 +139,12 @@
     },
     "transition:circle-open": {
       "ssim": 0.9879,
-      "colour": 11.29,
+      "colour": 11.11,
       "checks": 3
     },
     "transition:squeeze": {
-      "ssim": 0.9889,
-      "colour": 11.03,
+      "ssim": 0.9888,
+      "colour": 10.94,
       "checks": 3
     },
     "look:natural": {

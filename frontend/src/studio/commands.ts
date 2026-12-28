@@ -3,10 +3,10 @@
 import type { RegistryEntry } from "../api/client";
 import { mainTrack } from "./doc";
 import { toggleMarker } from "./edit-ops";
-import { deleteSelected, splitAtPlayhead, zoomTimeline } from "./keys";
+import { deleteSelected, selectAdded, splitAtPlayhead, zoomTimeline } from "./keys";
 import { addEffect, setLook, targetPieces, transitionToAll } from "./look-ops";
 import { punchIn } from "./motion-ops";
-import { addProgress, addShape, addText, SHAPES, TEXT_PRESETS } from "./overlay-ops";
+import { addProgress, addShape, addSticker, addText, CALLOUT_SIZE, CALLOUTS, SHAPES, TEXT_PRESETS } from "./overlay-ops";
 import type { PreviewEngine } from "./preview/engine";
 import { redo, undo, type EditorStore } from "./store";
 
@@ -48,7 +48,7 @@ export function buildCommands(c: CommandContext): Command[] {
   const addAndSelect = (label: string, make: (d: ReturnType<EditorStore["getState"]>["doc"]) => string | null) => {
     let id: string | null = null;
     edit(label, (d) => void (id = make(d)));
-    if (id) store.getState().select([id]);
+    selectAdded(store, engine, id ? [id] : []);
   };
   const of = (kind: string) => c.registry.filter((e) => e.kind === kind);
   const list: Command[] = [
@@ -71,6 +71,10 @@ export function buildCommands(c: CommandContext): Command[] {
       run: () => addAndSelect(`Added a text: ${p.label}`, (d) => addText(d, p, now())),
     })),
     { id: "stickers", label: "Add an emoji or sticker", group: "Add", keywords: "emoji sticker", run: () => c.openDrawer("stickers") },
+    ...CALLOUTS.map((k): Command => ({
+      id: `callout-${k.name.toLowerCase()}`, label: `Add a callout: ${k.name}`, group: "Add", keywords: "callout button follow like comment subscribe sticker",
+      run: () => addAndSelect(`Added a callout: ${k.name}`, (d) => addSticker(d, k.char, now(), CALLOUT_SIZE)),
+    })),
     ...SHAPES.map((s): Command => ({
       id: `shape-${s.id}`, label: `Add a shape: ${s.label}`, group: "Add", keywords: "shape",
       run: () => addAndSelect(`Added a shape: ${s.label}`, (d) => addShape(d, s.id, now())),

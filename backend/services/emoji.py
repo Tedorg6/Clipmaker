@@ -10,12 +10,26 @@ from pathlib import Path
 from backend import config
 
 DIR = config.ASSETS_DIR / "emoji"
+CALLOUTS_DIR = config.ASSETS_DIR / "callouts"
+
+# Generic Follow, Like and Comment buttons, drawn for ClipMaker (scripts/make_callouts.mjs): no platform's logo.
+# They are placed and exported like emoji, so each has a character of its own, from Unicode's private use area.
+CALLOUTS: list[dict[str, str]] = [
+    {"cp": "callout-follow", "char": "\ue001", "name": "Follow", "group": "Callouts"},
+    {"cp": "callout-like", "char": "\ue002", "name": "Like", "group": "Callouts"},
+    {"cp": "callout-comment", "char": "\ue003", "name": "Comment", "group": "Callouts"},
+]
 
 
 @lru_cache(maxsize=1)
 def index() -> list[dict[str, str]]:
-    """Every emoji: code point (hex), the character, its Unicode name and its group, in picker order."""
-    return json.loads((DIR / "index.json").read_text(encoding="utf-8"))
+    """Every emoji: code point (hex), the character, its Unicode name and its group, in picker order. Then the
+    callouts, whose "code point" is their file name."""
+    return [*json.loads((DIR / "index.json").read_text(encoding="utf-8")), *CALLOUTS]
+
+
+def _file(cp: str) -> Path:
+    return (CALLOUTS_DIR if cp.startswith("callout-") else DIR) / f"{cp}.webp"
 
 
 @lru_cache(maxsize=1)
@@ -34,13 +48,13 @@ def known(char: str) -> bool:
 
 def file_for(char: str) -> Path | None:
     cp = _by_char().get(normalize(char))
-    return DIR / f"{cp}.webp" if cp else None
+    return _file(cp) if cp else None
 
 
 def file_for_cp(cp: str) -> Path | None:
-    """The picture for a code point given in hex, only if it is one of ours (no path tricks)."""
+    """The picture for a code point given in hex (or a callout's name), only if it is one of ours (no path tricks)."""
     if cp in {e["cp"] for e in index()}:
-        return DIR / f"{cp}.webp"
+        return _file(cp)
     return None
 
 

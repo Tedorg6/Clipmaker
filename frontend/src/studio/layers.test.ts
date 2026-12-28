@@ -4,7 +4,7 @@ import { captionsTrack, mainTrack, type CaptionsTrack, type Doc, type VideoItem 
 import { breakAt, clipWords, cutSentences, cutSource, cutWordNumbers, fixCaption, isKept, joinAt, restoreSource, retimeWord, sentenceSpan, spanOf } from "./caption-ops";
 import {
   addProgress, addShape, addSticker, addText, allLayers, duplicateLayer, findLayer, layerLabel, layersTrack, moveLayerTo,
-  packRows, removeLayers, reorderLayer, TEXT_PRESETS, trimLayer,
+  packRows, removeLayers, reorderLayer, shownFrom, TEXT_PRESETS, trimLayer,
 } from "./overlay-ops";
 import { jumpEffects } from "./effects";
 import { relayout, trimTo } from "./ops";
@@ -192,6 +192,14 @@ describe("layers", () => {
     expect(allLayers(d).map(layerLabel)).toEqual(["Arrow"]);
   });
 
+  it("puts stickers added at the same time one below the other, and a callout under its own name", () => {
+    const d = doc(piece("v1", 0, 10));
+    const ys = [addSticker(d, "🔥", 2), addSticker(d, "\uE001", 2, 300), addSticker(d, "\uE002", 3, 300), addSticker(d, "✅", 6)]
+      .map((id) => findLayer(d, id)!.item.transform.y);
+    expect(ys).toEqual([0.3, 0.46, 0.62, 0.3]); // the last starts after the others end
+    expect(allLayers(d).map(layerLabel).slice(1, 3)).toEqual(["Follow", "Like"]);
+  });
+
   it("packs overlapping layers into rows", () => {
     const d = doc(piece("v1", 0, 10));
     const a = addSticker(d, "🔥", 0);
@@ -211,5 +219,26 @@ describe("layers", () => {
     trimTo(d, "v1", "out", 10, 600);
     expect(findLayer(d, bar)!.item.duration).toBe(10); // a bar over the whole clip keeps covering it
     expect(findLayer(d, late)!.item).toMatchObject({ start: 4, duration: 2 });
+  });
+});
+
+describe("when a new layer first shows in full", () => {
+  it("is after its way in: a pop, a typewriter, a shape drawing itself on", () => {
+    const d = doc(piece("v1", 0, 10));
+    const title = findLayer(d, addText(d, TEXT_PRESETS[0], 2))!.item;
+    expect(shownFrom(title)).toBe(2 + (title.animation.in?.duration ?? 0));
+    expect(title.animation.in?.duration).toBeGreaterThan(0);
+    const typed = { ...title, animation: { ...title.animation, in: { id: "typewriter", duration: 1 } } };
+    expect(shownFrom(typed)).toBe(3);
+    const arrow = findLayer(d, addShape(d, "arrow", 4))!.item;
+    expect(shownFrom(arrow)).toBe(4.5); // draws itself on over half a second; no animation in
+    const bar = findLayer(d, addProgress(d))!.item;
+    expect(shownFrom(bar)).toBe(0);
+  });
+
+  it("is never past the end of a short layer", () => {
+    const d = doc(piece("v1", 0, 10));
+    const short = { ...findLayer(d, addSticker(d, "🔥", 1))!.item, duration: 0.3 };
+    expect(shownFrom(short)).toBeCloseTo(1.2, 6);
   });
 });

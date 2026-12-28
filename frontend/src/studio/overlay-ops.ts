@@ -75,12 +75,36 @@ export function addLayer(doc: Doc, item: Omit<OverlayItem, "id">, prefix = "x"):
   return id;
 }
 
+/** The first time a layer is fully in view: after its way in (its animation in, or a shape drawing itself on).
+ * Never later than near its end, so a short layer still has a time when it shows. */
+export function shownFrom(item: OverlayItem): number {
+  const into = Math.max(item.animation?.in?.duration ?? 0, (item as { drawOn?: number }).drawOn ?? 0);
+  return r3(item.start + Math.max(0, Math.min(into, item.duration - MIN_LAYER / 2)));
+}
+
 export function addText(doc: Doc, preset: TextPreset, at: number): string {
   return addLayer(doc, preset.make(at, doc.duration), "x");
 }
 
-export function addSticker(doc: Doc, emoji: string, at: number): string {
-  const item = { type: "sticker", start: at, duration: Math.min(3, doc.duration - at), emoji, size: 240, transform: transform(0.74, 0.3), keyframes: {}, animation: anim("pop", "pop-out", null, 0.3) } as unknown as Omit<StickerItem, "id">;
+/** The callout stickers (generic buttons drawn for ClipMaker), by their character: placed like emoji. */
+export const CALLOUTS: { char: string; name: string }[] = [
+  { char: "\uE001", name: "Follow" },
+  { char: "\uE002", name: "Like" },
+  { char: "\uE003", name: "Comment" },
+];
+export const CALLOUT_SIZE = 300;
+
+export function addSticker(doc: Doc, emoji: string, at: number, size = 240): string {
+  const duration = Math.min(3, doc.duration - at);
+  // A second sticker added at the same time goes below the first, not under it, and so on down the side.
+  const taken = new Set(
+    doc.tracks.flatMap((t) => (t.kind === "overlay" ? t.items : []))
+      .filter((it) => it.type === "sticker" && it.start < at + duration && it.start + it.duration > at)
+      .map((it) => Math.round(it.transform.y * 100)),
+  );
+  let y = 30;
+  while (taken.has(y) && y < 70) y += 16;
+  const item = { type: "sticker", start: at, duration, emoji, size, transform: transform(0.74, y / 100), keyframes: {}, animation: anim("pop", "pop-out", null, 0.3) } as unknown as Omit<StickerItem, "id">;
   return addLayer(doc, item, "e");
 }
 
@@ -205,7 +229,7 @@ export function packRows(items: OverlayItem[]): Map<string, number> {
 
 export function layerLabel(it: OverlayItem): string {
   if (it.type === "text") return it.text.split("\n")[0] || "Text";
-  if (it.type === "sticker") return it.emoji;
+  if (it.type === "sticker") return CALLOUTS.find((c) => c.char === it.emoji)?.name ?? it.emoji;
   if (it.type === "shape") return SHAPES.find((s) => s.id === it.shape)?.label ?? "Shape";
   if (it.type === "progress") return "Progress bar";
   return "Picture";

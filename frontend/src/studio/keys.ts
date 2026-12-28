@@ -3,7 +3,7 @@
 import { useEffect } from "react";
 import { mainTrack } from "./doc";
 import { duplicateItem, newId, removeItems, split } from "./ops";
-import { addText, duplicateLayer, findLayer, isLayer, removeLayers, TEXT_PRESETS, updateLayer } from "./overlay-ops";
+import { addText, duplicateLayer, findLayer, isLayer, removeLayers, shownFrom, TEXT_PRESETS, updateLayer } from "./overlay-ops";
 import { isSound, removeSounds } from "./sound-ops";
 import { isInset, removeInsets } from "./motion-ops";
 import { copyOf, edgeAtPlayhead, pasteAt, rippleDelete, toggleMarker, type Clipboard } from "./edit-ops";
@@ -140,6 +140,22 @@ export function canPaste(): boolean {
   return clipboard !== null;
 }
 
+/** Select what was just added. When paused, show it too: a new title or sticker starts at the playhead with its
+ * way in (it pops or fades in), so at that very frame it can't be seen yet. The playhead moves on to the first
+ * frame where it is fully in. */
+export function selectAdded(store: EditorStore, engine: PreviewEngine | null, ids: string[]): void {
+  if (!ids.length) return;
+  store.getState().select(ids);
+  if (!engine || engine.playing) return;
+  const { doc } = store.getState();
+  const found = findLayer(doc, ids[0]);
+  if (!found) return;
+  const fps = doc.canvas.fps;
+  const at = Math.min(Math.ceil(shownFrom(found.item) * fps - 1e-6) / fps, found.item.start + found.item.duration - 1 / fps);
+  const t = engine.time;
+  if (t < at - 1e-6 || t >= found.item.start + found.item.duration) engine.seek(at);
+}
+
 /** Paste what was copied at the playhead, and select it. */
 export function pasteAtPlayhead(store: EditorStore, engine: PreviewEngine | null): boolean {
   const clip = clipboard;
@@ -147,7 +163,7 @@ export function pasteAtPlayhead(store: EditorStore, engine: PreviewEngine | null
   const t = engine?.time ?? store.getState().playhead;
   let made: string[] = [];
   store.getState().edit(clip.kind === "pieces" ? "Pasted pieces" : clip.kind === "layers" ? "Pasted layers" : "Pasted sounds", (d) => void (made = pasteAt(d, clip, t)));
-  if (made.length) store.getState().select(made);
+  selectAdded(store, engine, made);
   return made.length > 0;
 }
 
@@ -284,7 +300,7 @@ export function useShortcuts(store: EditorStore, engine: PreviewEngine | null, o
           const t = engine?.time ?? store.getState().playhead;
           let id = "";
           store.getState().edit("Added a text", (d) => void (id = addText(d, TEXT_PRESETS[0], t)));
-          if (id) store.getState().select([id]);
+          selectAdded(store, engine, id ? [id] : []);
           return;
         }
         case " ":

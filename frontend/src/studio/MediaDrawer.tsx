@@ -15,6 +15,7 @@ import { newId } from "./ops";
 import { TimeField } from "./panel-parts";
 import type { PreviewEngine } from "./preview/engine";
 import type { EditorStore } from "./store";
+import { selectAdded } from "./keys";
 
 const VIDEO_ACCEPT = ".mp4,.mov,.mkv,.webm,.m4v,video/mp4,video/quicktime,video/x-matroska,video/webm";
 const IMAGE_ACCEPT = "image/png,image/jpeg,image/webp";
@@ -165,7 +166,7 @@ export default function MediaDrawer({ store, engine, projectId, clipId, clips, s
                       const at = engine?.time ?? 0;
                       let id = "";
                       store.getState().edit("Added a picture", (d) => void (id = addImage(d, a.id, a.name, Math.min(at, Math.max(0, d.duration - 0.5)))));
-                      store.getState().select([id]);
+                      selectAdded(store, engine, id ? [id] : []);
                     }}>Add on top</Button>
                   </div>
                 </div>

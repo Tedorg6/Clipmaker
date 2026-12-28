@@ -102,10 +102,11 @@ def test_about_lists_everything_included_with_its_license(client):
     assert about["version"]
     parts = {p["name"]: p for g in about["groups"] for p in g["parts"]}
     for name in ("Bricolage Grotesque", "Atkinson Hyperlegible Next", "Anton", "Permanent Marker", "Noto Emoji", "Lucide",
-                 "YuNet face finder (OpenCV Zoo)", "FFmpeg", "Looks", "Sound effects", "react", "zustand", "fastapi", "yt-dlp",
+                 "YuNet face finder (OpenCV Zoo)", "FFmpeg", "Looks", "Sound effects", "Callouts", "react", "zustand", "fastapi", "yt-dlp",
                  "faster-whisper", "numpy"):
         assert name in parts, name
     assert parts["Looks"]["source"] == "Made for ClipMaker" and parts["Looks"]["license_id"] is None
+    assert parts["Callouts"]["source"] == "Made for ClipMaker"
     assert parts["Whisper speech models, converted for faster-whisper"]["source"].startswith("Downloaded")
     # every frontend dependency is listed, so the list can't fall behind package.json
     deps = json.loads((Path(__file__).parent.parent / "frontend" / "package.json").read_text())["dependencies"]

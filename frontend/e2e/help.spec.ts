@@ -142,6 +142,14 @@ test("drawers say what to do while they're empty, and files that can't be used a
   await page.keyboard.press("Control+z");
   await expect(drawer.getByText("No effects yet.")).toBeVisible();
 
+  // Callouts: generic Follow, Like and Comment buttons, placed like stickers and named on the timeline.
+  await page.getByRole("button", { name: "Stickers", exact: true }).click();
+  await drawer.getByRole("region", { name: "Callouts" }).getByRole("button", { name: "Like", exact: true }).click();
+  await expect(page.getByRole("button", { name: /^Sticker “Like”, from / })).toBeVisible();
+  await unfocus(page);
+  await page.keyboard.press("Control+z");
+  await expect(page.getByRole("button", { name: /^Sticker “Like”/ })).toHaveCount(0);
+
   const junk = (name: string, mimeType: string) => ({ name, mimeType, buffer: Buffer.from("this is not what its name says ".repeat(40)) });
   await page.getByRole("button", { name: "Text", exact: true }).click();
   await drawer.locator('input[type="file"][accept*=".ttf"]').setInputFiles(junk("broken.ttf", "font/ttf"));

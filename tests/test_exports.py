@@ -5,10 +5,12 @@ captions as .srt, Export all, stopping, and what happens to exports cut off by a
 from __future__ import annotations
 
 import json
+import math
 import subprocess
 import threading
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from backend import db
@@ -25,6 +27,10 @@ LOSSLESS = ["-c:v", "libx264", "-qp", "0", "-preset", "ultrafast"]
 @pytest.fixture(scope="module")
 def project():
     """A finished project with a real 6 s video, words, and two clips (4 s and 3 s)."""
+    return _new_project(lambda path: make_video(path, duration=6, size="640x360", fps=30))
+
+
+def _new_project(make):
     db.migrate()
     now = db.now()
     with db.db() as conn:
@@ -39,7 +45,7 @@ def project():
                 " caption_words, status, created_at, updated_at) VALUES(?,?,?,?,?,?,?,'9:16','fit',?,'{}','done',?,?)",
                 (pid, rank, f"Clip number {rank}", a, b, a, b, STYLE, now, now)).lastrowid))
     (pdir / "source").mkdir(parents=True, exist_ok=True)
-    src = make_video(pdir / "source" / "talk.mp4", duration=6, size="640x360", fps=30)
+    src = make(pdir / "source" / "talk.mp4")
     (pdir / "media.json").write_text(probe.probe(src).model_dump_json(), encoding="utf-8")
     (pdir / "transcript.json").write_text(make_transcript(6, start_at=0.2).model_dump_json(), encoding="utf-8")
     return pid, pdir, cids
@@ -104,6 +110,55 @@ def test_shapes_sizes_frame_rates_and_encoders(monkeypatch):
 
 
 # --- the queue ------------------------------------------------------------------------------------------------
+
+
+def _numbered_video(path: Path) -> Path:
+    """6 s at 30 frames a second, each frame flat grey at a level that tells its number (16 + 4 × (n mod 50)), kept
+    without loss, with a tone."""
+    t = ffmpeg.tools()
+    subprocess.run([t.ffmpeg, "-v", "error", "-y", "-f", "lavfi", "-i",
+                    "color=c=gray:s=640x360:r=30:d=6,format=gray,geq=lum='16+mod(N\\,50)*4',format=yuv420p",
+                    "-f", "lavfi", "-i", "sine=frequency=220:sample_rate=48000:duration=6", "-map", "0:v", "-map", "1:a",
+                    "-c:v", "libx264", "-qp", "0", "-preset", "ultrafast", "-c:a", "aac", str(path)], check=True)
+    return path
+
+
+def test_every_frame_of_a_cut_up_clip_is_the_one_the_preview_shows(tmp_path):
+    """Pieces cut at words start between frames. Each frame of the export shows the moment of the file the preview
+    shows there (the frame showing at that moment, as a player has it), and the picture is exactly as long as the
+    timeline and the sound, however many cuts: nothing drifts."""
+    pid, pdir, (cid, _) = _new_project(_numbered_video)
+    with db.db() as conn:
+        doc = upgrade.load(store.load(conn, cid)[0].model_dump(by_alias=True))
+    doc.tracks = [t for t in doc.tracks if t.kind == "video"]  # no captions over the numbers
+    first, pieces, at = doc.main().items[0], [], 0.0
+    for n, (a, b) in enumerate([(0.51, 1.52), (2.0, 2.77), (3.013, 3.5), (4.1, 4.62), (5.007, 5.9)]):
+        p = first.model_copy(deep=True)
+        p.id, p.source_in, p.source_out, p.start = f"p{n}", a, b, round(at, 3)
+        pieces.append(p)
+        at += b - a
+    doc.main().items = pieces
+    doc = type(doc).model_validate(doc.model_dump(by_alias=True))
+    prep = runner.prepare(doc, pid, pdir, runner.load_media(pdir), runner.load_transcript(pdir), tmp_path / "prep")
+    (tmp_path / "out").mkdir()
+    out = render.render_export(doc, prep.ctx, tmp_path / "out", attempts=[LOSSLESS]).path
+
+    t = ffmpeg.tools()
+    raw = subprocess.run([t.ffmpeg, "-v", "error", "-i", str(out), "-vf", "crop=80:80:500:920", "-f", "rawvideo",
+                          "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout
+    frames = np.frombuffer(raw, np.uint8).reshape(-1, 80, 80)
+    assert len(frames) == math.ceil(doc.duration * 30 - 1e-6)  # 110.4 frames of timeline: 111
+    r = subprocess.run([t.ffprobe, "-v", "error", "-select_streams", "a", "-show_entries", "stream=duration", "-of", "csv=p=0",
+                        str(out)], capture_output=True, text=True, check=True)
+    assert abs(float(r.stdout) - doc.duration) < 0.03
+    wrong = []
+    for f, frame in enumerate(frames):
+        it = next(i for i in reversed(pieces) if i.start <= f / 30 + 1e-9)
+        want = math.floor((it.source_in + f / 30 - it.start) * 30 + 1e-6) % 50
+        got = round((float(np.median(frame)) - 16) / 4)
+        if got != want:
+            wrong.append((f, it.id, want, got))
+    assert not wrong
 
 
 @pytest.mark.slow
@@ -337,3 +392,53 @@ def test_quick_preview_cover_and_captions(client, project):
     blocks = srt.text.strip().split("\n\n")
     assert blocks[0].startswith("1\n00:00:00,") and "welcome back to the channel" in blocks[0]  # on the clip's own time
     assert "Clip%20number%201.srt" in srt.headers["content-disposition"] or "Clip number 1" in srt.headers["content-disposition"]
+
+
+def _probe_all(path: Path) -> dict:
+    """What a phone or browser checks before it plays a file."""
+    r = subprocess.run([ffmpeg.tools().ffprobe, "-v", "error", "-show_entries",
+                        "stream=codec_type,codec_name,profile,pix_fmt,width,height,r_frame_rate,sample_rate,channels"
+                        ":format=duration,format_name", "-of", "json", str(path)], capture_output=True, text=True, check=True)
+    data = json.loads(r.stdout)
+    streams = {s["codec_type"]: s for s in data["streams"]}
+    return {"video": streams["video"], "audio": streams.get("audio"), "duration": float(data["format"]["duration"]),
+            "moov_first": _moov_before_mdat(path)}
+
+
+def _moov_before_mdat(path: Path) -> bool:
+    """Fast start: the index comes before the picture data, so a phone can play while it downloads."""
+    data = path.read_bytes()
+    pos, found = 0, []
+    while pos + 8 <= len(data) and len(found) < 8:
+        size = int.from_bytes(data[pos:pos + 4], "big")
+        kind = data[pos + 4:pos + 8].decode("latin-1")
+        found.append(kind)
+        if size == 1:
+            size = int.from_bytes(data[pos + 8:pos + 16], "big")
+        if size < 8:
+            break
+        pos += size
+    return "moov" in found and "mdat" in found and found.index("moov") < found.index("mdat")
+
+
+@pytest.mark.parametrize(("preset", "quality", "fps", "size", "rate"), [
+    ("vertical", "draft", "30", (720, 1280), "30/1"),
+    ("square", "standard", "30", (1080, 1080), "30/1"),
+    ("portrait", "draft", "60", (720, 900), "60/1"),
+    ("landscape", "high", "source", (1920, 1080), "30/1"),
+])
+def test_every_preset_plays_on_phones_and_in_browsers(client, project, preset, quality, fps, size, rate):
+    """H.264 (High profile), 4:2:0 colour, AAC stereo at 48 kHz, fast start, the right size, rate and length:
+    what iPhones, Android phones and desktop browsers all play."""
+    _, _, (cid, _) = project
+    r = client.post(f"/api/clips/{cid}/export", json={"preset": preset, "quality": quality, "fps": fps})
+    assert r.status_code == 200, r.text
+    row = _run(r.json()["id"])
+    assert row["status"] == "done", row["error"]
+    info = _probe_all(Path(row["path"]))
+    v, a = info["video"], info["audio"]
+    assert (v["codec_name"], v["pix_fmt"], v["profile"]) == ("h264", "yuv420p", "High")
+    assert (v["width"], v["height"], v["r_frame_rate"]) == (*size, rate)
+    assert a is not None and (a["codec_name"], a["sample_rate"], a["channels"]) == ("aac", "48000", 2)
+    assert info["duration"] == pytest.approx(4.0, abs=0.06)
+    assert info["moov_first"]

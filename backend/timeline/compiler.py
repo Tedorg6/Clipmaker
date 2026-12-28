@@ -95,6 +95,20 @@ def _t(v: float) -> str:
     return f"{v:.3f}"
 
 
+def _tick(t: float, fps: float) -> int:
+    """The first frame of the finished video at or after time `t`: a piece starting at `t` shows from that frame on,
+    and the piece before it up to the frame before (the preview draws frame n at n / fps from the piece there)."""
+    return math.ceil(t * fps - 1e-6)
+
+
+def _lead(start: float, fps: float) -> float:
+    """How much earlier than `start` to open a file so its first frame is the one showing at `start`: just under one
+    frame (a frame that starts exactly at `start` is still the first). Nothing at the very start or for an unknown rate."""
+    if fps <= 0 or start <= 0:
+        return 0.0
+    return round(min(start, 1 / fps - 0.001), 3)
+
+
 def filter_path(path: Path) -> str:
     """Write a file path so ffmpeg's filter syntax reads it literally (Windows drive letters included)."""
     value = path.resolve().as_posix()
@@ -214,8 +228,10 @@ def _background(tag: str, inp: str, fr: Frame) -> list[str]:
     if bg.type == "blur":
         bw, bh = _even(out_w / 4), _even(out_h / 4)
         darken = ",eq=brightness=-0.06" if fr.ctx.has_eq else ""
-        return [f"{inp}scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},gblur=sigma=10,"
-                f"scale={out_w}:{out_h}{darken}[bg{tag}]"]
+        # A true Gaussian (six steps; one is a sharper, long-tailed blur) on full-size colour, as the preview's own
+        # blur: on 4:2:0 the colour would be blurred twice as far as the brightness.
+        return [f"{inp}scale={bw}:{bh}:force_original_aspect_ratio=increase,crop={bw}:{bh},format=gbrp,gblur=sigma=10:steps=6,"
+                f"scale={out_w}:{out_h},format=yuv420p{darken}[bg{tag}]"]
     if bg.type == "color":
         return [f"{inp}scale={out_w}:{out_h},drawbox=c={bg.color}@1:t=fill[bg{tag}]"]
     image = None
@@ -507,8 +523,19 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
         if media is None:
             raise CompileError(f"the file for {it.asset_id!r} hasn't been read")
         src_len = it.source_out - it.source_in
+        # The file is opened up to a frame early, so the piece starts on the frame that is showing at its first
+        # moment, as the preview (and any player) shows it: ffmpeg would otherwise start on the next whole frame,
+        # a frame ahead of the preview and of the sound. The sound is trimmed to start at that moment exactly.
+        lead = 0.0 if it.reverse else _lead(it.source_in, media.fps)
         # A held frame needs only its first moment; its sound is silence.
-        k = add_input(it.asset_id, it.source_in, min(src_len, 0.5) if it.freeze else src_len)
+        k = add_input(it.asset_id, it.source_in - lead, (min(src_len, 0.5) if it.freeze else src_len) + lead)
+        # The piece's first frame in the finished video comes a little after its start when the start falls between
+        # two frames; it shows the moment of the file there. So the picture starts on the frame showing at that
+        # moment (the file was opened just under a frame before the piece, so that frame is in it), timed from 0.
+        into = 0.0 if it.freeze else (_tick(it.start, fps) / fps - it.start) * it.speed
+        # In the opened file's own time: frames from just after one frame before that moment, so the one showing.
+        cut = into + lead - (1 / media.fps if media.fps > 0 else 0.0) + 0.0001 if lead > 0 else into
+        first = ([f"trim=start={cut:.6f}"] if cut > 1e-6 else []) + (["setpts=PTS-STARTPTS"] if lead > 0 else [])
         length = it.duration
         tag = str(n)
         if not measure:
@@ -545,6 +572,7 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
                     # Frames well before the part wanted are dropped before framing, the slowest step. The first
                     # frame stays, so the piece starts at the same time and every later frame keeps its own.
                     steps.insert(0, f"select='eq(n,0)+gte(t,{early:.6f})'")
+                steps[:0] = first
                 label = f"[{k}:v:0]"
                 if steps:
                     chains.append(f"[{k}:v:0]{','.join(steps)}[pre{tag}]")
@@ -552,9 +580,11 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
                 chains += frame_piece(it, tag, label, mx.first_segment(plan) if it.freeze else plan, src_len, src_fps, framed_out)
             if resample:
                 speed = f"setpts=(PTS-STARTPTS)/{it.speed:.6g}," if abs(it.speed - 1) > 1e-6 else "setpts=PTS-STARTPTS,"
-                # Clone the last frame if the file runs short, then cut to the exact length: joins stay in time.
+                # Exactly the frames of the finished video that fall within the piece, so every piece after it
+                # starts on its own frame and the picture never drifts from the sound, however many cuts there are.
+                count = max(1, _tick(it.start + length, fps) - _tick(it.start, fps))
                 chains.append(f"[f{tag}]{speed}fps={fps:.6g},format=yuv420p,tpad=stop_mode=clone:stop=-1,"
-                              f"trim=end={length:.6f},setpts=PTS-STARTPTS{piece_out}")
+                              f"trim=end_frame={count},setpts=PTS-STARTPTS{piece_out}")
             if skip > 0:
                 # Only part of the video is wanted (a quick preview, a cover): the frames before it are dropped here,
                 # so the look, effects, motion and overlays never work on them. Timestamps are kept as they are, so
@@ -591,7 +621,8 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
         if silent:
             chains.append(f"anullsrc=r=48000:cl=stereo,atrim=end={length:.6f}[a{tag}]")
         else:
-            parts = ["asetpts=PTS-STARTPTS", "aresample=48000", "aformat=sample_fmts=fltp:channel_layouts=stereo",
+            parts = [*([f"atrim=start={lead:.6f}"] if lead > 0 else []), "asetpts=PTS-STARTPTS", "aresample=48000",
+                     "aformat=sample_fmts=fltp:channel_layouts=stereo",
                      *(["areverse"] if it.reverse else []), *speed_chain(it.speed, it.keep_pitch)]
             if abs(it.volume_db) > 1e-6:
                 parts.append(f"volume={it.volume_db:.2f}dB")
@@ -786,8 +817,8 @@ def _skip(it: VideoItem, window: Optional[tuple[float, float]], fps: float, item
     time from the first frame of the piece before them."""
     if window is None or window[0] <= 0 or any(i.transition_out for i in items):
         return 0
-    frames = math.floor((window[0] - it.start) * fps + 1e-6) - 1
-    return max(0, min(frames, math.floor(it.duration * fps + 1e-6) - 2))
+    frames = math.floor(window[0] * fps + 1e-6) - _tick(it.start, fps) - 1
+    return max(0, min(frames, _tick(it.end, fps) - _tick(it.start, fps) - 2))
 
 
 def _graph_arg(ctx: Context) -> list[str]:

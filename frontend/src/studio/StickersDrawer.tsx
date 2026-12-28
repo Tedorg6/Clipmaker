@@ -1,14 +1,15 @@
-// The Stickers drawer: emoji (searchable), shapes, a progress bar, and pictures you import yourself.
+// The Stickers drawer: emoji (searchable), callouts, shapes, a progress bar, and pictures you import yourself.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Circle, Highlighter, Minus, RectangleHorizontal, Search, Trash2, Upload, X, type LucideIcon } from "lucide-react";
 import { api, toFriendly, type RegistryEntry } from "../api/client";
 import { Button, IconButton, Input, toast } from "../ui";
 import type { Doc, ShapeItem } from "./doc";
 import { importFile, refreshLibrary, useLibrary } from "./library";
-import { addImage, addProgress, addShape, addSticker, allLayers, SHAPES } from "./overlay-ops";
+import { addImage, addProgress, addShape, addSticker, allLayers, CALLOUT_SIZE, SHAPES } from "./overlay-ops";
 import type { PreviewEngine } from "./preview/engine";
 import { useEditor, type EditorStore } from "./store";
 import { DrawerEmpty } from "./DrawerEmpty";
+import { selectAdded } from "./keys";
 
 const SHAPE_ICONS: Record<ShapeItem["shape"], LucideIcon> = {
   arrow: ArrowRight, circle: Circle, rect: RectangleHorizontal, underline: Minus, highlight: Highlighter, check: Check, cross: X,
@@ -32,12 +33,14 @@ export default function StickersDrawer({ store, engine, stickers, projectId }: {
   const added = (label: string, make: (d: Doc) => string) => {
     let id = "";
     store.getState().edit(label, (d) => void (id = make(d)));
-    if (id) store.getState().select([id]);
+    selectAdded(store, engine, id ? [id] : []);
   };
 
+  const callouts = useMemo(() => stickers.filter((s) => s.meta?.group === "Callouts"), [stickers]);
   const shown = useMemo(() => {
+    const emoji = stickers.filter((s) => s.meta?.group !== "Callouts");
     const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-    const list = words.length ? stickers.filter((s) => words.every((w) => s.name.toLowerCase().includes(w) || String(s.meta?.char) === w)) : stickers;
+    const list = words.length ? emoji.filter((s) => words.every((w) => s.name.toLowerCase().includes(w) || String(s.meta?.char) === w)) : emoji;
     const groups = new Map<string, RegistryEntry[]>();
     for (const s of list) {
       const g = words.length ? "Found" : String(s.meta?.group ?? "Other");
@@ -77,7 +80,7 @@ export default function StickersDrawer({ store, engine, stickers, projectId }: {
           {shown.size === 0 && <p className="py-4 text-center text-sm text-muted">No emoji match “{q}”.</p>}
           {[...shown].slice(0, everything || q ? undefined : 2).map(([group, list]) => (
             <div key={group} role="group" aria-label={group} className="mb-3 [contain-intrinsic-size:auto_12rem] [content-visibility:auto]">
-              {!q && <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{group}</p>}
+              {!q && <p className="mb-1 text-sm font-semibold text-muted">{group}</p>}
               <div className="grid grid-cols-6 gap-1">
                 {list.map((s) => (
                   <button
@@ -96,6 +99,23 @@ export default function StickersDrawer({ store, engine, stickers, projectId }: {
           ))}
         </div>
       </section>
+
+      {callouts.length > 0 && (
+        <section aria-labelledby="callouts-head">
+          <h3 id="callouts-head" className="mb-2 text-sm font-semibold text-muted">Callouts</h3>
+          <p className="mb-2 text-sm text-muted">Ask people to follow, like or comment.</p>
+          <div className="grid grid-cols-3 gap-1">
+            {callouts.map((s) => (
+              <button key={s.id} type="button" aria-label={s.name} title={s.name}
+                onClick={() => added(`Added a callout: ${s.name}`, (d) => addSticker(d, String(s.meta?.char), at(), CALLOUT_SIZE))}
+                className="flex items-center justify-center rounded-md p-1 hover:bg-raised focus-visible:bg-raised">
+                {/* The word is part of the picture. */}
+                <img src={`/api/emoji/${s.id}.webp`} alt="" loading="lazy" decoding="async" className="h-20 w-20" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section aria-labelledby="shapes-head">
         <h3 id="shapes-head" className="mb-2 text-sm font-semibold text-muted">Shapes</h3>

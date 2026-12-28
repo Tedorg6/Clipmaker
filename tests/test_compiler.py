@@ -241,6 +241,15 @@ def test_text_shapes_stickers_pictures_and_caption_emoji():
     check("layers", cmd, c)
 
 
+def test_a_callout_is_exported_as_its_picture():
+    d = layered()
+    sticker = next(i for t in d.tracks for i in getattr(t, "items", []) if getattr(i, "type", "") == "sticker")
+    sticker.emoji = "\ue002"  # Like
+    c = ctx({"v1": plan(still())}, files={"src": Path("talk.mp4"), "logo": Path("logo.png")}, image_sizes={"logo": (600, 300)})
+    cmd = compile_export(d, c, ENC, measured=MEASURED)
+    assert any(a.endswith("backend/assets/callouts/callout-like.webp") for a in cmd.args)
+
+
 def test_missing_layer_files_are_named():
     d = layered()
     c = ctx({"v1": plan(still())}, files={"src": Path("talk.mp4")})

@@ -63,7 +63,7 @@ colors and the spelling of each word. Drag the picture on the preview to place i
 - **Text** (or press **T**): a title, subtitle, label, callout, lower third, hook or quote at the playhead.
   Drag it on the preview, turn and resize it by its handles, double-click to type, and choose how it comes
   in and goes out.
-- **Stickers**: 500 emoji, shapes, a progress bar and your own pictures.
+- **Stickers**: 500 emoji, Follow, Like and Comment callouts, shapes, a progress bar and your own pictures.
 - **Media**: your own videos and pictures, or another moment of the same video.
 - **Audio**: your own music (MP3, WAV, M4A or AAC; you need the rights to it) and sound effects (eight
   made by ClipMaker, or your own). Music gets quieter while people talk, can loop, and shows its beats as
@@ -170,6 +170,7 @@ ClipMaker, delete this folder; your projects are in its `data` folder.
 
 The video fonts are Anton, Archivo Black, Bricolage Grotesque, DM Serif Display, Inter, Montserrat and
 Noto Sans (SIL Open Font License) and Permanent Marker (Apache 2.0). The stickers are Noto Emoji
-(Apache 2.0). Icons are Lucide (ISC); the face finder is OpenCV's YuNet. The built-in sound effects are
+(Apache 2.0). The Follow, Like and Comment callouts are drawn for ClipMaker (by `scripts/make_callouts.mjs`, with
+Montserrat) and copy no platform's logo. Icons are Lucide (ISC); the face finder is OpenCV's YuNet. The built-in sound effects are
 made by ClipMaker's own code the first time it runs; no music or sounds are downloaded. The full licenses are in
 **Settings > About** and in `backend/assets/licenses`.

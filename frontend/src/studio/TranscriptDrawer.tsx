@@ -12,6 +12,7 @@ import type { PreviewEngine } from "./preview/engine";
 import { useEditor, type EditorStore } from "./store";
 import { addText, TEXT_PRESETS } from "./overlay-ops";
 import { DrawerEmpty } from "./DrawerEmpty";
+import { selectAdded } from "./keys";
 
 export default function TranscriptDrawer({ store, engine, words, hasSpeech }: { store: EditorStore; engine: PreviewEngine | null; words: WindowWord[]; hasSpeech: boolean }) {
   const doc = useEditor(store, (s) => s.doc);
@@ -26,7 +27,7 @@ export default function TranscriptDrawer({ store, engine, words, hasSpeech }: { 
     const addTitle = () => {
       let id = "";
       store.getState().edit("Added a text: Title", (d) => void (id = addText(d, TEXT_PRESETS[0], engine?.time ?? 0)));
-      if (id) store.getState().select([id]);
+      selectAdded(store, engine, id ? [id] : []);
     };
     return (
       <div className="px-4 py-3">
@@ -86,7 +87,7 @@ export default function TranscriptDrawer({ store, engine, words, hasSpeech }: { 
       }
     });
     if (!ok) toast("A clip needs at least a moment of video, so not everything was cut.");
-    setSel(null);
+    // The cut words stay selected, so Bring back is right there.
   };
 
   const bringBack = () => {
@@ -123,7 +124,10 @@ export default function TranscriptDrawer({ store, engine, words, hasSpeech }: { 
 
   return (
     <div className="px-4 pb-6 pt-3">
-      <p className="mb-3 text-sm text-muted">Select words and press Delete to cut them from the video. Click a word to jump to it.</p>
+      <p className="mb-3 text-sm text-muted">
+        Select words and press Delete to cut them from the video. Click a word to jump to it.
+        {kept.some((k) => !k) && " Crossed-out words are cut: select them to bring them back."}
+      </p>
       <div
         ref={box}
         role="listbox"
@@ -153,14 +157,15 @@ export default function TranscriptDrawer({ store, engine, words, hasSpeech }: { 
               dragging.current = true;
             }}
             onPointerEnter={() => dragging.current && anchor.current !== null && setSel([anchor.current, k])}
-            className={`mr-1 inline-block cursor-pointer rounded-sm px-0.5 leading-7 ${inSel(k) ? "bg-amber-fill text-amber-ink" : "hover:bg-raised"} ${kept[k] ? (keySet.has(w.i) ? "font-bold underline decoration-amber decoration-2 underline-offset-4" : "") : "text-muted line-through"}`}
+            className={`mr-1 inline-block cursor-pointer rounded-sm px-0.5 leading-7 ${inSel(k) ? "bg-amber-fill text-amber-ink" : "hover:bg-raised"} ${kept[k] ? (keySet.has(w.i) ? "font-bold underline decoration-amber decoration-2 underline-offset-4" : "") : inSel(k) ? "line-through" : "text-muted line-through"}`}
           >
             {w.text.trim()}
           </span>
         ))}
       </div>
       {range && (
-        <div className="mt-3 flex flex-wrap gap-2">
+        // Kept in view at the foot of the drawer, however long the words are.
+        <div className="sticky bottom-0 -mx-4 mt-3 flex flex-wrap gap-2 border-t border-line bg-panel px-4 py-3">
           {anyKept && <Button size="sm" variant="primary" onClick={cut}>Cut {range[1] - range[0] + 1 === 1 ? "this word" : "these words"}</Button>}
           {anyCut && <Button size="sm" onClick={bringBack}>Bring back</Button>}
           {track && selHeard.length > 0 && <Button size="sm" onClick={markKey}>{allKey ? "Not a key word" : "Key word"}</Button>}

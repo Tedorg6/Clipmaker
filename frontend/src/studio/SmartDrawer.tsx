@@ -16,6 +16,7 @@ import { addText, layersTrack, TEXT_PRESETS } from "./overlay-ops";
 import { Section } from "./panel-parts";
 import type { PreviewEngine } from "./preview/engine";
 import { useEditor, type EditorStore } from "./store";
+import { selectAdded } from "./keys";
 
 type Props = { store: EditorStore; engine: PreviewEngine | null; clipId: number; words: WindowWord[]; hasSpeech: boolean };
 
@@ -53,7 +54,7 @@ export default function SmartDrawer({ store, engine, clipId, words, hasSpeech }:
       <Pauses store={store} engine={engine} clipId={clipId} doc={doc} />
       <FitToLength store={store} clipId={clipId} words={words} doc={doc} ai={ai} />
       <Section title="Jump-cut zoom"><JumpZoom store={store} doc={doc} /></Section>
-      <AiHelpers store={store} clipId={clipId} words={words} doc={doc} ai={ai} />
+      <AiHelpers store={store} engine={engine} clipId={clipId} words={words} doc={doc} ai={ai} />
     </div>
   );
 }
@@ -266,7 +267,7 @@ function FitToLength({ store, clipId, words, doc, ai }: { store: EditorStore; cl
                       return x;
                     })}
                     className={`w-full rounded-md px-2 py-1 text-left text-sm ${s.fixed ? "cursor-default" : "hover:bg-raised"} ${gone ? "text-muted line-through" : ""}`}>
-                    {s.fixed && <span className="mr-1 rounded-sm bg-raised px-1 text-xs font-semibold uppercase text-muted no-underline">{s.fixed}</span>}
+                    {s.fixed && <span className="mr-1 rounded-sm bg-raised px-1 text-xs font-semibold text-muted no-underline">{s.fixed === "hook" ? "Hook" : "Payoff"}</span>}
                     {s.text}
                   </button>
                 </li>
@@ -311,7 +312,7 @@ function JumpZoom({ store, doc }: { store: EditorStore; doc: Doc }) {
 
 // --- AI helpers ----------------------------------------------------------------------------------------------------
 
-function AiHelpers({ store, clipId, words, doc, ai }: { store: EditorStore; clipId: number; words: WindowWord[]; doc: Doc; ai: Ai }) {
+function AiHelpers({ store, engine, clipId, words, doc, ai }: { store: EditorStore; engine: PreviewEngine | null; clipId: number; words: WindowWord[]; doc: Doc; ai: Ai }) {
   const [titles, setTitles] = useState<{ list: string[]; cost: number } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -349,8 +350,9 @@ function AiHelpers({ store, clipId, words, doc, ai }: { store: EditorStore; clip
                   <p className="mb-2 text-sm font-medium">{t}</p>
                   <div className="flex flex-wrap gap-2">
                     <Button size="sm" onClick={() => {
+                      const before = store.getState().title;
                       store.setState({ title: t });
-                      toast("The clip has a new name.");
+                      toast("The clip has a new name.", { label: "Undo", onClick: () => store.setState({ title: before }) });
                     }}>Name the clip this</Button>
                     <Button size="sm" onClick={() => {
                       let id = "";
@@ -359,7 +361,7 @@ function AiHelpers({ store, clipId, words, doc, ai }: { store: EditorStore; clip
                         const it = layersTrack(d).items.find((x) => x.id === id);
                         if (it?.type === "text") it.text = t;
                       });
-                      if (id) store.getState().select([id]);
+                      selectAdded(store, engine, id ? [id] : []);
                     }}>Put it on the video</Button>
                   </div>
                 </li>

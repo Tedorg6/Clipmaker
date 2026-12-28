@@ -232,6 +232,10 @@ The user said "just go" to every recommended answer, so these are decided:
   `services/fonts.py` parses TTF/OTF itself and refuses a broken file with a message; imported fonts are
   checked, kept in the project's assets folder and listed by `/api/fonts/.../metrics` for the layout.
   **Emoji:** 500 Noto Emoji (Apache 2.0) as WebP in `backend/assets/emoji` (`scripts/fetch_emoji.py`).
+  **Callouts** (Follow, Like, Comment) are our own 512 px WebP badges in `backend/assets/callouts`, drawn by
+  `scripts/make_callouts.mjs` (canvas in headless Chromium, Montserrat Black); no platform logos. They are
+  stickers whose character is in the private-use area (U+E001 to U+E003), so the document, export and preview
+  treat them as emoji: `emoji.py` maps `callout-*` to that folder.
 - **Parity test** (`frontend/e2e/parity.spec.ts`, part of the normal browser tests, about 6 minutes):
   every transition, text animation and caption style is shown in the preview and made by the real export,
   and `tests/parity_compare.py` compares exact frames: SSIM of the brightness (not of each colour channel:
@@ -492,6 +496,24 @@ The user said "just go" to every recommended answer, so these are decided:
 - **Tests:** `e2e/help.spec.ts` (tour, palette, shortcuts, item menu by mouse, keys and long press, empty
   drawers, broken font, picture and song files, About, the speed section, and a 300-item timeline that must
   drag at 50 fps or better), `speed.test.ts`, `ui/shortcut.test.ts`, `studio/edit-ops.test.ts`.
+
+## Final check (brief section 14, milestone 14)
+
+- **Export timing follows the timeline's frames.** A piece's file is opened just under a frame before its
+  `source_in` (`_lead`), so its first frame is the one showing at that moment, as the preview and any player have
+  it; the sound is trimmed back to `source_in` exactly. A piece that starts between two output frames begins at its
+  first frame (`_tick`), on the file's frame showing there, and gets exactly the output frames between its start
+  and end (`trim=end_frame`), so the picture never drifts from the sound however many cuts there are.
+  `test_every_frame_of_a_cut_up_clip_is_the_one_the_preview_shows` checks each frame by a numbered source.
+- **The blurred background** is a true Gaussian in RGB (`format=gbrp,gblur=sigma=10:steps=6`), like the
+  preview's shader; one step is a long-tailed blur and 4:2:0 blurs colour twice as far as brightness.
+- `frontend/e2e/first-clip.spec.ts` does every section 2 task in Simple mode from a pasted link, exports,
+  compares preview and export frames, then undoes everything back to the original and redoes it.
+  `frontend/e2e/tools.spec.ts` uses, through their own controls, the tools no other browser test clicks (Slow zoom,
+  the Hook title, a font of your own, a saved caption look, the progress bar, Adjust, Apply to all cuts, a piece's
+  volume) and checks the saved document; the sound meter must move while the clip plays.
+- **Undo outside the editor's history:** the clip's name (renamed from an AI hook title) and Apply to all clips each
+  show a toast with Undo; Apply to all's puts every changed clip back from its "before apply" restore point.
 
 ## Rules (from the brief, section 16)
 

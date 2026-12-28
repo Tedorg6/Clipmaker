@@ -82,10 +82,13 @@ test("export panel, queue, versions, quick preview, templates, Apply to all and 
   await apply.getByRole("button", { name: /^Apply to \d+ clips?$/ }).click();
   await expect(apply).toBeHidden();
   const others = (await (await request.get(`/api/projects/${projectId}`)).json()).clips.filter((c: { id: number }) => c.id !== clipId);
-  for (const c of others) {
-    const t = await (await request.get(`/api/clips/${c.id}/timeline`)).json();
-    expect(t.document.tracks.find((tr: { kind: string }) => tr.kind === "captions").style.uppercase).toBe(false);
-  }
+  const upper = async (id: number) =>
+    (await (await request.get(`/api/clips/${id}/timeline`)).json()).document.tracks.find((tr: { kind: string }) => tr.kind === "captions").style.uppercase;
+  for (const c of others) expect(await upper(c.id)).toBe(false);
+  // One Undo puts every clip back.
+  await page.getByRole("button", { name: "Undo", exact: true }).last().click();
+  await expect(page.getByText("The clips are back the way they were.")).toBeVisible({ timeout: 20_000 });
+  for (const c of others) expect(await upper(c.id)).toBe(true);
 
   // The brand kit: a color added in Settings comes first in the editor's color pickers.
   await page.goto("/settings");

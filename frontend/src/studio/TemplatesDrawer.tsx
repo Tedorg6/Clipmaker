@@ -290,7 +290,23 @@ function ApplyAllDialog({ store, clipId, projectId, templates, initial, onClose,
       await refreshLibrary(projectId);
       await onChanged(res.changed);
       onClose();
-      toast(res.changed.length ? `Applied to ${res.changed.length} ${res.changed.length === 1 ? "clip" : "clips"}. Each has a restore point in its History.` : "The clips already looked like that.");
+      if (!res.changed.length) toast("The clips already looked like that.");
+      else {
+        // Undo puts every changed clip back the way it was (each kept a restore point, also in its History).
+        const undoAll = async () => {
+          try {
+            for (const id of res.changed) {
+              const before = (await api.snapshots(id)).find((p) => p.reason === "before apply");
+              if (before) await api.restoreSnapshot(id, before.id);
+            }
+            await onChanged(res.changed);
+            toast("The clips are back the way they were.");
+          } catch (e) {
+            toast(toFriendly(e).title);
+          }
+        };
+        toast(`Applied to ${res.changed.length} ${res.changed.length === 1 ? "clip" : "clips"}. Each has a restore point in its History.`, { label: "Undo", onClick: () => void undoAll() });
+      }
     } catch (e) {
       setError(toFriendly(e));
     } finally {

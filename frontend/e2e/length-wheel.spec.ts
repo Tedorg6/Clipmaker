@@ -131,6 +131,47 @@ test.describe("with reduced motion", () => {
   });
 });
 
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test("a finger drags the wheel and flicks it, and the page doesn't scroll", async ({ page }) => {
+    const errors = watchForErrors(page);
+    await page.goto("/", { waitUntil: "networkidle" });
+    const wheel = page.getByRole("slider", { name: "Clip length" });
+    await wheel.scrollIntoViewIfNeeded();
+    await wheel.focus();
+    await page.keyboard.type("30");
+    await expect(wheel).toHaveAttribute("aria-valuetext", "30 seconds");
+    await wheel.blur();
+    await page.waitForTimeout(600); // the wheel finishes turning to 30 (a finger on a turning wheel stops it there)
+    const scrolled = await page.evaluate(() => window.scrollY);
+    const c = await centre(page, wheel);
+    const cdp = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", y = c.y) =>
+      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: c.x, y }] });
+
+    // Slowly down by two rows: two shorter values come into the band.
+    await touch("touchStart");
+    for (let i = 1; i <= 22; i++) {
+      await touch("touchMove", c.y + i * 4);
+      await page.waitForTimeout(20);
+    }
+    await page.waitForTimeout(200);
+    await touch("touchEnd");
+    await expect(wheel).toHaveAttribute("aria-valuetext", "20 seconds");
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+
+    // A quick flick up, two rows' worth (to 30 seconds), carries on past where the finger stopped.
+    await page.waitForTimeout(400);
+    await touch("touchStart");
+    for (let i = 1; i <= 5; i++) await touch("touchMove", c.y - i * 18);
+    await touch("touchEnd");
+    const seconds = (v: string | null) => (v?.endsWith("minutes") ? parseFloat(v) * 60 : parseFloat(v ?? "0"));
+    await expect.poll(async () => seconds(await valueOf(wheel))).toBeGreaterThan(35);
+    expect(await page.evaluate(() => window.scrollY)).toBe(scrolled);
+    expect(errors).toEqual([]);
+  });
+});
+
 test("find clips again at a new length from Results", async ({ page }) => {
   const errors = watchForErrors(page);
   await page.goto("/", { waitUntil: "networkidle" });

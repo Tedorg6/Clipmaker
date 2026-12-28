@@ -9,6 +9,7 @@ import { addText, allLayers, TEXT_PRESETS } from "./overlay-ops";
 import type { PreviewEngine } from "./preview/engine";
 import { useEditor, type EditorStore } from "./store";
 import { DrawerEmpty } from "./DrawerEmpty";
+import { selectAdded } from "./keys";
 
 /** Load a font for showing samples in the interface; re-renders when it arrives. */
 export function useFontFace(ref: FontRef | null): string | null {
@@ -70,7 +71,7 @@ export default function TextDrawer({ store, engine, fonts, projectId }: { store:
     const at = engine?.time ?? store.getState().playhead;
     let id = "";
     store.getState().edit(`Added a text: ${TEXT_PRESETS[i].label}`, (d) => void (id = addText(d, TEXT_PRESETS[i], at)));
-    if (id) store.getState().select([id]);
+    selectAdded(store, engine, id ? [id] : []);
   };
   const remove = async (id: number, name: string) => {
     try {

@@ -152,6 +152,25 @@ def test_bundled_font_metrics_and_emoji_files(client):
     assert client.get("/api/emoji/..%2Findex.json.webp").status_code == 404
 
 
+def test_callouts_are_stickers_of_our_own(client):
+    """Follow, Like and Comment: pictures drawn for ClipMaker, placed and exported like emoji."""
+    import cv2
+
+    from backend.services import emoji
+
+    for c in emoji.CALLOUTS:
+        assert emoji.known(c["char"]) and 0xE000 <= ord(c["char"]) <= 0xF8FF  # a private use character
+        path = emoji.file_for(c["char"])
+        assert path == emoji.CALLOUTS_DIR / f"{c['cp']}.webp" and path.exists()
+        picture = cv2.imread(str(path), cv2.IMREAD_UNCHANGED)
+        assert picture.shape == (512, 512, 4)
+        assert picture[0, 0, 3] == 0 and picture[:, :, 3].max() == 255  # see-through around the button
+        r = client.get(f"/api/emoji/{c['cp']}.webp")
+        assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
+    assert emoji.file_for_cp("callout-nope") is None
+    assert client.get("/api/emoji/callout-..%2F..%2Femoji%2Findex.json.webp").status_code == 404
+
+
 def test_registry_lists_everything_and_hides_unmeasured(client, monkeypatch):
     from backend.timeline import registry
 
@@ -159,7 +178,8 @@ def test_registry_lists_everything_and_hides_unmeasured(client, monkeypatch):
     kinds = {e["kind"] for e in entries}
     assert {"transition", "animation", "caption", "font", "sticker"} <= kinds
     stickers = [e for e in entries if e["kind"] == "sticker"]
-    assert len(stickers) == 500 and stickers[0]["meta"]["char"]
+    assert len(stickers) == 503 and stickers[0]["meta"]["char"]  # 500 emoji, then the 3 callouts
+    assert [e["name"] for e in stickers if e["meta"]["group"] == "Callouts"] == ["Follow", "Like", "Comment"]
     fonts_ = {e["id"]: e for e in entries if e["kind"] == "font"}
     assert fonts_["anton"]["meta"]["file"] == "Anton-Regular.ttf"
     monkeypatch.setattr(registry, "_results", lambda: {
