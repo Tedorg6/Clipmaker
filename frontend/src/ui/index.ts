@@ -7,7 +7,7 @@ export { Slider } from "./Slider";
 export { Switch, Toggle } from "./Toggle";
 export { ColorPicker } from "./ColorPicker";
 export { Tabs, TabPanel, type TabDef } from "./Tabs";
-export { Menu, type MenuItem } from "./Menu";
+export { ContextMenu, Menu, type MenuItem } from "./Menu";
 export { Dialog } from "./Dialog";
 export { Toasts, toast } from "./Toast";
 export { ProgressBar, Spinner, Skeleton } from "./Progress";

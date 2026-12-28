@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Copy, Trash2 } from "lucide-react";
 import type { RegistryEntry } from "../api/client";
 import { LAYER, LAYER_SWATCHES } from "../content/colors";
 import { formatClock } from "./geometry";
+import { modKey } from "./keys";
 import { Button, ColorPicker, IconButton, Segmented, Select, Slider, TextArea, Toggle } from "../ui";
 import type { Doc, ImageItem, OverlayItem, ProgressItem, ShapeItem, StickerItem, TextItem, TextStyle } from "./doc";
 import { useLibrary } from "./library";
@@ -39,7 +40,7 @@ export default function LayerPanel({ store, doc, item, fonts, animations, projec
           <div className="flex items-center">
             <IconButton size="sm" label="Bring forward" icon={ArrowUp} disabled={locked} onClick={() => edit("Brought a layer forward", (d) => reorderLayer(d, item.id, 1))} />
             <IconButton size="sm" label="Send backward" icon={ArrowDown} disabled={locked} onClick={() => edit("Sent a layer backward", (d) => reorderLayer(d, item.id, -1))} />
-            <IconButton size="sm" label="Duplicate" shortcut="Ctrl+D" icon={Copy} disabled={locked} onClick={() => edit("Duplicated a layer", (d) => {
+            <IconButton size="sm" label="Duplicate" shortcut={`${modKey()}+D`} icon={Copy} disabled={locked} onClick={() => edit("Duplicated a layer", (d) => {
               const id = duplicateLayer(d, item.id);
               if (id) store.getState().select([id]);
             })} />

@@ -128,6 +128,7 @@ export default function InsetLane({ store, engine, entries, rows, height, zoom, 
           <div key={it.id} className="group absolute" style={{ left, width, top: 4 + Math.min(row, 2) * rowH, height: rowH - 3, zIndex: sel ? 3 : 2 }}>
             <div
               id={`tl-inset-${it.id}`}
+              data-item={it.id}
               role="button"
               tabIndex={0}
               aria-pressed={sel}

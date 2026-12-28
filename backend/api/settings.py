@@ -10,10 +10,10 @@ from pathlib import Path
 
 from fastapi import APIRouter
 
-from backend import config, db
+from backend import about as about_parts, config, db
 from backend.api.common import fail
 from backend.models import (
-    AboutOut, ActionResult, ApiKeyRequest, CleanupRequest, CleanupResult, ClipOptions, HealthReport, LicenseOut,
+    AboutGroupOut, AboutOut, AboutPartOut, ActionResult, ApiKeyRequest, CleanupRequest, CleanupResult, ClipOptions, HealthReport, LicenseOut,
     KeyTestResult, SettingsOut, SettingsUpdate, SetupStatus, StorageOut,
 )
 from backend.pipeline import fetch, select_ai, transcribe
@@ -52,15 +52,19 @@ def _settings_out() -> SettingsOut:
 
 @router.get("/about", response_model=AboutOut)
 def about() -> AboutOut:
-    """The version, and the licenses of the fonts, icons and other parts that ship with ClipMaker."""
-    files = sorted((config.ASSETS_DIR / "licenses").glob("*.txt")) + [config.ASSETS_DIR / "models" / "YUNET-LICENSE.txt"]
-    licenses = []
-    for f in files:
-        if not f.is_file():
-            continue
-        name = "YuNet face finder" if f.name == "YUNET-LICENSE.txt" else f.stem.replace("-", " ")
-        licenses.append(LicenseOut(name=name, text=f.read_text(encoding="utf-8", errors="replace")))
-    return AboutOut(version=config.APP_VERSION, licenses=licenses)
+    """The version, and everything ClipMaker includes or downloads, with each part's license (see backend/about.py)."""
+    groups = [AboutGroupOut(title=g["title"], note=g["note"], parts=[
+        AboutPartOut(name=p.name, version=p.version, use=p.use, license=p.license, source=about_parts.SOURCES[p.source],
+                     license_id=p.license_id) for p in g["parts"]]) for g in about_parts.groups()]
+    return AboutOut(version=config.APP_VERSION, groups=groups)
+
+
+@router.get("/about/licenses/{license_id}", response_model=LicenseOut)
+def license_text(license_id: str) -> LicenseOut:
+    found = about_parts.license_text(license_id)
+    if found is None:
+        raise fail("unexpected", 404, message="That license isn't in ClipMaker's list.")
+    return LicenseOut(name=found[0], text=found[1])
 
 
 @router.get("/settings", response_model=SettingsOut)

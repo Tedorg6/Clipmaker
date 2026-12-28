@@ -232,10 +232,11 @@ def test_text_shapes_stickers_pictures_and_caption_emoji():
     assert all(f.exists() for f in cmd.fonts)
     # Layers go on bottom to top, then captions, then the caption's emoji; pictures come in as looped stills.
     g = cmd.graph
-    order = [g.index(s) for s in ("overlay0.ass", "[1:v:0]", "[2:v:0]", "overlay1.ass", "gradient2.ass", "captions.ass", "[3:v:0]")]
+    # A gradient title is a picture of its bands ([3:v:0]) seen through its letters (mask2.ass).
+    order = [g.index(s) for s in ("overlay0.ass", "[1:v:0]", "[2:v:0]", "overlay1.ass", "[3:v:0]", "mask2.ass", "captions.ass", "[4:v:0]")]
     assert order == sorted(order)
-    assert cmd.args.count("-loop") == 3 and "{ROOT}/backend/assets/emoji/1f602.webp" in cmd.args
-    assert "maskedmerge" in g and r"\{this\}" in cmd.files["overlay0.ass"]
+    assert cmd.args.count("-loop") == 4 and "{ROOT}/backend/assets/emoji/1f602.webp" in cmd.args and "gradient2.png" in cmd.args
+    assert "alphamerge" in g and r"\{this\}" in cmd.files["overlay0.ass"]
     assert "\\kf" in cmd.files["captions.ass"]
     check("layers", cmd, c)
 

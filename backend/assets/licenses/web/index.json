@@ -1,0 +1,79 @@
+[
+ {
+  "name": "@fontsource-variable/atkinson-hyperlegible-next",
+  "version": "5.3.1",
+  "license": "OFL-1.1",
+  "file": "fontsource-variable-atkinson-hyperlegible-next.txt",
+  "direct": true
+ },
+ {
+  "name": "@fontsource-variable/bricolage-grotesque",
+  "version": "5.3.2",
+  "license": "OFL-1.1",
+  "file": "fontsource-variable-bricolage-grotesque.txt",
+  "direct": true
+ },
+ {
+  "name": "@tanstack/react-virtual",
+  "version": "3.15.4",
+  "license": "MIT",
+  "file": "tanstack-react-virtual.txt",
+  "direct": true
+ },
+ {
+  "name": "@tanstack/virtual-core",
+  "version": "3.22.2",
+  "license": "MIT",
+  "file": "tanstack-virtual-core.txt",
+  "direct": false
+ },
+ {
+  "name": "immer",
+  "version": "11.2.26",
+  "license": "MIT",
+  "file": "immer.txt",
+  "direct": true
+ },
+ {
+  "name": "lucide-react",
+  "version": "1.96.0",
+  "license": "ISC",
+  "file": "lucide-react.txt",
+  "direct": true
+ },
+ {
+  "name": "react",
+  "version": "19.3.1",
+  "license": "MIT",
+  "file": "react.txt",
+  "direct": true
+ },
+ {
+  "name": "react-dom",
+  "version": "19.3.1",
+  "license": "MIT",
+  "file": "react-dom.txt",
+  "direct": true
+ },
+ {
+  "name": "scheduler",
+  "version": "0.28.0",
+  "license": "MIT",
+  "file": "scheduler.txt",
+  "direct": false
+ },
+ {
+  "name": "zundo",
+  "version": "2.3.0",
+  "license": "MIT",
+  "file": "zundo.txt",
+  "direct": true
+ },
+ {
+  "name": "zustand",
+  "version": "5.1.1",
+  "license": "MIT",
+  "file": "zustand.txt",
+  "direct": true
+ }
+]

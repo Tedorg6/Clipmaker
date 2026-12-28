@@ -296,6 +296,7 @@ export default function SoundLane({ store, engine, doc, entries, top, height, zo
           <div key={it.id} className="group absolute" style={{ left, width, top: 4 + row * rowH, height: rowH - 3, zIndex: sel ? 3 : 2 }}>
             <div
               id={`tl-sound-${it.id}`}
+              data-item={it.id}
               role="button"
               tabIndex={0}
               aria-pressed={sel}

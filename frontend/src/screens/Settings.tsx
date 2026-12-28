@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api, toFriendly, type AboutOut, type ClipOptions, type FriendlyError, type SettingsOut, type SettingsUpdate } from "../api/client";
 import OptionsRow, { DEFAULT_OPTIONS } from "../components/OptionsRow";
 import { BrandKitSettings } from "../components/BrandKit";
+import { SpeedCheck } from "../components/SpeedCheck";
 import { Check, FolderOpen, RefreshCw, Stethoscope } from "lucide-react";
 import { Button, Dialog, ErrorPanel, Field, Input, LinkButton, Segmented, Select, Spinner, Toggle, toast } from "../ui";
 import { formatMoney } from "../format";
@@ -44,7 +45,6 @@ export default function Settings() {
   const [updating, setUpdating] = useState(false);
   const [confirmAi, setConfirmAi] = useState(false);
   const [about, setAbout] = useState<AboutOut | null>(null);
-  const [showLicenses, setShowLicenses] = useState(false);
 
   useEffect(() => {
     api
@@ -332,6 +332,10 @@ export default function Settings() {
           </div>
         </Group>
 
+        <Group title="Speed on this computer" description="Measured while you edit and export here. Nothing is sent anywhere.">
+          <SpeedCheck />
+        </Group>
+
         <Group title="Privacy">
           <p className="max-w-prose text-base">
             Everything stays on this computer. ClipMaker only connects to the internet to download the videos you paste, to download its tools and listening model the
@@ -343,15 +347,15 @@ export default function Settings() {
           </p>
         </Group>
 
-        <Group title="About">
+        <Group title="About and licenses">
           <p className="text-base">
             ClipMaker <span className="tabular">{about?.version ?? ""}</span>
           </p>
-          <p className="text-sm text-muted">ClipMaker uses these freely licensed parts: fonts, icons and the face finder.</p>
+          <p className="text-sm text-muted">Everything ClipMaker includes or downloads: fonts, emoji, icons, the face finder, the speech models, ffmpeg and the libraries it's built from, each with its license.</p>
           <div>
-            <Button size="sm" onClick={() => setShowLicenses(true)} disabled={!about}>
-              Show licenses
-            </Button>
+            <LinkButton size="sm" variant="secondary" href="/settings/about">
+              See what's included
+            </LinkButton>
           </div>
         </Group>
       </div>
@@ -382,16 +386,6 @@ export default function Settings() {
         </p>
       </Dialog>
 
-      <Dialog wide open={showLicenses} title="Licenses" onClose={() => setShowLicenses(false)} actions={<Button onClick={() => setShowLicenses(false)}>Close</Button>}>
-        <div className="max-h-[60vh] space-y-6 overflow-y-auto pr-2">
-          {about?.licenses.map((l) => (
-            <section key={l.name}>
-              <h3 className="text-base font-semibold">{l.name}</h3>
-              <pre className="mt-2 whitespace-pre-wrap break-words font-sans text-sm text-muted">{l.text}</pre>
-            </section>
-          ))}
-        </div>
-      </Dialog>
     </div>
   );
 }

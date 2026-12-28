@@ -11,7 +11,8 @@ import type { PreviewEngine } from "./preview/engine";
 import { builtinSounds } from "./sources";
 import { SOUND_DRAG_TYPE, type SoundDrop } from "./SoundLane";
 import { addSound } from "./sound-ops";
-import type { EditorStore } from "./store";
+import { useEditor, type EditorStore } from "./store";
+import { DrawerEmpty } from "./DrawerEmpty";
 
 /** A short sound's length: "0.65 s", "0.04 s", "1.4 s". */
 const seconds = (d: number) => `${d < 0.1 ? d.toFixed(2) : d < 10 ? d.toFixed(2).replace(/0$/, "") : d.toFixed(0)} s`;
@@ -57,8 +58,15 @@ export default function SoundsDrawer({ store, engine, projectId }: { store: Edit
     );
   };
   const mine = lib.sounds.filter((a) => a.duration <= SHORT);
+  const hasSounds = useEditor(store, (s) => s.doc.tracks.some((t) => t.kind === "audio" && t.role === "effects" && t.items.length > 0));
+  const whoosh = sounds.find((s) => s.name === "whoosh");
   return (
     <div className="space-y-5 px-4 pb-6 pt-4">
+      {!hasSounds && whoosh && (
+        <DrawerEmpty title="No sound effects yet." action="Add a whoosh" onAction={() => add({ builtin: whoosh.name }, whoosh.duration, whoosh.label)}>
+          A whoosh on a cut makes it feel quicker.
+        </DrawerEmpty>
+      )}
       <p className="text-sm text-muted">{touch ? "Tap a sound to add it at the playhead." : "Click a sound to add it at the playhead, or drag it onto the timeline."}</p>
       <ul className="grid grid-cols-2 gap-2" aria-label="Built-in sounds">
         {sounds.map((s) => tile(`builtin-${s.name}`, s.label, s.description, s.url, s.duration, { builtin: s.name }))}

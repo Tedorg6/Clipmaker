@@ -5,9 +5,10 @@ import { api, toFriendly, type RegistryEntry } from "../api/client";
 import { Button, IconButton, toast } from "../ui";
 import { bank, type FontRef } from "./assets";
 import { importFile, refreshLibrary, useLibrary } from "./library";
-import { addText, TEXT_PRESETS } from "./overlay-ops";
+import { addText, allLayers, TEXT_PRESETS } from "./overlay-ops";
 import type { PreviewEngine } from "./preview/engine";
-import type { EditorStore } from "./store";
+import { useEditor, type EditorStore } from "./store";
+import { DrawerEmpty } from "./DrawerEmpty";
 
 /** Load a font for showing samples in the interface; re-renders when it arrives. */
 export function useFontFace(ref: FontRef | null): string | null {
@@ -63,6 +64,8 @@ export default function TextDrawer({ store, engine, fonts, projectId }: { store:
   const lib = useLibrary(projectId);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const hasText = useEditor(store, (s) => allLayers(s.doc).some((l) => l.type === "text"));
+  const hook = TEXT_PRESETS.findIndex((p) => p.id === "hook");
   const add = (i: number) => {
     const at = engine?.time ?? store.getState().playhead;
     let id = "";
@@ -83,6 +86,9 @@ export default function TextDrawer({ store, engine, fonts, projectId }: { store:
   };
   return (
     <div className="space-y-5 px-4 pb-6 pt-3">
+      {!hasText && hook >= 0 && (
+        <DrawerEmpty title="No text on this clip yet." action="Add a hook" onAction={() => add(hook)}>A hook puts big words on the first 3 seconds.</DrawerEmpty>
+      )}
       <section aria-labelledby="text-presets">
         <h3 id="text-presets" className="mb-2 text-sm font-semibold text-muted">Add at the playhead <span className="font-normal">(T)</span></h3>
         <div className="grid grid-cols-2 gap-2">

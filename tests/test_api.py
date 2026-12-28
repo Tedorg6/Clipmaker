@@ -1,4 +1,6 @@
 """The web server: it only answers this computer, refuses other websites, and its basic endpoints work."""
+import json
+from pathlib import Path
 
 
 def test_ping_and_settings(client):
@@ -95,10 +97,24 @@ def test_interface_is_served(client):
     assert client.get("/api/nope").status_code == 404
 
 
-def test_about_lists_version_and_licenses(client):
+def test_about_lists_everything_included_with_its_license(client):
     about = client.get("/api/about").json()
     assert about["version"]
-    names = [l["name"] for l in about["licenses"]]
-    for part in ("Bricolage", "Atkinson", "Lucide", "YuNet"):
-        assert any(part in n for n in names), names
-    assert all(len(l["text"]) > 200 for l in about["licenses"])
+    parts = {p["name"]: p for g in about["groups"] for p in g["parts"]}
+    for name in ("Bricolage Grotesque", "Atkinson Hyperlegible Next", "Anton", "Permanent Marker", "Noto Emoji", "Lucide",
+                 "YuNet face finder (OpenCV Zoo)", "FFmpeg", "Looks", "Sound effects", "react", "zustand", "fastapi", "yt-dlp",
+                 "faster-whisper", "numpy"):
+        assert name in parts, name
+    assert parts["Looks"]["source"] == "Made for ClipMaker" and parts["Looks"]["license_id"] is None
+    assert parts["Whisper speech models, converted for faster-whisper"]["source"].startswith("Downloaded")
+    # every frontend dependency is listed, so the list can't fall behind package.json
+    deps = json.loads((Path(__file__).parent.parent / "frontend" / "package.json").read_text())["dependencies"]
+    assert set(deps) <= set(parts)
+    # each license id the list hands out answers with a real text; others are refused
+    for p in parts.values():
+        if p["license_id"] and p["license_id"] != "ffmpeg":
+            r = client.get(f"/api/about/licenses/{p['license_id']}")
+            assert r.status_code == 200 and len(r.json()["text"]) > 30, p["name"]
+    assert "Apache License" in client.get("/api/about/licenses/file:Noto-Emoji-LICENSE").json()["text"]
+    for bad in ("file:..%2Fsecret", "file:.secret", "py:not-installed", "web:nope", "nope"):
+        assert client.get(f"/api/about/licenses/{bad}").status_code == 404, bad

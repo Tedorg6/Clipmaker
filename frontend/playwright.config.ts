@@ -28,6 +28,8 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}`,
     trace: "off",
     viewport: { width: 1280, height: 900 },
+    // The editor's first-time tour would cover what the tests click; e2e/help.spec.ts starts without this.
+    storageState: { cookies: [], origins: [{ origin: `http://127.0.0.1:${PORT}`, localStorage: [{ name: "clipmaker-tour-done", value: "1" }] }] },
   },
   webServer: {
     command: `uv run python -m tests.e2e_serve "${process.env.CLIPMAKER_E2E_DATA}"`,

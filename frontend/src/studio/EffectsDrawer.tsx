@@ -9,6 +9,7 @@ import { itemDuration, mainTrack } from "./doc";
 import { addEffect, moveEffect, removeEffect, targetPieces, updateEffect } from "./look-ops";
 import type { PreviewEngine } from "./preview/engine";
 import { peek, useEditor, type EditorStore } from "./store";
+import { DrawerEmpty } from "./DrawerEmpty";
 
 export default function EffectsDrawer({ store, engine, registry, advanced }: {
   store: EditorStore; engine: PreviewEngine | null; registry: RegistryEntry[]; advanced: boolean;
@@ -30,6 +31,16 @@ export default function EffectsDrawer({ store, engine, registry, advanced }: {
 
   return (
     <div className="px-4 pb-6 pt-3">
+      {!all.some((p) => p.effects?.length) && effects.length > 0 && (
+        <div className="mb-3">
+          <DrawerEmpty title="No effects yet." action={`Add ${(byId.get("shake") ?? effects[0]).name}`} onAction={() => {
+            const e = byId.get("shake") ?? effects[0];
+            edit(`Added the ${e.name} effect`, (d) => addEffect(d, ids, e.id, time));
+          }}>
+            Point at one to see it on the preview.
+          </DrawerEmpty>
+        </div>
+      )}
       <p className="mb-3 text-sm text-muted">Added at the playhead{all.length > 1 ? `, to ${which}` : ""}.</p>
       <div className="grid grid-cols-2 gap-2" onMouseLeave={() => peek(store, null)}>
         {effects.map((e) => (

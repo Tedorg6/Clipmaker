@@ -3,15 +3,22 @@ import { useEffect, useState, type AnchorHTMLAttributes, type MouseEvent } from 
 
 const listeners = new Set<() => void>();
 
+/** performance.now() when the screen last changed: 0 for the page load itself (the editor times its opening from it). */
+export let changedAt = 0;
+
 export function navigate(path: string, replace = false): void {
   if (path === window.location.pathname + window.location.search) return;
   if (replace) window.history.replaceState(null, "", path);
   else window.history.pushState(null, "", path);
+  changedAt = performance.now();
   listeners.forEach((l) => l());
   window.scrollTo(0, 0);
 }
 
-window.addEventListener("popstate", () => listeners.forEach((l) => l()));
+window.addEventListener("popstate", () => {
+  changedAt = performance.now();
+  listeners.forEach((l) => l());
+});
 
 export function usePath(): string {
   const [path, setPath] = useState(window.location.pathname);

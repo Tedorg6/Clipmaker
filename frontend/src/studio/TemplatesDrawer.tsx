@@ -12,6 +12,7 @@ import { refreshLibrary } from "./library";
 import type { EditorStore } from "./store";
 import { useEditor } from "./store";
 import { Section } from "./panel-parts";
+import { DrawerEmpty } from "./DrawerEmpty";
 
 let cache: TemplateOut[] | null = null;
 function useTemplates(): [TemplateOut[] | null, (xs: TemplateOut[]) => void, FriendlyError | null, () => void] {
@@ -65,12 +66,14 @@ export default function TemplatesDrawer({ store, clipId, projectId, clipCount, s
             }
           }} />
         ) : (
-          <Button icon={Plus} className="w-full" onClick={() => setSaving(true)}>Save this clip as a template</Button>
+          list?.length !== 0 && <Button icon={Plus} className="w-full" onClick={() => setSaving(true)}>Save this clip as a template</Button>
         )}
         {error && <ErrorPanel compact error={error} onAction={reload} />}
         {!list && !error && <Spinner small label="Loading templates" />}
         {list && list.length === 0 && !saving && (
-          <p className="text-sm text-muted">A template keeps a clip's captions, text styles, look, layout, logo and music volume, and can add an intro or outro card. Save one to use it on other clips.</p>
+          <DrawerEmpty title="No templates yet." action="Save this clip as a template" onAction={() => setSaving(true)}>
+            A template keeps a clip's captions, text styles, look, layout, logo and music volume, to use on other clips.
+          </DrawerEmpty>
         )}
         {list && list.length > 0 && (
           <ul className="flex flex-col gap-2">

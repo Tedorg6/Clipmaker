@@ -1,5 +1,5 @@
 // The Stickers drawer: emoji (searchable), shapes, a progress bar, and pictures you import yourself.
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, Circle, Highlighter, Minus, RectangleHorizontal, Search, Trash2, Upload, X, type LucideIcon } from "lucide-react";
 import { api, toFriendly, type RegistryEntry } from "../api/client";
 import { Button, IconButton, Input, toast } from "../ui";
@@ -8,6 +8,7 @@ import { importFile, refreshLibrary, useLibrary } from "./library";
 import { addImage, addProgress, addShape, addSticker, allLayers, SHAPES } from "./overlay-ops";
 import type { PreviewEngine } from "./preview/engine";
 import { useEditor, type EditorStore } from "./store";
+import { DrawerEmpty } from "./DrawerEmpty";
 
 const SHAPE_ICONS: Record<ShapeItem["shape"], LucideIcon> = {
   arrow: ArrowRight, circle: Circle, rect: RectangleHorizontal, underline: Minus, highlight: Highlighter, check: Check, cross: X,
@@ -16,11 +17,18 @@ const SHAPE_ICONS: Record<ShapeItem["shape"], LucideIcon> = {
 
 export default function StickersDrawer({ store, engine, stickers, projectId }: { store: EditorStore; engine: PreviewEngine | null; stickers: RegistryEntry[]; projectId: number }) {
   const [q, setQ] = useState("");
+  // 500 emoji: the first two groups show at once, the rest a moment later, so the drawer opens without a wait.
+  const [everything, setEverything] = useState(false);
+  useEffect(() => {
+    const id = window.setTimeout(() => setEverything(true), 120);
+    return () => window.clearTimeout(id);
+  }, []);
   const lib = useLibrary(projectId);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const progress = useEditor(store, (s) => allLayers(s.doc).find((i) => i.type === "progress"));
   const at = () => engine?.time ?? store.getState().playhead;
+  const hasAny = useEditor(store, (s) => allLayers(s.doc).some((l) => l.type === "sticker" || l.type === "shape" || l.type === "image"));
   const added = (label: string, make: (d: Doc) => string) => {
     let id = "";
     store.getState().edit(label, (d) => void (id = make(d)));
@@ -53,6 +61,11 @@ export default function StickersDrawer({ store, engine, stickers, projectId }: {
 
   return (
     <div className="space-y-5 px-4 pb-6 pt-3">
+      {!hasAny && (
+        <DrawerEmpty title="No stickers yet." action="Add an arrow" onAction={() => added("Added a shape: Arrow", (d) => addShape(d, "arrow", at()))}>
+          An arrow points at what matters; drag it into place on the preview.
+        </DrawerEmpty>
+      )}
       <section aria-labelledby="emoji-head">
         <h3 id="emoji-head" className="sr-only">Emoji</h3>
         <label className="relative block">
@@ -62,8 +75,8 @@ export default function StickersDrawer({ store, engine, stickers, projectId }: {
         </label>
         <div className="mt-3 max-h-[19rem] overflow-y-auto pr-1">
           {shown.size === 0 && <p className="py-4 text-center text-sm text-muted">No emoji match “{q}”.</p>}
-          {[...shown].map(([group, list]) => (
-            <div key={group} role="group" aria-label={group} className="mb-3">
+          {[...shown].slice(0, everything || q ? undefined : 2).map(([group, list]) => (
+            <div key={group} role="group" aria-label={group} className="mb-3 [contain-intrinsic-size:auto_12rem] [content-visibility:auto]">
               {!q && <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">{group}</p>}
               <div className="grid grid-cols-6 gap-1">
                 {list.map((s) => (

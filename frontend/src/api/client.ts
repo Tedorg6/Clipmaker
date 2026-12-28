@@ -203,6 +203,8 @@ export const api = {
     request<EstimateOut>("POST", `/api/clips/${id}/export-estimate`, { ...choice, document }, signal),
   clipExports: (id: number) => request<ExportOut[]>("GET", `/api/clips/${id}/exports`),
   exportQueue: () => request<ExportOut[]>("GET", "/api/exports"),
+  /** How fast the last exports went on this computer, newest first. */
+  exportSpeed: () => request<S["ExportSpeed"][]>("GET", "/api/exports/speed"),
   exportJob: (id: number) => request<ExportOut>("GET", `/api/exports/${id}`),
   cancelExport: (id: number) => request<ExportOut>("POST", `/api/exports/${id}/cancel`),
   deleteExport: (id: number) => request<ExportOut[]>("DELETE", `/api/exports/${id}`),
@@ -238,6 +240,7 @@ export const api = {
   brandToProject: (projectId: number, key: string) => request<AssetOut>("POST", "/api/brand-kit/use", { project_id: projectId, key }),
   settings: () => request<SettingsOut>("GET", "/api/settings"),
   about: () => request<AboutOut>("GET", "/api/about"),
+  licenseText: (id: string) => request<S["LicenseOut"]>("GET", `/api/about/licenses/${encodeURIComponent(id)}`),
   saveSettings: (s: SettingsUpdate) => request<SettingsOut>("PUT", "/api/settings", s),
   saveKey: (key: string) => request<SettingsOut>("PUT", "/api/settings/api-key", { key }),
   deleteKey: () => request<SettingsOut>("DELETE", "/api/settings/api-key"),

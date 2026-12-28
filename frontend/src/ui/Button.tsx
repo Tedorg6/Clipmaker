@@ -3,6 +3,7 @@ import type { LucideIcon } from "lucide-react";
 import { Spinner } from "./Progress";
 import { Tooltip } from "./Tooltip";
 import { Link } from "../router";
+import { ariaShortcut } from "./shortcut";
 
 export type ButtonVariant = "primary" | "secondary" | "quiet" | "danger";
 export type ButtonSize = "sm" | "md" | "lg";
@@ -96,15 +97,7 @@ export function IconButton({
   );
 }
 
-/** "Ctrl+Shift+Z" style text for aria-keyshortcuts, from the label we show ("Ctrl Shift Z"). */
-function ariaShortcut(shortcut: string): string {
-  return shortcut
-    .split(/\s*(?:,|or)\s*/)[0]
-    .trim()
-    .split(/\s*[+ ]\s*/)
-    .map((k) => (k === "Ctrl/Cmd" ? "Control" : k))
-    .join("+");
-}
+
 
 /** A keyboard key, as shown in tooltips and the shortcut list. */
 export function Kbd({ children }: { children: ReactNode }) {

@@ -487,9 +487,24 @@ class LicenseOut(Out):
     text: str
 
 
+class AboutPartOut(Out):
+    name: str
+    version: str = ""
+    use: str = ""  # what ClipMaker uses it for
+    license: str
+    source: str  # "Comes with ClipMaker", "Downloaded the first time it's needed" or "Made for ClipMaker"
+    license_id: Optional[str] = None  # GET /api/about/licenses/{license_id} gives the text
+
+
+class AboutGroupOut(Out):
+    title: str
+    note: str = ""
+    parts: list[AboutPartOut]
+
+
 class AboutOut(Out):
     version: str
-    licenses: list[LicenseOut]
+    groups: list[AboutGroupOut]
 
 
 class SettingsOut(Out):

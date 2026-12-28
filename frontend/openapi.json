@@ -1,13 +1,40 @@
 {
  "components": {
   "schemas": {
+   "AboutGroupOut": {
+    "properties": {
+     "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+     },
+     "parts": {
+      "items": {
+       "$ref": "#/components/schemas/AboutPartOut"
+      },
+      "title": "Parts",
+      "type": "array"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "note",
+     "parts"
+    ],
+    "title": "AboutGroupOut",
+    "type": "object"
+   },
    "AboutOut": {
     "properties": {
-     "licenses": {
+     "groups": {
       "items": {
-       "$ref": "#/components/schemas/LicenseOut"
+       "$ref": "#/components/schemas/AboutGroupOut"
       },
-      "title": "Licenses",
+      "title": "Groups",
       "type": "array"
      },
      "version": {
@@ -17,9 +44,56 @@
     },
     "required": [
      "version",
-     "licenses"
+     "groups"
     ],
     "title": "AboutOut",
+    "type": "object"
+   },
+   "AboutPartOut": {
+    "properties": {
+     "license": {
+      "title": "License",
+      "type": "string"
+     },
+     "license_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "License Id"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "use": {
+      "default": "",
+      "title": "Use",
+      "type": "string"
+     },
+     "version": {
+      "default": "",
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "version",
+     "use",
+     "license",
+     "source",
+     "license_id"
+    ],
+    "title": "AboutPartOut",
     "type": "object"
    },
    "ActionResult": {
@@ -2869,6 +2943,34 @@
      }
     },
     "title": "ExportRequest",
+    "type": "object"
+   },
+   "ExportSpeed": {
+    "properties": {
+     "clip_seconds": {
+      "title": "Clip Seconds",
+      "type": "number"
+     },
+     "finished_at": {
+      "title": "Finished At",
+      "type": "number"
+     },
+     "quality": {
+      "title": "Quality",
+      "type": "string"
+     },
+     "seconds": {
+      "title": "Seconds",
+      "type": "number"
+     }
+    },
+    "required": [
+     "quality",
+     "clip_seconds",
+     "seconds",
+     "finished_at"
+    ],
+    "title": "ExportSpeed",
     "type": "object"
    },
    "FillerOut": {
@@ -6975,7 +7077,7 @@
  "paths": {
   "/api/about": {
    "get": {
-    "description": "The version, and the licenses of the fonts, icons and other parts that ship with ClipMaker.",
+    "description": "The version, and everything ClipMaker includes or downloads, with each part's license (see backend/about.py).",
     "operationId": "about_api_about_get",
     "responses": {
      "200": {
@@ -6990,6 +7092,48 @@
      }
     },
     "summary": "About",
+    "tags": [
+     "settings"
+    ]
+   }
+  },
+  "/api/about/licenses/{license_id}": {
+   "get": {
+    "operationId": "license_text_api_about_licenses__license_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "license_id",
+      "required": true,
+      "schema": {
+       "title": "License Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LicenseOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "License Text",
     "tags": [
      "settings"
     ]
@@ -9291,6 +9435,32 @@
      }
     },
     "summary": "Export Queue Events",
+    "tags": [
+     "exports"
+    ]
+   }
+  },
+  "/api/exports/speed": {
+   "get": {
+    "description": "How fast the last exports went on this computer, newest first: Settings shows them next to the targets.",
+    "operationId": "export_speed_api_exports_speed_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ExportSpeed"
+         },
+         "title": "Response Export Speed Api Exports Speed Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Export Speed",
     "tags": [
      "exports"
     ]

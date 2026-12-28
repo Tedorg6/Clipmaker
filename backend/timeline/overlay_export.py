@@ -12,7 +12,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Optional, Union
 
+import numpy as np
+
 from backend.services import emoji, fonts
+from backend.timeline import inset
 from backend.timeline import keyframes as kfm
 from backend.timeline import overlays as ov
 from backend.timeline.document import (
@@ -161,20 +164,12 @@ def _line_body(line: str, shown: int) -> str:
 
 def text_events(tp: TextParts, layer: int, mode: str = "main") -> list[str]:
     """mode "main": box, shadow, outline and fill (the fill left out when it's a gradient, painted later).
-    "mask": the letters alone in white, for painting a gradient through. "bands": the gradient itself."""
+    "mask": the letters alone in white, for painting a gradient through."""
     it, lay, st = tp.item, tp.lay, tp.item.style
     S = it.transform.scale
     out: list[str] = []
     an = {"left": 4, "right": 6}.get(lay.align, 5)
     family = tp.font.family.replace(",", " ")
-    if mode == "bands":
-        margin = lay.size * 0.5
-        for sl in ov.slices(tp.mo, tp.centre, (0.0, 0.0), S):
-            for y0, y1, color in ov.gradient_bands(lay, st.fill, st.fill2 or st.fill):
-                x0, x1 = -lay.block_w / 2 - margin, lay.block_w / 2 + margin
-                path = ov.scale_path([["m", x0, y0], ["l", x1, y0], ["l", x1, y1], ["l", x0, y1]], S)
-                out.append(event(layer, sl, f"\\an7\\bord0\\shad0\\1c{ass_color(color)}\\p1", drawing(path) + "{\\p0}", {"1": 1.0}))
-        return out
     if mode == "main" and st.box is not None:
         path = ov.scale_path(ov.box_path(lay, st.box), S)
         for sl in ov.slices(tp.mo, tp.centre, (0.0, 0.0), S):
@@ -369,8 +364,29 @@ class PicturePass:
 
 @dataclass
 class GradientPass:
-    bands: str  # ASS file names
+    """A gradient fill: a picture of the bands moves, grows and turns like the text, and shows through the
+    letters (the mask, an ASS file of the letters alone in white)."""
     mask: str
+    picture: str  # file name of the bands, already at their size on the canvas
+    mo: ov.Motion
+    centre: tuple[float, float]
+
+
+def band_picture(tp: TextParts) -> bytes:
+    """The gradient's 32 bands as a picture the size of the text block (and its margin) on the canvas: the
+    same bands the preview paints, row by row, so they meet without seams. The first and last bands reach
+    into the margin, so a letter that pokes out of the block keeps the end colours."""
+    lay, st, S = tp.lay, tp.item.style, tp.item.transform.scale
+    margin = lay.size * 0.5
+    w = max(2, round((lay.block_w + 2 * margin) * S))
+    h = max(2, round((lay.block_h + 2 * margin) * S))
+    bands = ov.gradient_bands(lay, st.fill, st.fill2 or st.fill)
+    y = (np.arange(h) + 0.5) / S - margin - lay.block_h / 2  # each row's middle, from the block's centre
+    step = lay.block_h / len(bands)
+    k = np.clip(np.floor((y + lay.block_h / 2) / step), 0, len(bands) - 1).astype(int)
+    colors = np.array([inset.hex_rgb(c) for _, _, c in bands], np.uint8)[k]
+    img = np.repeat(colors[:, None, :], w, axis=1)
+    return inset.png(np.concatenate([img, np.full((h, w, 1), 255, np.uint8)], axis=2))
 
 
 @dataclass
@@ -381,7 +397,7 @@ class VideoPass:
 @dataclass
 class Plan:
     passes: list[Union[AssPass, PicturePass, GradientPass, VideoPass]] = field(default_factory=list)
-    files: dict[str, str] = field(default_factory=dict)  # name -> ASS text
+    files: dict[str, str | bytes] = field(default_factory=dict)  # name -> ASS text, or a picture's bytes
     fonts: set[Path] = field(default_factory=set)
 
 
@@ -432,10 +448,10 @@ def plan(doc: TimelineDoc, files: dict[str, Path], sizes: dict[str, tuple[int, i
                 if it.style.fill2:
                     flush()
                     k = len(out.files)
-                    bands, mask = f"gradient{k}.ass", f"mask{k}.ass"
-                    out.files[bands] = header(W, H) + "".join(text_events(tp, 1, "bands"))
+                    mask, bands = f"mask{k}.ass", f"gradient{k}.png"
                     out.files[mask] = header(W, H) + "".join(text_events(tp, 1, "mask"))
-                    out.passes.append(GradientPass(bands, mask))
+                    out.files[bands] = band_picture(tp)  # type: ignore[assignment]  # pictures are bytes
+                    out.passes.append(GradientPass(mask, bands, tp.mo, tp.centre))
             elif isinstance(it, ShapeItem):
                 batch += shape_events(it, doc, layer)
             elif isinstance(it, ProgressItem):

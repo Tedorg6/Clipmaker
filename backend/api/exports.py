@@ -244,6 +244,24 @@ def export_queue() -> list[ExportOut]:
         return _queue(conn)
 
 
+class ExportSpeed(Out):
+    quality: str  # draft | standard | high
+    clip_seconds: float  # how long the clip is
+    seconds: float  # how long its export took, from starting to the file being ready
+    finished_at: float
+
+
+@router.get("/exports/speed", response_model=list[ExportSpeed])
+def export_speed() -> list[ExportSpeed]:
+    """How fast the last exports went on this computer, newest first: Settings shows them next to the targets."""
+    with db.db() as conn:
+        rows = conn.execute(
+            "SELECT quality, duration, started_at, finished_at FROM exports WHERE kind='export' AND status='done' "
+            "AND started_at IS NOT NULL AND finished_at > started_at AND duration > 0 ORDER BY finished_at DESC LIMIT 12").fetchall()
+    return [ExportSpeed(quality=r["quality"], clip_seconds=round(r["duration"], 2), seconds=round(r["finished_at"] - r["started_at"], 2),
+                        finished_at=r["finished_at"]) for r in rows]
+
+
 def _sse(snapshot, request: Request, until_done: bool = False) -> StreamingResponse:
     async def stream() -> AsyncIterator[str]:
         last, last_sent = "", time.monotonic()

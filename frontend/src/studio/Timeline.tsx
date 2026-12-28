@@ -10,7 +10,9 @@ import type { CaptionLayout, RegistryEntry } from "../api/client";
 import { fadeGain, type Segment } from "./audio";
 import { formatClock } from "./geometry";
 import { token } from "../theme";
-import { IconButton, Menu } from "../ui";
+import { ContextMenu, IconButton, Menu, toast } from "../ui";
+import { useItemMenu } from "./item-menu";
+import { CANT_SPLIT } from "./keys";
 import { audioTracks, captionsTrack, itemDuration, itemEnd, mainTrack, type AudioItem, type AudioTrack, type OverlayItem, type OverlayTrack, type VideoItem } from "./doc";
 import CaptionLane from "./CaptionLane";
 import LayerLane, { laneHeight, ROW_H } from "./LayerLane";
@@ -498,10 +500,13 @@ export default function Timeline({
   const audTop = capTop + LANES.captions;
   const soundsTop = audTop + LANES.audio;
   const trimming = drag?.kind === "trim" ? items.find((i) => i.id === drag.id) : undefined;
+  // Long press (touch), right click or Shift+F10 on an item: its menu.
+  const itemMenu = useItemMenu(store, engine, () => toast(CANT_SPLIT), () => setDrag(null));
 
   return (
-    <div className="flex min-h-0 shrink-0 select-none border-t border-line bg-panel" style={{ height: fullHeight }} aria-label="Timeline" role="region">
+    <div className="flex min-h-0 shrink-0 select-none border-t border-line bg-panel [-webkit-touch-callout:none]" style={{ height: fullHeight }} aria-label="Timeline" role="region" data-tour="timeline" {...itemMenu.handlers}>
       <p className="sr-only" aria-live="polite">{announce}</p>
+      <ContextMenu at={itemMenu.at} items={itemMenu.items} label={itemMenu.label} onClose={itemMenu.close} />
       {/* Lane names (and, in Advanced mode, their switches) */}
       <div className="shrink-0 border-r border-line text-sm" style={{ width: headW }}>
         <div style={{ height: RULER_H }} className="border-b border-line" />
@@ -618,6 +623,22 @@ export default function Timeline({
                 {formatClock(t, step < 1)}
               </div>
             ))}
+            {/* Markers (M adds or removes one at the playhead; ↑ and ↓ stop at them). Clicking one goes there. */}
+            {doc.markers.map((m) => (
+              // Not a button: it sits inside the playhead slider; the keyboard reaches markers with ↑ and ↓.
+              <div
+                key={m.t}
+                aria-hidden
+                title={`Marker at ${formatClock(m.t)}`}
+                className="absolute bottom-0 h-3 w-3 -translate-x-1/2 cursor-pointer bg-amber [clip-path:polygon(0_0,100%_0,50%_100%)]"
+                style={{ left: x(m.t) }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => {
+                  engine.pause();
+                  engine.seek(m.t);
+                }}
+              />
+            ))}
           </div>
 
           <canvas ref={canvas} aria-hidden className="pointer-events-none absolute left-0" style={{ top: lanesTop, width: view.width, height: LANES.video + LANES.captions + LANES.audio }} />
@@ -650,7 +671,8 @@ export default function Timeline({
               <div key={it.id} className="group absolute" style={{ left, width, top: lanesTop, height: LANES.video, zIndex: moving ? 5 : sel ? 3 : 2 }}>
                 <div
                   id={`tl-item-${it.id}`}
-                  role="button"
+                  data-item={it.id}
+              role="button"
                   tabIndex={0}
                   aria-label={label}
                   aria-pressed={sel}

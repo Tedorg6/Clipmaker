@@ -100,6 +100,14 @@ def test_problems_lists_everything_at_once():
     assert len(problems(bad)) == 2
 
 
+def test_a_long_list_of_problems_is_cut_short():
+    d = doc()
+    d["tracks"][1]["items"] = [{**d["tracks"][1]["items"][0], "id": "same"} for _ in range(8)]
+    with pytest.raises(ValueError, match=r"and \d+ more") as e:
+        TimelineDoc.model_validate(d)
+    assert str(e.value).count("'same'") <= 6
+
+
 def test_older_and_newer_documents():
     d = doc()
     assert upgrade.upgrade(d) == d and upgrade.upgrade(d) is not d

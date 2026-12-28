@@ -33,80 +33,86 @@ the same file; it starts in seconds.
    of the clips to see how many good clips there are at another length, then make them. Clips you
    edited always stay.
 
-Press **Edit** on a clip to open the editor. The preview shows the clip the way it will export.
-**Timeline:** the clip is made of pieces of the video. Drag a piece's edge to trim it, drag the piece to
-move it, press **S** to split at the playhead, **Delete** to remove a piece. The round button between
-two pieces adds a crossfade or another transition. Click the captions lane for caption settings.
-**Settings on the right:** with nothing selected, the clip's title, shape and background; with a piece
-selected, its framing, timing, speed and sound; with captions selected, the style, place, size, colors
-and spelling of each word. Drag the picture to place it yourself.
-**Text** adds a title, subtitle, label, callout, lower third, hook or quote at the playhead (or press
-**T**); drag it on the preview, turn and resize it by its handles, double-click to type, and choose its
-font, colours and how it comes in and goes out. **Stickers** has 500 emoji, shapes, a progress bar and
-your own pictures. **Captions** sets the style (karaoke, typewriter and more), font, colours and place,
-suggests emoji for you to keep or drop, and saves a look to use again. **Words** shows what was said:
-select words and press **Delete** to cut them from the video (Delete again brings them back).
-**Look** has ten color looks with a strength slider, plus brightness, contrast, color, sharpness, blur,
-vignette and grain; hold **Hold to see the original** to compare. **Effects** adds shake, zoom pulse,
-slow zoom, blur in or out, RGB split, flash, black-and-white pop, mirror or vignette pulse at the
-playhead. Both work on the selected pieces (or the one under the playhead), and hovering over a look,
-effect or transition shows it on the preview before you choose. **Apply to all cuts** puts the same
-transition between every piece.
-**Audio** adds your own music (MP3, WAV, M4A or AAC; you need the rights to it) and sound effects: eight
-made by ClipMaker itself (pop, whoosh, click, ding, riser, thud, swoosh, tick) or your own. They go in
-at the playhead, or drag one onto the timeline. Music gets quieter when people talk (following the
-transcript, so the preview and the export agree), can loop to fit, and shows its beats as small ticks
-that cuts and edges snap to. Drag the round knob in a top corner of any sound to fade it in or out.
-With a piece selected, **Detach audio** puts its sound on its own track, and **Clean up voice** takes
-away rumble and steady background noise and evens out the volume (**Hear a sample** plays a few
-seconds before and after). A meter beside the play button shows how loud the preview is.
-With a piece selected, **Speed** plays it from 0.5× to 2× (any speed from 0.25× to 4× in Advanced) with
-voices kept at their natural pitch, **Play backwards** reverses a piece up to 30 seconds long, and **Hold
-the frame at the playhead** adds a still of that moment (up to 30 seconds). **Punch in at the
-playhead** zooms in for a moment; **Punch-ins on key words** (with nothing selected) finds the loudest
-words, or lets the AI choose them when you have a key saved, and lists them for you to tick first.
-**Layout** has **Facecam + gameplay** and **Side by side**: drag the two boxes over the parts of the video
-you want. **Whole picture** can sit over blurred video, a colour, a gradient or a picture of your own.
-**Add picture in picture** puts a small box of the video on top, on the **Insets** lane; drag it on the
-preview. Every piece, inset and layer has a **Position** section (place, size, turn, opacity, mirror); in
-**Advanced** mode the diamond beside each row sets a key at the playhead, so it moves between keys, with
-an easing from one key to the next. **Media** imports your own videos and pictures (they stay in the
-project's folder; use ones you own or may use) as pieces or on top, and adds another moment of the same
-video, or one from another clip, so a clip can go past where it was first cut.
-**Smart** has tools that tidy a talking clip, and each one shows what it found before anything changes.
-**Find filler words** lists every "um", "uh", "er", "ah" or "hmm" and any word said twice by mistake, each
-with the words around it and a button to hear it; untick any to keep, then **Remove** (it never takes out
-"like" or "so" for you). **Find pauses** lists the silences longer than the length you choose (0.3 to 2
-seconds, measured on the sound) and shortens each to a natural gap. **Fit to length**: turn the wheel to a
-length and press **Suggest what to drop**; the sentences come back with the ones to drop struck through,
-the opening and the ending always kept, and you can click any to keep or drop it before **Drop**. **Zoom
-in at every other cut** makes pieces 2, 4, 6… 8% closer, so jump cuts feel deliberate. With an Anthropic
-key saved and AI picking on, **Ask the AI** chooses the sentences instead, **Suggest 3 titles** gives hook
-titles (name the clip with one, or put it on the video), and each shows what it costs first. Every cut
-gets a short crossfade, so no cut clicks. **Key words** (in **Captions**) shows chosen words in a second
-colour: **Pick key words** suggests numbers, names and nouns that stand out (or the AI picks them, with an
-emoji or two), and in **Words** you select any word and press **Key word**.
-**Templates** saves the clip's style (caption style, text styles, look, layout and shape, logo, music
-volume, and an intro or outro card if you want one) to use on any clip of any video. **Apply to all
-clips** copies captions, look, layout, the logo or a template to every clip of the video, and shows three
-of them with the change first. The **Brand kit** in **Settings** holds your colors, fonts and logo: they
-come first in every color and font list, cards and cover titles use them, and Apply to all can use them.
-Every change is saved a moment later, and **Undo** goes back step by step (**History** lists them and
-keeps restore points). **Export clip** (Ctrl+E) opens a small panel: the size (TikTok, Reels and
-Shorts 1080 × 1920, Square, Portrait or Landscape), the frame rate (the video's own up to 60, 30 or 60)
-and the quality (**Draft** is 720p and fast, to check an edit; **Standard**; **High**), with how long it
-will take and how big the file will be, from exports timed on your computer. Exports run in the
-background, one after another, with progress in the top bar, so you can keep editing; each one is kept
-as a version you can download later. The panel also makes a **Cover picture** (any frame, with a title
-in your brand font if you like), gives the captions as an **.srt** file, and exports every clip of the
-video at once (**Export all** on the clips page does the same). **Quick preview** (the film button under
-the preview) makes the next five seconds from the playhead, small, through the real export, so you see
-exactly what the export will look like.
-Keys: Space plays, ← → step a frame (Shift: a second), ↑ ↓ jump between cuts, S splits, Delete removes,
-Ctrl+D duplicates, Ctrl+Z undoes and Ctrl+Shift+Z redoes, Ctrl+E exports (Cmd on a Mac), + and − zoom the
-timeline.
-With a piece focused (Tab), the arrows move it and Alt+arrows trim its end (Alt+Shift: its start).
-On a phone the tools are in a row under the timeline.
+Press **Edit** on a clip to change anything about it. The editor is described next.
+
+## The editor
+
+![The editor: tools on the left, the preview in the middle, settings on the right, and the timeline below](docs/screenshots/after/editor-text-desktop-dark.webp)
+
+*The pictures here show a test pattern, not a real video.*
+
+**Finding your way.** The first time, a short tour points out the four parts: the preview (the clip
+exactly as it will export), the timeline, the tools and **Export**. **Help** (the ? button) shows it
+again, lists every keyboard shortcut, and has **Search all commands** (Ctrl+K, or Cmd+K on a Mac): type
+what you want, like "add text" or "warm look", and press Enter. Every button's tooltip shows its key.
+Right-click anything on the timeline (or long-press it on a phone) for its menu. **Simple** mode keeps the
+timeline to a few lanes; **Advanced** adds a lane per track, track switches and keyframes.
+
+**Cutting.** A clip is made of pieces of the video, end to end on the timeline. Drag a piece's edge to
+trim it, drag the piece to move it, press **S** to split at the playhead and **Delete** to remove a piece
+(**Shift+Delete** also closes the gap). **Words** shows what was said: select words and press **Delete**
+to cut them out. The round button between two pieces picks a transition. **M** drops a marker.
+
+**Settings on the right** change with what's selected: with nothing selected, the clip's title, shape and
+background; with a piece, its framing, timing, speed and sound; with captions, their style, place, size,
+colors and the spelling of each word. Drag the picture on the preview to place it yourself.
+
+**Adding things.**
+- **Captions**: a style (karaoke, typewriter and more), font, colors and place; key words in a second
+  color, and emoji suggestions to keep or drop. Save a caption look to use again.
+- **Text** (or press **T**): a title, subtitle, label, callout, lower third, hook or quote at the playhead.
+  Drag it on the preview, turn and resize it by its handles, double-click to type, and choose how it comes
+  in and goes out.
+- **Stickers**: 500 emoji, shapes, a progress bar and your own pictures.
+- **Media**: your own videos and pictures, or another moment of the same video.
+- **Audio**: your own music (MP3, WAV, M4A or AAC; you need the rights to it) and sound effects (eight
+  made by ClipMaker, or your own). Music gets quieter while people talk, can loop, and shows its beats as
+  ticks that edges snap to. Drag the knob in a sound's top corner to fade it.
+
+**Making it look and sound right.**
+- **Look**: ten color looks with a strength slider, plus brightness, contrast, color, sharpness, blur,
+  vignette and grain. Hold **Hold to see the original** to compare.
+- **Effects**: shake, zoom pulse, slow zoom, blur in or out, RGB split, flash, black-and-white pop,
+  mirror and vignette pulse. Point at a look, effect or transition to see it on the preview first.
+- With a piece selected: **Speed** (voices keep their pitch), **Play backwards**, **Hold the frame**,
+  **Punch in**, **Detach audio** and **Clean up voice**.
+- **Layout**: **Facecam + gameplay**, **Side by side**, or the whole picture over blur, a color, a
+  gradient or a picture; **Add picture in picture** puts a small box of the video on top. In Advanced
+  mode the diamond beside a Position row sets a key, so things move between keys.
+
+**Smart tools** tidy a talking clip, and each shows what it found before anything changes: **Find filler
+words** ("um", "uh", a word said twice), **Find pauses**, **Fit to length** (suggests which sentences to
+drop, keeping the opening and the ending), and **Zoom in at every other cut**. With an Anthropic key saved
+and AI picking on, the AI can choose the sentences or suggest titles; each shows its cost first.
+
+**Templates** save a clip's style to use on any clip. **Apply to all clips** copies captions, look,
+layout, the logo or a template to every clip of the video, after showing three of them with the change.
+The **Brand kit** in Settings holds your colors, fonts and logo.
+
+**Saving and exporting.** Every change is saved a moment later. **Undo** goes back step by step;
+**History** lists the steps and keeps restore points. **Export clip** (Ctrl+E) sets the size (TikTok,
+Reels and Shorts, Square, Portrait or Landscape), the frame rate and the quality (**Draft** is 720p and
+fast), and says how long it will take and how big the file will be. Exports run in the background, so
+you can keep editing, and each is kept as a version. The panel also makes a **Cover picture** and a
+captions file (**.srt**), and can export every clip of the video at once. **Quick preview** (the film
+button under the preview) makes the next five seconds through the real export.
+
+![The export panel: size, frame rate, quality, and how long it will take](docs/screenshots/after/editor-export-desktop-light.webp)
+
+**Keys.** Space plays; J, K and L play backward, stop and play forward; ← and → step a frame (Shift: a
+second); ↑ and ↓ jump between cuts; S splits; Delete removes; Ctrl+D duplicates; Ctrl+C and Ctrl+V copy
+and paste; Ctrl+Z undoes and Ctrl+Shift+Z redoes; Ctrl+E exports; + and − zoom the timeline; ? lists
+them all. Use Cmd instead of Ctrl on a Mac. Keys never act while you are typing in a box. With a piece
+focused (Tab), the arrows move it and Alt+arrows trim it.
+
+**On a phone** the preview is on top, the timeline in the middle and the tools in a row at the bottom;
+each tool opens as a sheet. Drag to scrub, pinch to zoom the timeline, and long-press an item for its menu.
+
+<img src="docs/screenshots/after/editor-phone-light.webp" alt="The editor on a phone: the preview, the timeline and a row of tools" width="260">
+
+**Settings** also has **Speed on this computer** (the speed targets and what was measured here) and
+**About and licenses**, which lists every font, picture, model and library ClipMaker includes or
+downloads, with its license.
 
 ## How long it takes
 
@@ -115,23 +121,32 @@ talking video went from **Make clips** to finished clips in about 42 seconds wit
 quality. Listening alone took 8 seconds on **Fast** and 20 on **Balanced**, the default. Longer
 videos take longer; ClipMaker estimates the time from your computer's own speed.
 
-The editor, measured on the same computer in Chromium with no graphics card (drawing in software, so a
-normal computer is faster):
+### Speed targets
 
-| | Opens | Answers a split (median, worst) | Timeline frames while scrolling and zooming (median, slowest 5%) |
-|---|---|---|---|
-| A clip of one piece | 0.34 s | 26 ms, 29 ms | 17 ms, 17 ms (60 per second) |
-| A clip of 300 pieces | 0.49 s | 88 ms, 183 ms | 17 ms, 33 ms |
+Measured on 28 December 2026 on that same computer, in Chromium with no graphics card (it draws in software,
+so an ordinary laptop should be at least as fast). Every number is from the app's own meter, described below.
 
-The goals were opening in under 2 seconds, answering in under 100 ms, and staying smooth with 300 pieces.
-The one miss is the slowest split with 300 pieces; most of that time is the software drawing.
+| | Target | Measured |
+|---|---|---|
+| Opening a 60-second clip in the editor | under 2 s | 0.07 to 0.13 s (from the click, or from loading the page) |
+| Clicks and key presses showing on screen | under 100 ms | 95% within 48 to 56 ms; the slowest 128 to 144 ms |
+| Dragging on the timeline with 300 items | near 60 frames a second | 60 frames a second |
+| The preview playing one video, three layers and one effect | 30 frames a second or more | 60 frames a second |
+| Memory of the editor's tab | under about 1.5 GB | 634 MB (the page and its video drawing together) |
+| A **Draft** export of a 30-second clip (one piece and its captions) | under 3 times its length | 9.3 s, 0.3 times its length |
+| A **Draft** export of a 25.5-second clip with a lot of edits | under 3 times its length | 38.5 s, 1.5 times its length |
 
-Exports, on the same computer: a **Draft** export of a 25.5-second clip with a lot of edits (a gradient
-title, emoji, an arrow, a progress bar, a picture, a look, a zoom effect, music and captions) took 61
-seconds, 2.4 times the clip's length (the goal was under 3 times). A **Quick preview** of five seconds of
-that clip takes about 15 seconds; most of it is the gradient title, which is slow to draw. A clip
-without a gradient title exports much faster. The export panel's estimate learns your computer's speed
-from each export.
+The clip with a lot of edits has a gradient title, emoji, an arrow, a progress bar, a picture, a look, a zoom
+effect, music with ducking, cleaned-up voice and captions. Gradient titles used to be the slow part (the same
+export took 61 seconds before); they are now drawn once as a picture and cut to the letters' shape. A
+**Quick preview** of five seconds of that clip takes about 12 seconds, most of it the sound being evened out
+for the whole clip so the preview sounds like the export.
+
+**Check it on your computer.** **Settings → Speed on this computer** shows the same targets next to what
+the editor measured while you used it: how long clips took to open, how quickly clicks and keys showed,
+frames a second while playing and while dragging, memory (Chrome and Edge only) and your last Draft
+export. It measures while you work, keeps the numbers in this browser only and sends nothing anywhere.
+**Copy as a table** gives a table like the one above, ready to paste here.
 
 ## If something goes wrong
 

@@ -309,7 +309,7 @@ export default function Preview({
       </div>
 
       <div className="@container flex w-full items-center justify-center gap-1" style={{ height: TRANSPORT_H - 8 }}>
-        <IconButton label="Previous cut" shortcut="ArrowUp" icon={SkipBack} onClick={() => seekCut(-1)} disabled={!ready} />
+        <IconButton label="Previous cut" shortcut="↑" icon={SkipBack} onClick={() => seekCut(-1)} disabled={!ready} />
         <IconButton
           label={playing ? "Pause" : "Play"}
           shortcut="Space"
@@ -320,9 +320,9 @@ export default function Preview({
           onClick={() => engine?.toggle()}
           disabled={!ready}
         />
-        <IconButton label="Next cut" shortcut="ArrowDown" icon={SkipForward} onClick={() => seekCut(1)} disabled={!ready} />
-        <span className="ml-2 min-w-[8.5rem] text-sm tabular-nums @max-[22rem]:ml-1 @max-[22rem]:min-w-0" aria-label="Position in the clip">
-          <span className="text-amber-text">{formatClock(now)}</span> <span className="text-muted">/ {formatClock(shown.duration)}</span>
+        <IconButton label="Next cut" shortcut="↓" icon={SkipForward} onClick={() => seekCut(1)} disabled={!ready} />
+        <span className="ml-2 min-w-[8.5rem] whitespace-nowrap text-sm tabular-nums @max-[22rem]:ml-1 @max-[22rem]:min-w-0" aria-label="Position in the clip">
+          <span className="text-amber-text">{formatClock(now)}</span> <span className="text-muted @max-[20rem]:sr-only">/ {formatClock(shown.duration)}</span>
         </span>
         <Meter engine={engine} playing={playing} />
         <QuickPreviewButton onClick={() => void quick.start()} disabled={!ready} />

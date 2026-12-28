@@ -9,7 +9,8 @@ import { listen, useListening } from "./listen";
 import type { PreviewEngine } from "./preview/engine";
 import { SOUND_DRAG_TYPE, type SoundDrop } from "./SoundLane";
 import { addMusic } from "./sound-ops";
-import type { EditorStore } from "./store";
+import { useEditor, type EditorStore } from "./store";
+import { DrawerEmpty } from "./DrawerEmpty";
 
 export const AUDIO_ACCEPT = ".mp3,.wav,.m4a,.aac,audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a,audio/aac";
 
@@ -18,6 +19,7 @@ export default function MusicDrawer({ store, engine, projectId, hasSpeech }: { s
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const playing = useListening();
+  const hasMusic = useEditor(store, (s) => s.doc.tracks.some((t) => t.kind === "audio" && t.role === "music" && t.items.length > 0));
   const add = (libraryId: number, duration: number, name: string) => {
     let id = "";
     store.getState().edit("Added music", (d) => void (id = addMusic(d, libraryId, duration, engine?.time ?? 0, hasSpeech)));
@@ -45,8 +47,16 @@ export default function MusicDrawer({ store, engine, projectId, hasSpeech }: { s
             if (a) add(a.id, a.duration, a.name);
           }}
         />
-        <Button icon={Upload} onClick={() => input.current?.click()} busy={busy} disabled={busy}>{busy ? "Reading the song…" : "Import music"}</Button>
-        <p className="mt-2 text-sm text-muted">MP3, WAV, M4A or AAC, up to 20 minutes.</p>
+        {!hasMusic && !lib.sounds.length && !busy ? (
+          <DrawerEmpty title="No music yet." action="Import music" onAction={() => input.current?.click()}>
+            Bring in a song you own (MP3, WAV, M4A or AAC, up to 20 minutes); it gets quieter while people talk.
+          </DrawerEmpty>
+        ) : (
+          <>
+            <Button icon={Upload} onClick={() => input.current?.click()} busy={busy} disabled={busy}>{busy ? "Reading the song…" : "Import music"}</Button>
+            <p className="mt-2 text-sm text-muted">MP3, WAV, M4A or AAC, up to 20 minutes.</p>
+          </>
+        )}
       </div>
       {lib.sounds.length > 0 && (
         <section aria-labelledby="my-music-head">

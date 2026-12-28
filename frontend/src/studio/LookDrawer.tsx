@@ -9,6 +9,7 @@ import { applyLook, COLOUR_ADJUST, DETAIL_ADJUST, type RGB } from "./grade";
 import { lookToAll, resetAdjust, setAdjust, setLook, setStrength, targetPieces } from "./look-ops";
 import type { PreviewEngine } from "./preview/engine";
 import { peek, useEditor, type EditorStore } from "./store";
+import { DrawerEmpty } from "./DrawerEmpty";
 
 const TW = 72;
 const TH = 96;
@@ -114,6 +115,13 @@ export default function LookDrawer({ store, engine, registry }: { store: EditorS
 
   return (
     <div className="px-4 pb-6 pt-3">
+      {!all.some((p) => p.look || Object.values(p.adjust ?? {}).some((v) => v)) && looks.length > 0 && (
+        <div className="mb-3">
+          <DrawerEmpty title="No look yet." action={`Try ${(looks.find((l) => l.id === "warm") ?? looks[0]).name}`} onAction={() => choose((looks.find((l) => l.id === "warm") ?? looks[0]).id)}>
+            Point at a look to see it on the preview.
+          </DrawerEmpty>
+        </div>
+      )}
       {all.length > 1 && <p className="mb-3 text-sm text-muted">For {which}.</p>}
       <div role="radiogroup" aria-label="Look" className="grid grid-cols-4 gap-2" onMouseLeave={() => peek(store, null)}>
         {choices.map((l) => {

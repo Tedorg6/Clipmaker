@@ -478,7 +478,8 @@ class TimelineDoc(Doc):
         """Turn away documents that can't be played or exported (see `problems`)."""
         found = problems(self)
         if found:
-            raise ValueError("; ".join(found))
+            more = f"; and {len(found) - 3} more" if len(found) > 3 else ""
+            raise ValueError("; ".join(found[:3]) + more)
         self.duration = round(main_track(self).items[-1].end, 6)
         return self
 

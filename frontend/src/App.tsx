@@ -6,6 +6,7 @@ import Home from "./screens/Home";
 import Library from "./screens/Library";
 import Settings from "./screens/Settings";
 import SetupCheck from "./screens/SetupCheck";
+import About from "./screens/About";
 import FirstRun from "./screens/FirstRun";
 import ProjectScreen from "./screens/Project";
 import Studio from "./studio/Studio";
@@ -84,6 +85,7 @@ function Routes({ path }: { path: string }) {
   if (path === "/library") return <Library />;
   if (path === "/settings") return <Settings />;
   if (path === "/settings/check") return <SetupCheck />;
+  if (path === "/settings/about") return <About />;
   if ((m = path.match(/^\/project\/(\d+)$/))) return <ProjectScreen key={m[1]} id={Number(m[1])} />;
   if (Styleguide && path === "/styleguide")
     return (

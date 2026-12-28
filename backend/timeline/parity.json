@@ -289,7 +289,7 @@
     },
     "effect:slow-zoom": {
       "ssim": 0.9944,
-      "colour": 8.65,
+      "colour": 8.76,
       "checks": 3
     },
     "effect:vignette-pulse": {

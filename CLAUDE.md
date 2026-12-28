@@ -429,8 +429,8 @@ The user said "just go" to every recommended answer, so these are decided:
   without transitions are put on the frame grid and back (`settb=1/fps[,setpts=PTS+dropped],settb=AVTB`), because the
   `ass` filter truncates to milliseconds and 1/30 rounds differently in different time bases.
   `tests/test_exports.py` checks that a part is frame for frame the whole export, lossless, at three starts.
-  On the heavy test clip a quick preview takes about 15 s; gradient text is the slow layer (32 rotated bands
-  blended at full size, about 84 ms a frame while it shows).
+  On the heavy test clip a quick preview takes about 12 s, mostly the loudness pass over the whole clip
+  (it needs a big gain, so loudnorm runs dynamic). Gradient text is fast since milestone 13 (see below).
 - **Templates:** a `Fragment` holds the parts (captions, text, look, layout, logo, music, intro, outro) and
   the assets they name. Saving turns imported fonts and the logo into shared files (`to_shared`: content-
   addressed `data/shared/<sha256>.<ext>`, named `shared:<file>` in the fragment); using one imports them into
@@ -451,6 +451,47 @@ The user said "just go" to every recommended answer, so these are decided:
 - **Tests:** `tests/test_exports.py`, `tests/test_templates.py`, `studio/export-helpers.test.ts`, and
   `e2e/export.spec.ts` (Ctrl+E, an export while editing, the version, the quick preview, a template, Apply to
   all with its three pictures, a brand color in a picker, Export all).
+
+## Help, speed, licenses and accessibility (brief sections 5.8, 5.9, 6.8, 8 and 9, milestone 13)
+
+- **Help:** `studio/Help.tsx` (the four-step `Tour`, stored as `clipmaker-tour-done` in localStorage, and
+  `ShortcutsDialog`), `studio/CommandPalette.tsx` with its list in `studio/commands.ts`, and the Help menu in
+  the top bar. Steps point at elements marked `data-tour`; on a touch screen a step uses its `touch` text.
+  Drawers with nothing of their kind show `DrawerEmpty` (one line, one action). The e2e config sets the tour
+  as seen; `e2e/help.spec.ts` starts without it.
+- **Keys:** `studio/keys.ts` (`useShortcuts`, `SHORTCUTS` for the sheet, `modKey()` for "Ctrl" or "⌘") and
+  `studio/edit-ops.ts` (copy, paste, close the gap, markers, set start or end at the playhead). Nothing fires
+  while typing (`isTyping`). Tooltips show a button's `shortcut`; `ui/shortcut.ts` turns it into
+  `aria-keyshortcuts` (↑ → ArrowUp, ⌘ → Meta, Ctrl → Control, "+" → Plus).
+- **An item's menu:** `studio/item-menu.ts` (`useItemMenu`) on the timeline root: a long press (500 ms,
+  8 px slop) on touch, a right click, or Shift+F10 / the menu key. Every timeline item carries
+  `data-item={id}`. It uses the same functions as the keys. `ui/Menu.tsx` has `ContextMenu` (opened at a
+  point) beside `Menu`; both are put inside `#main`, because axe's region rule wants content in a landmark.
+- **Gradient text:** each gradient band group is one PNG (`overlay_export.band_picture`, the bands drawn as
+  the preview draws them, the first and last stretched into the margin) and a mask from the text's own ASS
+  (`mask{k}.ass`, `extractplanes=r`), joined with `alphamerge` and overlaid only while the text shows
+  (`enable=between`). Outside the text the frame is untouched, which the old `maskedmerge` wasn't.
+- **Speed:** `studio/speed-meter.ts` measures while you edit (open time to the first frame, from
+  `router.changedAt`; playback fps over plays of 2 s or more; drag fps on the timeline; the slowest response
+  of each interaction from Event Timing; memory) into localStorage `clipmaker-speed` (`speed.ts`), saved every
+  10 s, on pagehide and on leaving the editor. `GET /api/exports/speed` gives the last finished exports.
+  Settings, Speed on this computer (`components/SpeedCheck.tsx`) shows them against the targets and copies a
+  Markdown table for the README. The README's numbers were measured with the production build (8765 with
+  `?test-hooks`); React's dev mode is about twice as slow on keys. The Stickers drawer draws two emoji groups
+  first and the rest 120 ms later, with `content-visibility: auto`. A save error lists at most three problems.
+- **About and licenses:** `backend/about.py` (the groups and parts, Python packages from
+  `importlib.metadata`, `license_text(id)` for `file:`, `model:yunet`, `web:`, `py:` and `ffmpeg`, which runs
+  `ffmpeg -L`), `GET /api/about` and `GET /api/about/licenses/{id}`, and `screens/About.tsx` at
+  `/settings/about`. `scripts/collect_web_licenses.py` copies the license of every package the interface is
+  built from into `backend/assets/licenses/web/` (run it after changing `frontend/package.json`;
+  `tests/test_api.py` checks every dependency is listed). The emoji pictures are Apache 2.0 (the noto-emoji
+  README); its LICENSE file is the fonts' OFL; both are in `Noto-Emoji-LICENSE.txt`.
+- **Accessibility:** a dialog whose body scrolls makes the body focusable (`role="region"`, named by the
+  title) so the keyboard can scroll it. Checked with axe in both themes at 1440 and 390, a Tab walk for a
+  visible focus ring on every stop, and 720 × 450 (200% zoom) without sideways scrolling.
+- **Tests:** `e2e/help.spec.ts` (tour, palette, shortcuts, item menu by mouse, keys and long press, empty
+  drawers, broken font, picture and song files, About, the speed section, and a 300-item timeline that must
+  drag at 50 fps or better), `speed.test.ts`, `ui/shortcut.test.ts`, `studio/edit-ops.test.ts`.
 
 ## Rules (from the brief, section 16)
 

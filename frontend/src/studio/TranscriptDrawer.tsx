@@ -10,6 +10,8 @@ import { captionsTrack, mainTrack, speaks } from "./doc";
 import { timelineTimeOf } from "./ops";
 import type { PreviewEngine } from "./preview/engine";
 import { useEditor, type EditorStore } from "./store";
+import { addText, TEXT_PRESETS } from "./overlay-ops";
+import { DrawerEmpty } from "./DrawerEmpty";
 
 export default function TranscriptDrawer({ store, engine, words, hasSpeech }: { store: EditorStore; engine: PreviewEngine | null; words: WindowWord[]; hasSpeech: boolean }) {
   const doc = useEditor(store, (s) => s.doc);
@@ -20,7 +22,18 @@ export default function TranscriptDrawer({ store, engine, words, hasSpeech }: { 
   const dragging = useRef(false);
   const box = useRef<HTMLDivElement>(null);
 
-  if (!hasSpeech) return <p className="px-4 py-3 text-sm text-muted">No words were heard in this video, so there's nothing to edit by text.</p>;
+  if (!hasSpeech) {
+    const addTitle = () => {
+      let id = "";
+      store.getState().edit("Added a text: Title", (d) => void (id = addText(d, TEXT_PRESETS[0], engine?.time ?? 0)));
+      if (id) store.getState().select([id]);
+    };
+    return (
+      <div className="px-4 py-3">
+        <DrawerEmpty title="No words were heard in this video," action="Add a title instead" onAction={addTitle}>so there's nothing to edit by text. Text on the picture can say it instead.</DrawerEmpty>
+      </div>
+    );
+  }
   if (!list.length) return <p className="px-4 py-3 text-sm text-muted">Loading the words…</p>;
 
   const range = sel ? [Math.min(...sel), Math.max(...sel)] as const : null;

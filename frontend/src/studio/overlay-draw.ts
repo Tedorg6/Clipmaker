@@ -220,10 +220,15 @@ function drawText(ctx: CanvasRenderingContext2D, item: TextItem, doc: Doc, env: 
       g.translate(bv.p[0], bv.p[1]);
       g.scale(bv.s, bv.s);
       const margin = lay.size * 0.5;
-      for (const [b0, b1, color] of ov.gradientBands(lay, st.fill, st.fill2)) {
+      // The first and last bands reach into the margin, so a letter poking out of the block keeps the end colors
+      // (the export's band picture does the same).
+      const bands = ov.gradientBands(lay, st.fill, st.fill2);
+      bands.forEach(([b0, b1, color], i) => {
+        const top = i === 0 ? b0 - margin : b0;
+        const bottom = i === bands.length - 1 ? b1 + margin : b1;
         g.fillStyle = color;
-        g.fillRect((-lay.blockW / 2 - margin) * S, b0 * S, (lay.blockW + 2 * margin) * S, (b1 - b0) * S);
-      }
+        g.fillRect((-lay.blockW / 2 - margin) * S, top * S, (lay.blockW + 2 * margin) * S, (bottom - top) * S);
+      });
       blit(ctx, v.a);
     }
   });

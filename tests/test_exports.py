@@ -123,6 +123,10 @@ def test_each_export_is_a_version_with_captions_and_a_picture(client, project):
 
     row = _run(e["id"])
     assert row["status"] == "done", row["error"]
+    # Settings' speed list has it: how long the clip is, and how long making it took here.
+    speed = client.get("/api/exports/speed").json()
+    assert speed[0]["quality"] == "draft" and speed[0]["clip_seconds"] == pytest.approx(row["duration"], abs=0.01)
+    assert 0 < speed[0]["seconds"] < 120
     done = client.get(f"/api/exports/{e['id']}").json()
     assert (done["width"], done["height"], done["progress"], done["current"]) == (720, 720, 1, True)
     assert done["duration"] == pytest.approx(4.0) and done["size_bytes"] > 10_000

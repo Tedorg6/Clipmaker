@@ -711,6 +711,8 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
         out = f"ov{k}"
         if isinstance(ps, overlay_export.PicturePass) and gone(ps.pic.mo):
             continue
+        if isinstance(ps, overlay_export.GradientPass) and gone(ps.mo):
+            continue
         if isinstance(ps, overlay_export.AssPass):
             chains.append(f"{video}ass=filename={ps.name}:fontsdir={fontsdir}[{out}]")
         elif isinstance(ps, overlay_export.PicturePass):
@@ -723,16 +725,22 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
             chains += mx.inset_chains(it, media.width, media.height, n, prepare_filters(media, ctx.tonemap), doc, fps,
                                       files, add_picture, video, out, str(k))
         else:
-            # A gradient fill: the bands and the letters are drawn on black, then the bands are painted
-            # onto the picture through the letters.
-            # Its frames carry the same times as in a full export; a part-export starts them a couple of frames
-            # before the part (drawing the letters for frames nobody sees is most of the cost).
-            g0 = max(0, int(w0 * fps) - 2) if w0 > 0 else 0
-            src = f"color=c=black:s={W}x{H}:r={fps:.6g}:d={duration - g0 / fps:.6f}" + (f",setpts=PTS+{g0}" if g0 else "")
-            chains.append(f"{src},ass=filename={ps.bands}:fontsdir={fontsdir},format=gbrp[gb{k}]")
-            chains.append(f"{src},ass=filename={ps.mask}:fontsdir={fontsdir},format=gbrp[gm{k}]")
-            chains.append(f"{video}format=gbrp[gv{k}]")
-            chains.append(f"[gv{k}][gb{k}][gm{k}]maskedmerge[{out}]")
+            # A gradient fill: a picture of the bands is moved, grown and turned like the text on a black canvas,
+            # the letters (drawn in RGB, so black is 0 and white 255) become its see-through, and that goes over
+            # the video. Only the frames where the text shows are made, with the same times as in a full export
+            # (a part-export starts them a couple of frames before the part).
+            f0 = max(0, math.floor(ps.mo.start * fps) - 1, int(w0 * fps) - 2 if w0 > 0 else 0)
+            f1 = min(math.ceil(duration * fps), math.ceil(ps.mo.end * fps) + 1)
+            src = f"color=c=black:s={W}x{H}:r={fps:.6g}:d={max(1, f1 - f0) / fps:.6f},format=gbrp" + (f",setpts=PTS+{f0}" if f0 else "")
+            n = add_picture(ps.picture, ps.mo.end - ps.mo.start + 0.1)
+            early = [f"trim=start={from_t:.6f}"] if from_t is not None and from_t > ps.mo.start else []
+            pic = [f"setpts=PTS-STARTPTS+{ps.mo.start:.2f}/TB", *early, "format=rgba", *overlay_export.turn_and_scale(ps.mo)]
+            chains.append(f"[{n}:v:0]{','.join(pic)}[gp{k}]")
+            chains.append(f"{src}[gc{k}]")
+            chains.append(overlay_export.place(ps.mo, ps.centre, f"[gc{k}]", f"[gp{k}]", f"gb{k}", always=True))
+            chains.append(f"{src},ass=filename={ps.mask}:fontsdir={fontsdir},extractplanes=r[gm{k}]")
+            chains.append(f"[gb{k}][gm{k}]alphamerge[ga{k}]")
+            chains.append(f"{video}[ga{k}]overlay=eof_action=pass:enable='between(t,{ps.mo.start:.3f},{ps.mo.end - 0.001:.3f})'[{out}]")
         video = f"[{out}]"
     ass, lay = caption_files(doc, ctx)
     if ass is not None:
