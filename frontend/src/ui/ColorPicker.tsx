@@ -2,12 +2,14 @@ import { useEffect, useId, useState } from "react";
 import { Plus } from "lucide-react";
 import { rovingKeys } from "./Segmented";
 import { VIDEO_WHITE } from "../content/colors";
+import { useBrandSwatches } from "../hooks/useBrandKit";
 
 const HEX = /^#[0-9a-f]{6}$/i;
 
 /**
  * Pick a color from a few swatches, the system color picker, or by typing #RRGGBB.
- * Swatch colors are video content (caption and text colors), so they come from the caller.
+ * Swatch colors are video content (caption and text colors), so they come from the caller; the brand kit's
+ * colors (Settings) come first, set apart by a thin line.
  */
 export function ColorPicker({
   label,
@@ -23,7 +25,11 @@ export function ColorPicker({
   const id = useId();
   const [text, setText] = useState(value.toUpperCase());
   useEffect(() => setText(value.toUpperCase()), [value]);
-  const values = swatches.map((s) => s.value.toUpperCase());
+  const brand = useBrandSwatches();
+  const brandValues = new Set(brand.map((b) => b.value.toUpperCase()));
+  const own = swatches.filter((s) => !brandValues.has(s.value.toUpperCase()));
+  const all = [...brand, ...own];
+  const values = all.map((s) => s.value.toUpperCase());
   const current = value.toUpperCase();
   const custom = !values.includes(current);
 
@@ -34,17 +40,18 @@ export function ColorPicker({
       </span>
       <div className="flex flex-wrap items-center gap-2">
         <div role="radiogroup" aria-labelledby={id} className="flex flex-wrap items-center gap-2">
-          {swatches.map((s) => {
+          {all.map((s, i) => {
             const on = s.value.toUpperCase() === current;
             return (
+              <span key={s.value} className="contents">
+              {i === brand.length && brand.length > 0 && <span aria-hidden className="mx-0.5 h-5 w-px bg-line" />}
               <button
-                key={s.value}
                 type="button"
                 role="radio"
                 aria-checked={on}
                 aria-label={s.label}
                 title={s.label}
-                tabIndex={on || (custom && s === swatches[0]) ? 0 : -1}
+                tabIndex={on || (custom && i === 0) ? 0 : -1}
                 onClick={() => onChange(s.value)}
                 onKeyDown={(e) => rovingKeys(e, values, current, onChange)}
                 className={`h-7 w-7 rounded-full border border-control-edge transition-transform duration-150 hover:scale-110 pointer-coarse:h-9 pointer-coarse:w-9 ${
@@ -52,6 +59,7 @@ export function ColorPicker({
                 }`}
                 style={{ background: s.value }}
               />
+              </span>
             );
           })}
         </div>

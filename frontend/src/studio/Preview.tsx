@@ -18,8 +18,17 @@ import { activeAt, setLayout, sourceTimeAt } from "./ops";
 import { PreviewEngine } from "./preview/engine";
 import { shownDoc, useEditor, type EditorStore } from "./store";
 import { TEST_HOOKS } from "./test-hooks";
+import { QuickPreviewButton, QuickPreviewPlayer, useQuickPreview } from "./QuickPreview";
 
 const TRANSPORT_H = 52;
+
+/** The quick preview's width: a good size beside the frame, but never taller than the preview area
+ *  (about 96 px of title, time line and padding go around the picture). */
+function quickWidth(area: { w: number; h: number }, frameW: number, ratio: number) {
+  const fits = (area.h - 24 - 96) * ratio + 16;
+  const wanted = Math.max(180, (ratio < 1 ? 0.62 : 0.45) * frameW);
+  return Math.round(Math.max(120, Math.min(340, wanted, fits, area.w * 0.5)));
+}
 
 export function captionStyleOf(doc: Doc): CaptionStyle {
   const t = captionsTrack(doc);
@@ -255,9 +264,12 @@ export default function Preview({
   const selection = useEditor(store, (s) => s.selection);
   const selectedLayer = selection.length === 1 && (isLayer(shown, selection[0]) || isInset(shown, selection[0]));
   const style = captionStyleOf(shown);
+  const quick = useQuickPreview(store, engine, clipId);
+  const ratio = shown.canvas.width / shown.canvas.height;
 
   return (
-    <div ref={box} className="flex h-full min-h-0 flex-col items-center justify-center gap-2 overflow-hidden px-3 py-2">
+    <div ref={box} className="relative flex h-full min-h-0 flex-col items-center justify-center gap-2 overflow-hidden px-3 py-2">
+      <QuickPreviewPlayer q={quick} ratio={ratio} width={quickWidth(area, frameW, ratio)} />
       <div
         className={`relative overflow-hidden rounded-lg bg-black shadow-[0_0_0_1px_var(--line)] ${drag.current ? "cursor-grabbing" : grabbable ? "cursor-grab" : ""}`}
         style={{ width: frameW, height: frameH }}
@@ -313,6 +325,7 @@ export default function Preview({
           <span className="text-amber-text">{formatClock(now)}</span> <span className="text-muted">/ {formatClock(shown.duration)}</span>
         </span>
         <Meter engine={engine} playing={playing} />
+        <QuickPreviewButton onClick={() => void quick.start()} disabled={!ready} />
         {shapeOf(shown) === "9:16" && <IconButton label={guides ? "Hide the safe area" : "Show the safe area"} icon={SquareDashed} pressed={guides} onClick={() => setGuides((g) => !g)} />}
       </div>
     </div>

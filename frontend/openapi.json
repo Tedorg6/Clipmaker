@@ -114,6 +114,72 @@
     "title": "ApiKeyRequest",
     "type": "object"
    },
+   "ApplyPreview": {
+    "properties": {
+     "clip_id": {
+      "title": "Clip Id",
+      "type": "integer"
+     },
+     "export_id": {
+      "title": "Export Id",
+      "type": "integer"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "clip_id",
+     "title",
+     "export_id"
+    ],
+    "title": "ApplyPreview",
+    "type": "object"
+   },
+   "ApplyToDocument": {
+    "properties": {
+     "clip_id": {
+      "title": "Clip Id",
+      "type": "integer"
+     },
+     "document": {
+      "additionalProperties": true,
+      "title": "Document",
+      "type": "object"
+     },
+     "parts": {
+      "anyOf": [
+       {
+        "items": {
+         "enum": [
+          "captions",
+          "text",
+          "look",
+          "layout",
+          "logo",
+          "music",
+          "intro",
+          "outro"
+         ],
+         "type": "string"
+        },
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Parts"
+     }
+    },
+    "required": [
+     "clip_id",
+     "document"
+    ],
+    "title": "ApplyToDocument",
+    "type": "object"
+   },
    "AssetOut": {
     "properties": {
      "bpm": {
@@ -474,6 +540,144 @@
      }
     },
     "title": "Background",
+    "type": "object"
+   },
+   "BrandFontOut": {
+    "properties": {
+     "builtin": {
+      "title": "Builtin",
+      "type": "boolean"
+     },
+     "family": {
+      "title": "Family",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     }
+    },
+    "required": [
+     "key",
+     "family",
+     "builtin",
+     "url"
+    ],
+    "title": "BrandFontOut",
+    "type": "object"
+   },
+   "BrandKitIn": {
+    "properties": {
+     "colors": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 8,
+      "title": "Colors",
+      "type": "array"
+     },
+     "fonts": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 4,
+      "title": "Fonts",
+      "type": "array"
+     }
+    },
+    "title": "BrandKitIn",
+    "type": "object"
+   },
+   "BrandKitOut": {
+    "properties": {
+     "colors": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Colors",
+      "type": "array"
+     },
+     "fonts": {
+      "items": {
+       "$ref": "#/components/schemas/BrandFontOut"
+      },
+      "title": "Fonts",
+      "type": "array"
+     },
+     "logo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/BrandLogoOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "colors",
+     "fonts",
+     "logo"
+    ],
+    "title": "BrandKitOut",
+    "type": "object"
+   },
+   "BrandLogoOut": {
+    "properties": {
+     "height": {
+      "title": "Height",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     },
+     "width": {
+      "title": "Width",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "url",
+     "width",
+     "height",
+     "name"
+    ],
+    "title": "BrandLogoOut",
+    "type": "object"
+   },
+   "BrandUse": {
+    "properties": {
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "project_id": {
+      "title": "Project Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "project_id",
+     "key"
+    ],
+    "title": "BrandUse",
     "type": "object"
    },
    "BuiltinSound": {
@@ -1313,6 +1517,28 @@
     "title": "CaptionsTrack",
     "type": "object"
    },
+   "CardIn": {
+    "properties": {
+     "duration": {
+      "default": 2.0,
+      "maximum": 6.0,
+      "minimum": 0.5,
+      "title": "Duration",
+      "type": "number"
+     },
+     "text": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "CardIn",
+    "type": "object"
+   },
    "Chapter": {
     "properties": {
      "end": {
@@ -1837,6 +2063,53 @@
     "title": "ClipOut",
     "type": "object"
    },
+   "CoverRequest": {
+    "properties": {
+     "document": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document"
+     },
+     "hide_captions": {
+      "default": true,
+      "title": "Hide Captions",
+      "type": "boolean"
+     },
+     "preset": {
+      "default": "own",
+      "enum": [
+       "own",
+       "vertical",
+       "square",
+       "portrait",
+       "landscape"
+      ],
+      "title": "Preset",
+      "type": "string"
+     },
+     "t": {
+      "default": 0.0,
+      "minimum": 0.0,
+      "title": "T",
+      "type": "number"
+     },
+     "title": {
+      "default": "",
+      "maxLength": 120,
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "title": "CoverRequest",
+    "type": "object"
+   },
    "CreateProjectRequest": {
     "properties": {
      "options": {
@@ -2012,6 +2285,26 @@
      "document"
     ],
     "title": "DocRequest",
+    "type": "object"
+   },
+   "DocumentOut": {
+    "properties": {
+     "document": {
+      "$ref": "#/components/schemas/TimelineDoc"
+     },
+     "parts": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Parts",
+      "type": "array"
+     }
+    },
+    "required": [
+     "document",
+     "parts"
+    ],
+    "title": "DocumentOut",
     "type": "object"
    },
    "Duck": {
@@ -2209,6 +2502,373 @@
      "lift"
     ],
     "title": "EmphasisSpot",
+    "type": "object"
+   },
+   "EstimateOut": {
+    "properties": {
+     "bytes": {
+      "title": "Bytes",
+      "type": "integer"
+     },
+     "encoder": {
+      "title": "Encoder",
+      "type": "string"
+     },
+     "fps": {
+      "title": "Fps",
+      "type": "number"
+     },
+     "height": {
+      "title": "Height",
+      "type": "integer"
+     },
+     "measured": {
+      "title": "Measured",
+      "type": "boolean"
+     },
+     "seconds": {
+      "title": "Seconds",
+      "type": "number"
+     },
+     "width": {
+      "title": "Width",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "seconds",
+     "bytes",
+     "measured",
+     "width",
+     "height",
+     "fps",
+     "encoder"
+    ],
+    "title": "EstimateOut",
+    "type": "object"
+   },
+   "ExportAllRequest": {
+    "properties": {
+     "fps": {
+      "default": "source",
+      "enum": [
+       "source",
+       "30",
+       "60"
+      ],
+      "title": "Fps",
+      "type": "string"
+     },
+     "preset": {
+      "default": "own",
+      "enum": [
+       "own",
+       "vertical",
+       "square",
+       "portrait",
+       "landscape"
+      ],
+      "title": "Preset",
+      "type": "string"
+     },
+     "quality": {
+      "default": "standard",
+      "enum": [
+       "draft",
+       "standard",
+       "high"
+      ],
+      "title": "Quality",
+      "type": "string"
+     }
+    },
+    "title": "ExportAllRequest",
+    "type": "object"
+   },
+   "ExportOut": {
+    "properties": {
+     "clip_id": {
+      "title": "Clip Id",
+      "type": "integer"
+     },
+     "clip_title": {
+      "title": "Clip Title",
+      "type": "string"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "current": {
+      "default": false,
+      "title": "Current",
+      "type": "boolean"
+     },
+     "download_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Download Url"
+     },
+     "duration": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Duration"
+     },
+     "encoder": {
+      "default": "",
+      "title": "Encoder",
+      "type": "string"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/FriendlyError"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "eta_seconds": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Eta Seconds"
+     },
+     "file_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "File Url"
+     },
+     "finished_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Finished At"
+     },
+     "fps": {
+      "title": "Fps",
+      "type": "string"
+     },
+     "height": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Height"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "kind": {
+      "title": "Kind",
+      "type": "string"
+     },
+     "poster_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Poster Url"
+     },
+     "preset": {
+      "title": "Preset",
+      "type": "string"
+     },
+     "preset_label": {
+      "title": "Preset Label",
+      "type": "string"
+     },
+     "progress": {
+      "title": "Progress",
+      "type": "number"
+     },
+     "project_id": {
+      "title": "Project Id",
+      "type": "integer"
+     },
+     "quality": {
+      "title": "Quality",
+      "type": "string"
+     },
+     "size_bytes": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Size Bytes"
+     },
+     "srt_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Srt Url"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     },
+     "timings": {
+      "additionalProperties": {
+       "type": "number"
+      },
+      "title": "Timings",
+      "type": "object"
+     },
+     "version": {
+      "title": "Version",
+      "type": "integer"
+     },
+     "width": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Width"
+     }
+    },
+    "required": [
+     "id",
+     "clip_id",
+     "project_id",
+     "clip_title",
+     "kind",
+     "preset",
+     "preset_label",
+     "quality",
+     "fps",
+     "version",
+     "status",
+     "progress",
+     "eta_seconds",
+     "width",
+     "height",
+     "size_bytes",
+     "duration",
+     "encoder",
+     "timings",
+     "error",
+     "created_at",
+     "started_at",
+     "finished_at",
+     "file_url",
+     "download_url",
+     "srt_url",
+     "poster_url",
+     "current"
+    ],
+    "title": "ExportOut",
+    "type": "object"
+   },
+   "ExportRequest": {
+    "properties": {
+     "document": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document"
+     },
+     "fps": {
+      "default": "source",
+      "enum": [
+       "source",
+       "30",
+       "60"
+      ],
+      "title": "Fps",
+      "type": "string"
+     },
+     "preset": {
+      "default": "own",
+      "enum": [
+       "own",
+       "vertical",
+       "square",
+       "portrait",
+       "landscape"
+      ],
+      "title": "Preset",
+      "type": "string"
+     },
+     "quality": {
+      "default": "standard",
+      "enum": [
+       "draft",
+       "standard",
+       "high"
+      ],
+      "title": "Quality",
+      "type": "string"
+     }
+    },
+    "title": "ExportRequest",
     "type": "object"
    },
    "FillerOut": {
@@ -3517,6 +4177,30 @@
     "title": "Pip",
     "type": "object"
    },
+   "PreviewRequest": {
+    "properties": {
+     "document": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document"
+     },
+     "start": {
+      "default": 0.0,
+      "minimum": 0.0,
+      "title": "Start",
+      "type": "number"
+     }
+    },
+    "title": "PreviewRequest",
+    "type": "object"
+   },
    "ProgressItem": {
     "additionalProperties": false,
     "description": "A thin bar along the top or bottom edge that fills from left to right while the item shows.",
@@ -3608,6 +4292,127 @@
      "duration"
     ],
     "title": "ProgressItem",
+    "type": "object"
+   },
+   "ProjectApply": {
+    "properties": {
+     "clip_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Clip Id"
+     },
+     "document": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document"
+     },
+     "parts": {
+      "items": {
+       "enum": [
+        "captions",
+        "text",
+        "look",
+        "layout",
+        "logo",
+        "music",
+        "intro",
+        "outro"
+       ],
+       "type": "string"
+      },
+      "minItems": 1,
+      "title": "Parts",
+      "type": "array"
+     },
+     "preview": {
+      "default": false,
+      "title": "Preview",
+      "type": "boolean"
+     },
+     "source": {
+      "enum": [
+       "clip",
+       "template",
+       "brand"
+      ],
+      "title": "Source",
+      "type": "string"
+     },
+     "template_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Template Id"
+     }
+    },
+    "required": [
+     "source",
+     "parts"
+    ],
+    "title": "ProjectApply",
+    "type": "object"
+   },
+   "ProjectApplyOut": {
+    "properties": {
+     "changed": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Changed",
+      "type": "array"
+     },
+     "clips": {
+      "title": "Clips",
+      "type": "integer"
+     },
+     "part_labels": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Part Labels",
+      "type": "array"
+     },
+     "parts": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Parts",
+      "type": "array"
+     },
+     "previews": {
+      "items": {
+       "$ref": "#/components/schemas/ApplyPreview"
+      },
+      "title": "Previews",
+      "type": "array"
+     }
+    },
+    "required": [
+     "parts",
+     "part_labels",
+     "clips",
+     "changed",
+     "previews"
+    ],
+    "title": "ProjectApplyOut",
     "type": "object"
    },
    "ProjectDetail": {
@@ -5102,6 +5907,142 @@
     "title": "TargetLength",
     "type": "object"
    },
+   "TemplateCreate": {
+    "properties": {
+     "clip_id": {
+      "title": "Clip Id",
+      "type": "integer"
+     },
+     "document": {
+      "anyOf": [
+       {
+        "additionalProperties": true,
+        "type": "object"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Document"
+     },
+     "intro": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CardIn"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "name": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "outro": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CardIn"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "parts": {
+      "items": {
+       "enum": [
+        "captions",
+        "text",
+        "look",
+        "layout",
+        "logo",
+        "music",
+        "intro",
+        "outro"
+       ],
+       "type": "string"
+      },
+      "minItems": 1,
+      "title": "Parts",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "clip_id",
+     "parts"
+    ],
+    "title": "TemplateCreate",
+    "type": "object"
+   },
+   "TemplateOut": {
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "fragment": {
+      "additionalProperties": true,
+      "title": "Fragment",
+      "type": "object"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "part_labels": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Part Labels",
+      "type": "array"
+     },
+     "parts": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Parts",
+      "type": "array"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "parts",
+     "part_labels",
+     "fragment",
+     "created_at",
+     "updated_at"
+    ],
+    "title": "TemplateOut",
+    "type": "object"
+   },
+   "TemplateRename": {
+    "properties": {
+     "name": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name"
+    ],
+    "title": "TemplateRename",
+    "type": "object"
+   },
    "TextBox": {
     "additionalProperties": false,
     "description": "A box behind the whole text block, with padding and rounded corners. `tail` adds a callout pointer.",
@@ -6486,6 +7427,218 @@
     ]
    }
   },
+  "/api/brand-kit": {
+   "get": {
+    "operationId": "get_brand_kit_api_brand_kit_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BrandKitOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Brand Kit",
+    "tags": [
+     "templates"
+    ]
+   },
+   "put": {
+    "description": "Set the colors, and the fonts (built-in ones by id, imported ones by the key the brand kit gave them).",
+    "operationId": "put_brand_kit_api_brand_kit_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BrandKitIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BrandKitOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Brand Kit",
+    "tags": [
+     "templates"
+    ]
+   }
+  },
+  "/api/brand-kit/font": {
+   "post": {
+    "description": "Import a font (TTF or OTF) into the brand kit (the raw file as the request body).",
+    "operationId": "add_brand_font_api_brand_kit_font_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "filename",
+      "required": true,
+      "schema": {
+       "maxLength": 300,
+       "title": "Filename",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BrandKitOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Brand Font",
+    "tags": [
+     "templates"
+    ]
+   }
+  },
+  "/api/brand-kit/logo": {
+   "delete": {
+    "operationId": "remove_brand_logo_api_brand_kit_logo_delete",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BrandKitOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Remove Brand Logo",
+    "tags": [
+     "templates"
+    ]
+   },
+   "post": {
+    "description": "Set the logo (PNG, JPEG or WebP; a PNG with a see-through background looks best).",
+    "operationId": "set_brand_logo_api_brand_kit_logo_post",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "filename",
+      "required": true,
+      "schema": {
+       "maxLength": 300,
+       "title": "Filename",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BrandKitOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Brand Logo",
+    "tags": [
+     "templates"
+    ]
+   }
+  },
+  "/api/brand-kit/use": {
+   "post": {
+    "description": "Import the logo or a brand font into a project, to use there (the same file twice is kept once).\nAnswers like POST /assets does.",
+    "operationId": "use_brand_file_api_brand_kit_use_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/BrandUse"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "additionalProperties": true,
+         "title": "Response Use Brand File Api Brand Kit Use Post",
+         "type": "object"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Use Brand File",
+    "tags": [
+     "templates"
+    ]
+   }
+  },
   "/api/caption-looks": {
    "get": {
     "description": "Caption looks the user saved, to use on any clip.",
@@ -6844,6 +7997,100 @@
     ]
    }
   },
+  "/api/clips/{clip_id}/captions.srt": {
+   "get": {
+    "description": "The captions of the saved edit as an .srt file, on the clip's own time (also across cuts).",
+    "operationId": "captions_srt_api_clips__clip_id__captions_srt_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Captions Srt",
+    "tags": [
+     "exports"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/cover": {
+   "post": {
+    "description": "A cover picture: the frame at `t` as the export draws it, optionally with a title on it.",
+    "operationId": "make_cover_api_clips__clip_id__cover_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CoverRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Make Cover",
+    "tags": [
+     "exports"
+    ]
+   }
+  },
   "/api/clips/{clip_id}/download": {
    "get": {
     "operationId": "download_clip_api_clips__clip_id__download_get",
@@ -6944,6 +8191,159 @@
     "summary": "Emphasis",
     "tags": [
      "clips"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/export": {
+   "post": {
+    "description": "Queue an export of the clip with a preset. It runs in the background; follow it with /exports/{id}/events.",
+    "operationId": "start_export_api_clips__clip_id__export_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Start Export",
+    "tags": [
+     "exports"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/export-estimate": {
+   "post": {
+    "description": "How long the export will take on this computer and how big the file will be.",
+    "operationId": "export_estimate_api_clips__clip_id__export_estimate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExportRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/EstimateOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export Estimate",
+    "tags": [
+     "exports"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/exports": {
+   "get": {
+    "description": "The clip's exports, newest first: the versions you can download, and any still in the queue.",
+    "operationId": "clip_exports_api_clips__clip_id__exports_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ExportOut"
+         },
+         "title": "Response Clip Exports Api Clips  Clip Id  Exports Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Clip Exports",
+    "tags": [
+     "exports"
     ]
    }
   },
@@ -7305,6 +8705,59 @@
     "summary": "Original Settings",
     "tags": [
      "clips"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/preview-render": {
+   "post": {
+    "description": "The next five seconds from `start`, small and fast, made by the real export pipeline.",
+    "operationId": "preview_render_api_clips__clip_id__preview_render_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PreviewRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Preview Render",
+    "tags": [
+     "exports"
     ]
    }
   },
@@ -7795,6 +9248,276 @@
     "summary": "Emoji File",
     "tags": [
      "assets"
+    ]
+   }
+  },
+  "/api/exports": {
+   "get": {
+    "operationId": "export_queue_api_exports_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ExportOut"
+         },
+         "title": "Response Export Queue Api Exports Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Export Queue",
+    "tags": [
+     "exports"
+    ]
+   }
+  },
+  "/api/exports/events": {
+   "get": {
+    "description": "Server-sent events: the queue (as GET /exports gives it) whenever it changes.",
+    "operationId": "export_queue_events_api_exports_events_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Export Queue Events",
+    "tags": [
+     "exports"
+    ]
+   }
+  },
+  "/api/exports/{export_id}": {
+   "delete": {
+    "description": "Delete an older version (the newest one is the clip's file, so it stays).",
+    "operationId": "delete_export_api_exports__export_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "export_id",
+      "required": true,
+      "schema": {
+       "title": "Export Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ExportOut"
+         },
+         "title": "Response Delete Export Api Exports  Export Id  Delete",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Export",
+    "tags": [
+     "exports"
+    ]
+   },
+   "get": {
+    "operationId": "get_export_api_exports__export_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "export_id",
+      "required": true,
+      "schema": {
+       "title": "Export Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Export",
+    "tags": [
+     "exports"
+    ]
+   }
+  },
+  "/api/exports/{export_id}/cancel": {
+   "post": {
+    "operationId": "cancel_export_api_exports__export_id__cancel_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "export_id",
+      "required": true,
+      "schema": {
+       "title": "Export Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Cancel Export",
+    "tags": [
+     "exports"
+    ]
+   }
+  },
+  "/api/exports/{export_id}/download": {
+   "get": {
+    "operationId": "download_export_api_exports__export_id__download_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "export_id",
+      "required": true,
+      "schema": {
+       "title": "Export Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "kind",
+      "required": false,
+      "schema": {
+       "default": "mp4",
+       "enum": [
+        "mp4",
+        "srt",
+        "jpg"
+       ],
+       "title": "Kind",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Download Export",
+    "tags": [
+     "exports"
+    ]
+   }
+  },
+  "/api/exports/{export_id}/events": {
+   "get": {
+    "description": "Server-sent events: the export's status and progress whenever they change, until it's finished.",
+    "operationId": "export_events_api_exports__export_id__events_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "export_id",
+      "required": true,
+      "schema": {
+       "title": "Export Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export Events",
+    "tags": [
+     "exports"
     ]
    }
   },
@@ -8307,6 +10030,59 @@
     ]
    }
   },
+  "/api/projects/{project_id}/apply": {
+   "post": {
+    "description": "Apply captions, look, layout, logo or a template to every clip of a project. With `preview`, nothing changes:\npictures of three of the clips with the change are made first. Each changed clip gets a restore point.",
+    "operationId": "apply_to_all_api_projects__project_id__apply_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProjectApply"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProjectApplyOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Apply To All",
+    "tags": [
+     "templates"
+    ]
+   }
+  },
   "/api/projects/{project_id}/cancel": {
    "post": {
     "operationId": "cancel_project_api_projects__project_id__cancel_post",
@@ -8440,6 +10216,63 @@
     "summary": "Project Events",
     "tags": [
      "projects"
+    ]
+   }
+  },
+  "/api/projects/{project_id}/export-all": {
+   "post": {
+    "description": "Queue an export of every clip in the project (with a restore point each), best clip first.",
+    "operationId": "export_all_api_projects__project_id__export_all_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExportAllRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/ExportOut"
+         },
+         "title": "Response Export All Api Projects  Project Id  Export All Post",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export All",
+    "tags": [
+     "exports"
     ]
    }
   },
@@ -8955,6 +10788,46 @@
     ]
    }
   },
+  "/api/shared/{file}": {
+   "get": {
+    "operationId": "shared_file_api_shared__file__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "file",
+      "required": true,
+      "schema": {
+       "title": "File",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Shared File",
+    "tags": [
+     "templates"
+    ]
+   }
+  },
   "/api/sounds": {
    "get": {
     "description": "The built-in sound effects (made on first run; see services/sounds.py).",
@@ -9081,6 +10954,220 @@
     "summary": "Storage Cleanup",
     "tags": [
      "settings"
+    ]
+   }
+  },
+  "/api/templates": {
+   "get": {
+    "operationId": "list_templates_api_templates_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TemplateOut"
+         },
+         "title": "Response List Templates Api Templates Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Templates",
+    "tags": [
+     "templates"
+    ]
+   },
+   "post": {
+    "description": "Save the chosen parts of a clip's style as a template, to use on any clip of any project.",
+    "operationId": "create_template_api_templates_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TemplateCreate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TemplateOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Create Template",
+    "tags": [
+     "templates"
+    ]
+   }
+  },
+  "/api/templates/{template_id}": {
+   "delete": {
+    "operationId": "delete_template_api_templates__template_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "template_id",
+      "required": true,
+      "schema": {
+       "title": "Template Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/TemplateOut"
+         },
+         "title": "Response Delete Template Api Templates  Template Id  Delete",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Template",
+    "tags": [
+     "templates"
+    ]
+   },
+   "put": {
+    "operationId": "rename_template_api_templates__template_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "template_id",
+      "required": true,
+      "schema": {
+       "title": "Template Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TemplateRename"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TemplateOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rename Template",
+    "tags": [
+     "templates"
+    ]
+   }
+  },
+  "/api/templates/{template_id}/apply": {
+   "post": {
+    "description": "The edit with the template's style. Nothing is saved: the editor puts it in as one step you can undo.",
+    "operationId": "apply_template_api_templates__template_id__apply_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "template_id",
+      "required": true,
+      "schema": {
+       "title": "Template Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ApplyToDocument"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DocumentOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Apply Template",
+    "tags": [
+     "templates"
     ]
    }
   },

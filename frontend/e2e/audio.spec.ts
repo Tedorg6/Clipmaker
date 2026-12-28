@@ -2,7 +2,7 @@
 // voice with its sample, Detach audio, and an export that keeps all of it.
 import { expect, test } from "@playwright/test";
 import { join } from "node:path";
-import { expectAccessible, MEDIA, waitForAllClips, waitForClips, watchForErrors } from "./helpers";
+import { expectAccessible, exportClip, MEDIA, waitForAllClips, waitForClips, watchForErrors } from "./helpers";
 
 test("music, sound effects, fades, quieter under speech, clean voice and detach", async ({ page, request }) => {
   const errors = watchForErrors(page);
@@ -80,7 +80,6 @@ test("music, sound effects, fades, quieter under speech, clean voice and detach"
   expect(doc.tracks.find((t: { role?: string }) => t.role === "effects").items).toHaveLength(1);
   expect(doc.voice.clean).toBe(0.6);
 
-  await page.getByRole("button", { name: "Export clip" }).click();
-  await expect(page.getByText("Exported. The clip is ready to download.")).toBeVisible({ timeout: 180_000 });
+  await exportClip(page);
   expect(errors).toEqual([]);
 });

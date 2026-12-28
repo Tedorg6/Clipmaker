@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, toFriendly, type ClipOut, type FriendlyError, type ProjectDetail } from "../api/client";
 import ClipCard from "../components/ClipCard";
 import ProgressStrip from "../components/ProgressStrip";
-import { Check, Circle, Download, Plus } from "lucide-react";
+import { Check, Circle, Download, Film, Plus } from "lucide-react";
+import ExportAllDialog from "../components/ExportAllDialog";
 import RefindPanel from "../components/RefindPanel";
 import { AnchorButton, Button, Panel, Dialog, EmptyState, ErrorPanel, LinkButton, Notice, ProgressBar, Segmented, Spinner, toast } from "../ui";
 import { formatDuration, formatEta } from "../format";
@@ -190,6 +191,7 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
   const [toDelete, setToDelete] = useState<number[] | null>(null);
   const confirmDelete = toDelete !== null;
   const [busy, setBusy] = useState(false);
+  const [exportAll, setExportAll] = useState(false);
   const working = isWorking(project);
   const job = project.job;
 
@@ -253,9 +255,15 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
               Download all
             </AnchorButton>
           )}
+          {done.length > 1 && project.has_source && (
+            <Button onClick={() => setExportAll(true)} icon={Film}>
+              Export all
+            </Button>
+          )}
           <Button onClick={findMore} busy={busy && !confirmDelete} disabled={working || !project.has_source} icon={Plus}>
             Find more clips
           </Button>
+          <ExportAllDialog open={exportAll} onClose={() => setExportAll(false)} projectId={project.id} count={done.length} />
         </div>
         </div>
         {project.has_transcript && (

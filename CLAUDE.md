@@ -391,6 +391,67 @@ The user said "just go" to every recommended answer, so these are decided:
   output, every route), `studio/layers.test.ts` ("smart tools"), and `e2e/smart.spec.ts` (the drawer end
   to end, then preview against export for key words in bold and karaoke, and the jump-cut zoom).
 
+## Exports, templates and brand kit (brief sections 5.6 and 5.7, milestone 12)
+
+- **Where:** `pipeline/exports.py` (presets, sizes, frame rates, estimates, the queue, running one export,
+  preview, cover or still), `api/exports.py` (routes `POST /api/clips/{id}/export`, `/export-estimate`,
+  `/preview-render`, `/cover`, `GET /api/clips/{id}/exports` and `/captions.srt`, `GET /api/exports`,
+  `/api/exports/events` (the queue as server-sent events), `GET /api/exports/{id}`, `/events`, `/download`,
+  `POST /cancel`, `DELETE`, and `POST /api/projects/{id}/export-all`), `timeline/templates.py` (a style
+  `Fragment`: extract, only, apply), `api/templates.py` (templates CRUD, `POST /api/templates/{id}/apply`,
+  `POST /api/projects/{id}/apply`, the brand kit routes and `GET /api/shared/{file}`), `services/brand.py`
+  (the brand kit and the shared folder). Frontend: `studio/ExportPanel.tsx`, `studio/QuickPreview.tsx`,
+  `studio/TemplatesDrawer.tsx`, `studio/brand.tsx`, `components/ExportQueue.tsx` (top bar and the
+  "Exported" toast), `components/ExportAllDialog.tsx`, `components/BrandKit.tsx`, `hooks/useExports.ts`
+  (one EventSource on `/api/exports/events` shared by everything), `hooks/useBrandKit.ts`,
+  `studio/export-helpers.ts` (pure helpers, tested alone).
+- **The queue:** the `exports` table (db migration 3) holds the document being exported, so editing goes on.
+  The worker has two more lanes: `export` (one at a time) and quick jobs (`preview`, `cover`, `still`), so a
+  quick preview never waits for a long export. Work happens in `pdir/exports/.work/<id>` (removed after, and
+  when the worker starts). An export is a new `version`; its files are `exports/clip<id>/<title> v<n>.mp4`
+  with `.srt` and `.jpg`; the newest becomes the clip's file (`clips.output_path`), and that one can't be
+  deleted. Each export first saves a restore point with reason `export`. On a restart, cut-off exports start
+  again; previews, covers and stills fail as `interrupted`. Only the newest preview, cover and still of a
+  clip are kept.
+- **Quality:** Draft is 720 on the short side with x264 `veryfast` CRF 23 (`DRAFT_X264`); Standard is the
+  first brief's settings; High is x264 `slow` CRF 17 with 256k sound. A working hardware encoder goes first
+  for Draft and Standard (x264 behind it if it fails). The picture is drawn at canvas size and scaled at the
+  very end, so Draft and the quick preview (540 on the short side, `ultrafast`) are the export, smaller.
+- **Estimates:** seconds = `speed_factor("export-<quality>")` (or the clip renders' speed times
+  `QUALITY_COST`, or `FIRST_GUESS_SPEED`) × the work (duration × pixels × fps against 1080 × 1920 at 30).
+  Size from the median bits per pixel of the last seven exports of that quality (`export_sizes` setting).
+  `measured` only once both are from this computer.
+- **Part of an edit (quick preview, cover, still):** the compiler's `Encoder.window` keeps only that part
+  (`-ss` and `-t` on the output). To keep it fast and exact: `_skip` trims whole frames off the start of each
+  piece (keeping its last two, not with transitions); frames are dropped by `select` before framing; picture
+  layers over before the window are left out and the rest are trimmed to two frames before it; the gradient
+  text masks start two frames before it with the same frame times (`setpts=PTS+N`). Multi-piece edits
+  without transitions are put on the frame grid and back (`settb=1/fps[,setpts=PTS+dropped],settb=AVTB`), because the
+  `ass` filter truncates to milliseconds and 1/30 rounds differently in different time bases.
+  `tests/test_exports.py` checks that a part is frame for frame the whole export, lossless, at three starts.
+  On the heavy test clip a quick preview takes about 15 s; gradient text is the slow layer (32 rotated bands
+  blended at full size, about 84 ms a frame while it shows).
+- **Templates:** a `Fragment` holds the parts (captions, text, look, layout, logo, music, intro, outro) and
+  the assets they name. Saving turns imported fonts and the logo into shared files (`to_shared`: content-
+  addressed `data/shared/<sha256>.<ext>`, named `shared:<file>` in the fragment); using one imports them into
+  the project once (`localize`, same file, same asset). A text style keeps each layer's own size and width.
+  The logo is an `ImageItem` with id `logo` on track `logo-track`, replaced, never doubled. Cards are on
+  `cards-track` (ids `card-intro`, `card-outro`).
+- **Apply to all:** source clip, template or brand kit (logo, and captions in the brand's first font and
+  color). `preview` queues `still` exports of the first three other clips with the change and changes
+  nothing; applying saves each changed clip with a restore point (`before apply`), in one transaction.
+- **Brand kit:** the `brand_kit` setting (colors, up to 8; fonts, up to 4, built-in by id or shared; logo).
+  Fonts go through the safe font parser and pictures through `clean_image` before they're kept; files
+  removed by hand are dropped from the kit. The editor's color pickers put brand colors first
+  (`useBrandSwatches`) and font lists start with a "My brand" group (`BrandFontGroup`, `brand:` values
+  import the font into the project first).
+- **Dialogs** (`ui/Dialog.tsx`) keep the title and buttons in view and scroll only the middle on a short
+  screen. The quick preview sits inside the preview area: `quickWidth` in `Preview.tsx` sizes it to the
+  height there, and below 190 px wide its title moves under the picture.
+- **Tests:** `tests/test_exports.py`, `tests/test_templates.py`, `studio/export-helpers.test.ts`, and
+  `e2e/export.spec.ts` (Ctrl+E, an export while editing, the version, the quick preview, a template, Apply to
+  all with its three pictures, a brand color in a picker, Export all).
+
 ## Rules (from the brief, section 16)
 
 - Working software over impressive code. No placeholders, fake data, TODO stubs or buttons that do

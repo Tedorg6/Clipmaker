@@ -47,6 +47,14 @@ class CompileError(ValueError):
 class Encoder:
     video: list[str]  # codec arguments, e.g. ["-c:v", "libx264", "-preset", "medium", "-crf", "20"]
     audio_bitrate: str = config.AUDIO_BITRATE
+    # Set: the finished picture is scaled to this size as the very last step (Draft exports, quick previews),
+    # so everything on it is drawn exactly as in the full-size export first.
+    scale: Optional[tuple[int, int]] = None
+    # Set: only this part of the finished video, from `start` for `length` seconds (quick previews). The
+    # whole edit is still worked out from its beginning, so what you see is what the export will be.
+    window: Optional[tuple[float, float]] = None
+    # The one frame at the start of `window` as a picture (cover images): no sound, `video` is ignored.
+    still: bool = False
 
 
 @dataclass(frozen=True)
@@ -463,6 +471,7 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
         raise CompileError("this version can't export " + ", ".join(missing) + " yet")
     items = doc.main().items
     duration = doc.duration
+    dropped = 0  # frames left out at the start of pieces (an export of only part of the video)
     resample = _needs_resample(doc, ctx)
     fps = doc.canvas.fps
     inputs: list[str] = []
@@ -510,7 +519,9 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
             effects_on = effects.jump_effects(doc.jump_zoom, n, [e for e in it.effects if e.enabled])
             styled = grade.changes_anything(it.look.id if it.look else None, it.look.strength if it.look else 0, it.adjust) or effects_on
             done = f"[v{tag}]" if not styled else f"[vr{tag}]"
-            framed_out = done if not resample else f"[f{tag}]"
+            skip = _skip(it, encoder.window, fps, items)  # whole frames
+            piece_out = done if skip <= 0 else f"[pw{tag}]"
+            framed_out = piece_out if not resample else f"[f{tag}]"
             src_fps = min(media.fps or 30.0, float(config.MAX_FPS))
             if it.reverse:
                 # Turned around a few seconds at a time (each part from its own input), last part first: the
@@ -529,6 +540,11 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
                 hold = ["trim=end_frame=1", f"loop=loop={max(1, math.ceil(src_len * src_fps))}:size=1:start=0",
                         f"setpts=N/({src_fps:.6g}*TB)"]
                 steps = [*pre, *(hold if it.freeze else [])]
+                early = (skip - 3) / fps * it.speed  # in the file's own time, a few frames before the part wanted
+                if skip > 0 and not it.freeze and early > 0.5:
+                    # Frames well before the part wanted are dropped before framing, the slowest step. The first
+                    # frame stays, so the piece starts at the same time and every later frame keeps its own.
+                    steps.insert(0, f"select='eq(n,0)+gte(t,{early:.6f})'")
                 label = f"[{k}:v:0]"
                 if steps:
                     chains.append(f"[{k}:v:0]{','.join(steps)}[pre{tag}]")
@@ -538,7 +554,13 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
                 speed = f"setpts=(PTS-STARTPTS)/{it.speed:.6g}," if abs(it.speed - 1) > 1e-6 else "setpts=PTS-STARTPTS,"
                 # Clone the last frame if the file runs short, then cut to the exact length: joins stay in time.
                 chains.append(f"[f{tag}]{speed}fps={fps:.6g},format=yuv420p,tpad=stop_mode=clone:stop=-1,"
-                              f"trim=end={length:.6f},setpts=PTS-STARTPTS{done}")
+                              f"trim=end={length:.6f},setpts=PTS-STARTPTS{piece_out}")
+            if skip > 0:
+                # Only part of the video is wanted (a quick preview, a cover): the frames before it are dropped here,
+                # so the look, effects, motion and overlays never work on them. Timestamps are kept as they are, so
+                # those still see the piece's own clock.
+                chains.append(f"{piece_out}trim=start={(skip - 0.5) / fps:.6f}{done}")
+                dropped += skip
             if styled:
                 # Look, adjustments and effects work on planar RGB (straight from YUV: packed RGB would take another
                 # path through swscale and come out a little different), then back to YUV.
@@ -558,7 +580,12 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
             moved = mx.piece_motion(it, doc, tag, f"[v{tag}]", f"[vm{tag}]", files, fps,
                                     lambda inp, t: _background(t, inp, fr))
             chains += moved
-            video_labels.append(f"[vm{tag}]" if moved else f"[v{tag}]")
+            last = f"[vm{tag}]" if moved else f"[v{tag}]"
+            if skip > 0 and len(items) > 1:
+                # Joining needs every piece to start at 0; the frames dropped are put back after the join.
+                chains.append(f"{last}setpts=PTS-STARTPTS[vs{tag}]")
+                last = f"[vs{tag}]"
+            video_labels.append(last)
 
         silent = main_muted or it.muted or not media.has_audio or it.freeze
         if silent:
@@ -655,6 +682,14 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
     chains.append(f"{voice}{loudnorm(measured)}[aout]")
 
     video = join(video_labels, "v")
+    if len(items) > 1 and not any(i.transition_out for i in items):
+        # Joined end to end, frame times come out in microseconds added up piece by piece, which can be a
+        # microsecond off the frame's own time; text layers are drawn by the millisecond, so one would now and
+        # then be drawn a millisecond early. Snap them to whole frames (putting back any frames dropped at the
+        # start, in whole frames too), then back to microseconds.
+        back = f",setpts=PTS+{dropped}" if dropped else ""
+        chains.append(f"{video}settb=expr=1/{fps:.6g}{back},settb=expr=AVTB[vgrid]")
+        video = "[vgrid]"
     font_files: set[Path] = set()
     fontsdir = filter_path(ctx.fonts_dir)
     try:
@@ -664,13 +699,23 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
     files.update(layers.files)
     font_files |= layers.fonts
     W, H = doc.canvas.width, doc.canvas.height
+    # Only part of the video wanted (a quick preview, a cover): a picture over before then is left out, and one
+    # still showing starts a couple of frames before it (its frames keep their times, so it looks the same).
+    w0 = encoder.window[0] if encoder.window else 0.0
+    from_t = w0 - 2.0 / fps if w0 > 0 else None
+
+    def gone(mo) -> bool:
+        return w0 > 0 and mo.end <= w0
+
     for k, ps in enumerate(layers.passes):
         out = f"ov{k}"
+        if isinstance(ps, overlay_export.PicturePass) and gone(ps.pic.mo):
+            continue
         if isinstance(ps, overlay_export.AssPass):
             chains.append(f"{video}ass=filename={ps.name}:fontsdir={fontsdir}[{out}]")
         elif isinstance(ps, overlay_export.PicturePass):
             n = add_picture(ps.pic.file, ps.pic.mo.end - ps.pic.mo.start + 0.1)
-            chains += overlay_export.picture_chain(ps.pic, f"[{n}:v:0]", out, video, fps, files)
+            chains += overlay_export.picture_chain(ps.pic, f"[{n}:v:0]", out, video, fps, files, from_t)
         elif isinstance(ps, overlay_export.VideoPass):
             it = ps.item
             media = ctx.media[it.asset_id]
@@ -680,7 +725,10 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
         else:
             # A gradient fill: the bands and the letters are drawn on black, then the bands are painted
             # onto the picture through the letters.
-            src = f"color=c=black:s={W}x{H}:r={fps:.6g}:d={duration:.6f}"
+            # Its frames carry the same times as in a full export; a part-export starts them a couple of frames
+            # before the part (drawing the letters for frames nobody sees is most of the cost).
+            g0 = max(0, int(w0 * fps) - 2) if w0 > 0 else 0
+            src = f"color=c=black:s={W}x{H}:r={fps:.6g}:d={duration - g0 / fps:.6f}" + (f",setpts=PTS+{g0}" if g0 else "")
             chains.append(f"{src},ass=filename={ps.bands}:fontsdir={fontsdir},format=gbrp[gb{k}]")
             chains.append(f"{src},ass=filename={ps.mask}:fontsdir={fontsdir},format=gbrp[gm{k}]")
             chains.append(f"{video}format=gbrp[gv{k}]")
@@ -694,19 +742,44 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
         chains.append(f"{video}ass=filename=captions.ass:fontsdir={fontsdir}[capt]")
         video = "[capt]"
         for k, pic in enumerate(caption_pictures(doc, lay)):
+            if gone(pic.mo):
+                continue
             n = add_picture(pic.file, pic.mo.end - pic.mo.start + 0.1)
-            chains += overlay_export.picture_chain(pic, f"[{n}:v:0]", f"ce{k}", video, fps, files)
+            chains += overlay_export.picture_chain(pic, f"[{n}:v:0]", f"ce{k}", video, fps, files, from_t)
             video = f"[ce{k}]"
-    chains.append(f"{video}format=yuv420p[vout]")
+    scale = f"scale={encoder.scale[0]}:{encoder.scale[1]}:flags=bicubic," if encoder.scale else ""
+    if encoder.still:
+        chains.append(f"{video}{scale}format=yuvj420p[vout]")
+        chains.append("[aout]anullsink")  # the sound is worked out but goes nowhere (ffmpeg wants every output used)
+    else:
+        chains.append(f"{video}{scale}format=yuv420p[vout]")
 
     graph = ";\n".join(chains)
     files["graph.txt"] = graph + "\n"
+    start, length = encoder.window if encoder.window else (0.0, duration)
+    start = max(0.0, min(start, duration))
+    length = max(0.0, min(length, duration - start))
+    seek = ["-ss", _t(start)] if start > 0 else []
+    if encoder.still:
+        args = [*inputs, *_graph_arg(ctx), "-map", "[vout]", *seek, "-frames:v", "1", "-q:v", "2",
+                "-map_metadata", "-1", "-update", "1", output]
+        return Command(args=args, graph=graph, files=files, duration=length or 1 / fps, fonts=font_files)
     hdr = any(ctx.media[i.asset_id].is_hdr for i in items)
     color = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"] if hdr else []
     args = [*inputs, *_graph_arg(ctx), "-map", "[vout]", "-map", "[aout]", *encoder.video,
             "-c:a", "aac", "-b:a", encoder.audio_bitrate, "-ar", "48000", "-ac", "2",
-            "-pix_fmt", "yuv420p", *color, "-t", _t(duration), "-map_metadata", "-1", "-movflags", "+faststart", output]
-    return Command(args=args, graph=graph, files=files, duration=duration, fonts=font_files)
+            "-pix_fmt", "yuv420p", *color, *seek, "-t", _t(length), "-map_metadata", "-1", "-movflags", "+faststart", output]
+    return Command(args=args, graph=graph, files=files, duration=length, fonts=font_files)
+
+
+def _skip(it: VideoItem, window: Optional[tuple[float, float]], fps: float, items: list[VideoItem]) -> int:
+    """How many whole frames at the start of a piece an export of only `window` doesn't need. A piece keeps
+    its last two frames, so the join after it still knows where it ends. Not with transitions: those count
+    time from the first frame of the piece before them."""
+    if window is None or window[0] <= 0 or any(i.transition_out for i in items):
+        return 0
+    frames = math.floor((window[0] - it.start) * fps + 1e-6) - 1
+    return max(0, min(frames, math.floor(it.duration * fps + 1e-6) - 2))
 
 
 def _graph_arg(ctx: Context) -> list[str]:

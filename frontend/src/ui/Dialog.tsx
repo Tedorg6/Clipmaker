@@ -30,16 +30,17 @@ export function Dialog({
       onClose={onClose}
       onCancel={onClose}
       aria-labelledby={titleId}
-      className={`m-auto rounded-lg border border-line bg-panel p-0 text-paper shadow-float backdrop:bg-scrim ${
+      className={`m-auto max-h-[calc(100dvh-2rem)] overflow-hidden rounded-lg border border-line bg-panel p-0 text-paper shadow-float backdrop:bg-scrim ${
         wide ? "w-[min(94vw,40rem)]" : "w-[min(92vw,28rem)]"
       }`}
     >
-      <div className="p-6">
-        <h2 id={titleId} className="font-display text-xl font-semibold">
+      {/* The title and the buttons stay in view; only the middle scrolls when it's taller than the screen. */}
+      <div className="flex max-h-[calc(100dvh-2rem-2px)] flex-col py-6">
+        <h2 id={titleId} className="px-6 font-display text-xl font-semibold">
           {title}
         </h2>
-        <div className="mt-3 text-base text-muted">{children}</div>
-        <div className="mt-6 flex flex-wrap justify-end gap-3">{actions}</div>
+        <div className="mt-2 min-h-0 overflow-y-auto px-6 py-1 text-base text-muted">{children}</div>
+        <div className="mt-5 flex flex-wrap justify-end gap-3 px-6">{actions}</div>
       </div>
     </dialog>
   );

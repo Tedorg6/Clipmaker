@@ -8,6 +8,7 @@ import { formatClock } from "./geometry";
 import { Button, ColorPicker, IconButton, Segmented, Select, Slider, TextArea, Toggle } from "../ui";
 import type { Doc, ImageItem, OverlayItem, ProgressItem, ShapeItem, StickerItem, TextItem, TextStyle } from "./doc";
 import { useLibrary } from "./library";
+import { BRAND_FONT, BrandFontGroup, copyBrandFile } from "./brand";
 import { duplicateLayer, findLayer, fontAsset, layerLabel, MIN_LAYER, removeLayers, reorderLayer, SHAPES, STYLE_DEFAULT, updateLayer } from "./overlay-ops";
 import { Section } from "./panel-parts";
 import PlacementSection from "./PlacementSection";
@@ -50,7 +51,7 @@ export default function LayerPanel({ store, doc, item, fonts, animations, projec
         }
       >
         {locked && <p className="text-sm text-muted">This layer's track is locked. Unlock it on the timeline to change it.</p>}
-        {item.type === "text" && <TextContent item={item} set={set} end={end} fonts={fonts} libFonts={lib.fonts.map((f) => ({ id: f.id, family: f.family || f.name }))} doc={doc} store={store} />}
+        {item.type === "text" && <TextContent item={item} set={set} end={end} fonts={fonts} libFonts={lib.fonts.map((f) => ({ id: f.id, family: f.family || f.name }))} doc={doc} store={store} projectId={projectId} />}
         {item.type === "sticker" && <StickerContent item={item} set={set} end={end} />}
         {item.type === "image" && <ImageContent item={item} set={set} end={end} doc={doc} />}
         {item.type === "shape" && <ShapeContent item={item} set={set} end={end} />}
@@ -72,19 +73,22 @@ type Setter = <T extends OverlayItem>(label: string, recipe: (it: T) => void, ke
 
 // --- what it is ------------------------------------------------------------------------------------------
 
-function TextContent({ item, set, end, fonts, libFonts, doc, store }: {
-  item: TextItem; set: Setter; end: () => void; fonts: RegistryEntry[]; libFonts: { id: number; family: string }[]; doc: Doc; store: EditorStore;
+function TextContent({ item, set, end, fonts, libFonts, doc, store, projectId }: {
+  item: TextItem; set: Setter; end: () => void; fonts: RegistryEntry[]; libFonts: { id: number; family: string }[]; doc: Doc; store: EditorStore; projectId: number;
 }) {
   const st = item.style;
   const imported = Object.entries(doc.assets).filter(([, a]) => a.kind === "font");
+  const applyLibFont = (id: number, fam: string) =>
+    store.getState().edit("Changed the font", (d) => {
+      const key = fontAsset(d, id, fam);
+      updateLayer<TextItem>(d, item.id, (it) => void (it.style.font = key));
+    });
   const chooseFont = (value: string) => {
-    if (value.startsWith("lib:")) {
+    if (value.startsWith(BRAND_FONT)) {
+      void copyBrandFile(projectId, value.slice(BRAND_FONT.length)).then((f) => f && applyLibFont(f.id, f.family));
+    } else if (value.startsWith("lib:")) {
       const id = Number(value.slice(4));
-      const fam = libFonts.find((f) => f.id === id)?.family ?? "Imported font";
-      store.getState().edit("Changed the font", (d) => {
-        const key = fontAsset(d, id, fam);
-        updateLayer<TextItem>(d, item.id, (it) => void (it.style.font = key));
-      });
+      applyLibFont(id, libFonts.find((f) => f.id === id)?.family ?? "Imported font");
     } else set<TextItem>("Changed the font", (it) => void (it.style.font = value));
   };
   const current = imported.find(([k]) => k === st.font);
@@ -105,6 +109,7 @@ function TextContent({ item, set, end, fonts, libFonts, doc, store }: {
       <div>
         <label htmlFor={`font-${item.id}`} className="mb-1.5 block text-sm font-semibold">Font</label>
         <Select id={`font-${item.id}`} value={current ? `lib:${doc.assets[current[0]].libraryId}` : st.font} onChange={(e) => chooseFont(e.target.value)}>
+          <BrandFontGroup fonts={fonts} />
           {fonts.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
           {libFonts.length > 0 && (
             <optgroup label="My fonts">

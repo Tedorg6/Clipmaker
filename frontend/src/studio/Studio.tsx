@@ -2,7 +2,7 @@
 // The clip is a timeline document (backend/timeline/document.py); every change is undoable and saved on
 // its own a moment later. Export renders the saved document into the clip's video file.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Captions, Clapperboard, Copy, Crop, Download as DownloadIcon, FileText, History as HistoryIcon, Music, Palette, Redo2, Scissors, SlidersHorizontal, Smile, Sparkles, Trash2, Type, Undo2, Wand2, X, ZoomIn, ZoomOut, Maximize2, type LucideIcon } from "lucide-react";
+import { Captions, Clapperboard, Copy, Crop, Download as DownloadIcon, FileText, History as HistoryIcon, Music, Palette, Redo2, Scissors, SlidersHorizontal, Smile, Sparkles, Stamp, Trash2, Type, Undo2, Wand2, X, ZoomIn, ZoomOut, Maximize2, type LucideIcon } from "lucide-react";
 import { api, ApiError, toFriendly, type BuiltinSound, type CaptionLayout, type ClipOut, type FriendlyError, type ProjectDetail, type RegistryEntry, type TimelineOut } from "../api/client";
 import { useMedia } from "../hooks/useMedia";
 import { useProject } from "../hooks/useProject";
@@ -28,6 +28,9 @@ import LookDrawer from "./LookDrawer";
 import StickersDrawer from "./StickersDrawer";
 import TextDrawer from "./TextDrawer";
 import TranscriptDrawer from "./TranscriptDrawer";
+import ExportPanel from "./ExportPanel";
+import TemplatesDrawer from "./TemplatesDrawer";
+import { ExportQueue } from "../components/ExportQueue";
 import AudioDrawer from "./AudioDrawer";
 import { isInset } from "./motion-ops";
 import MediaDrawer from "./MediaDrawer";
@@ -39,7 +42,7 @@ import type { Segment } from "./audio";
 import { CAPTION_HIGHLIGHT_DEFAULT, CAPTION_TEXT_DEFAULT } from "../content/colors";
 import { TEST_HOOKS } from "./test-hooks";
 
-type Tool = "media" | "text" | "stickers" | "look" | "effects" | "audio" | "words" | "smart" | "history";
+type Tool = "media" | "text" | "stickers" | "look" | "effects" | "audio" | "words" | "smart" | "templates" | "history";
 const DRAWERS: { id: Tool; label: string; icon: LucideIcon }[] = [
   { id: "media", label: "Media", icon: Clapperboard },
   { id: "text", label: "Text", icon: Type },
@@ -49,8 +52,9 @@ const DRAWERS: { id: Tool; label: string; icon: LucideIcon }[] = [
   { id: "audio", label: "Audio", icon: Music },
   { id: "words", label: "Words", icon: FileText },
   { id: "smart", label: "Smart", icon: Wand2 },
+  { id: "templates", label: "Templates", icon: Stamp },
 ];
-const TOOL_LABEL: Record<Tool, string> = { media: "Media", text: "Text", stickers: "Stickers", look: "Look", effects: "Effects", audio: "Audio", words: "Words", smart: "Smart tools", history: "History" };
+const TOOL_LABEL: Record<Tool, string> = { media: "Media", text: "Text", stickers: "Stickers", look: "Look", effects: "Effects", audio: "Audio", words: "Words", smart: "Smart tools", templates: "Templates", history: "History" };
 const TL_KEY = "clipmaker-timeline-height";
 
 function Page({ children }: { children: ReactNode }) {
@@ -250,45 +254,32 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
   const cantSplit = useCallback(() => toast("Move the playhead inside a piece, a little away from its edges, to split it there."), []);
   useShortcuts(store, engine, cantSplit);
 
-  // --- export --------------------------------------------------------------------------------------------------------
+  // --- export ----------------------------------------------------------------------------------------------------
+  // Export clip opens a small panel; exports run in the background queue (the top bar shows them), so editing
+  // carries on meanwhile. The clip's first file may still be on its way from making the clips.
   const liveClip = project.clips.find((c) => c.id === clip.id) ?? clip;
-  const [exportError, setExportError] = useState<FriendlyError | null>(null);
-  const [exporting, setExporting] = useState(false);
-  const waitingFor = useRef<number | null>(null);
-  const [exportedDoc, setExportedDoc] = useState<Doc | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const rendering = liveClip.status === "pending" || liveClip.status === "rendering";
   const job = project.job && project.job.clip_id === clip.id && project.job.status === "running" ? project.job : null;
-  const startExport = async () => {
-    setExportError(null);
-    setExporting(true);
-    try {
-      if (!(await flush()) && store.getState().save !== "saved") {
-        if (store.getState().save !== "conflict") setExportError({ code: "unexpected", title: "The edit isn't saved yet.", message: "ClipMaker will keep trying. Export again in a moment.", action: "retry", action_label: "Try again", details: "" });
-        return;
-      }
-      const before = liveClip.version;
-      waitingFor.current = before;
-      const exported = store.getState().doc;
-      await api.renderClip(clip.id);
-      setExportedDoc(exported);
-    } catch (e) {
-      waitingFor.current = null;
-      setExportError(toFriendly(e));
-    } finally {
-      setExporting(false);
-    }
-  };
+  const clipError = liveClip.status === "failed" ? liveClip.error : null;
+  const saveFirst = useCallback(async () => {
+    if ((await flush()) || store.getState().save === "saved") return true;
+    if (store.getState().save !== "conflict") toast("The edit isn't saved yet. ClipMaker keeps trying: export again in a moment.");
+    return false;
+  }, [flush, store]);
+  const openExport = useCallback(() => {
+    if (project.has_source) setExportOpen(true);
+  }, [project.has_source]);
   useEffect(() => {
-    if (waitingFor.current === null) return;
-    if (liveClip.status === "done" && liveClip.version > waitingFor.current) {
-      waitingFor.current = null;
-      toast("Exported. The clip is ready to download.");
-    } else if (liveClip.status === "failed") {
-      waitingFor.current = null;
-      if (liveClip.error) setExportError(liveClip.error);
-    }
-  }, [liveClip]);
-  const upToDate = exportedDoc === doc && liveClip.status === "done";
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && (e.key === "e" || e.key === "E")) {
+        e.preventDefault();
+        openExport();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [openExport]);
 
   // --- the first cut, and a conflict with another window ------------------------------------------------------------
   const firstCut = async () => {
@@ -379,15 +370,15 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
           </Notice>
         </div>
       )}
-      {(rendering || exportError) && (
+      {(rendering || clipError) && (
         <div className="px-4 pt-3">
           {rendering ? (
             <div className="rounded-md border border-line bg-panel px-4 py-3" role="status">
-              <p className="mb-2 text-sm font-medium">{job ? "Exporting the clip…" : "Waiting for the other clips of this video to finish, then exporting this one…"}</p>
+              <p className="mb-2 text-sm font-medium">{job ? "Making the clip's first export…" : "Waiting for the other clips of this video to finish, then making this one…"}</p>
               <ProgressBar value={job ? job.progress : 0.02} label="Exporting" />
             </div>
           ) : (
-            exportError && <ErrorPanel compact error={exportError} onAction={(a) => (a === "reload" ? void reloadNewer() : void startExport())} />
+            clipError && <ErrorPanel compact error={clipError} onAction={(a) => (a === "reload" ? void reloadNewer() : openExport())} />
           )}
         </div>
       )}
@@ -409,6 +400,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
     : t === "effects" ? <EffectsDrawer store={store} engine={engine} registry={registry} advanced={advanced && wide} />
     : t === "audio" ? <AudioDrawer store={store} engine={engine} projectId={project.id} hasSpeech={hasSpeech} />
     : t === "smart" ? <SmartDrawer store={store} engine={engine} clipId={clip.id} words={words?.words ?? []} hasSpeech={hasSpeech} />
+    : t === "templates" ? <TemplatesDrawer store={store} clipId={clip.id} projectId={project.id} clipCount={project.clips.filter((c) => c.status !== "failed").length} saveFirst={saveFirst} reload={reloadNewer} />
     : t === "media" ? <MediaDrawer store={store} engine={engine} projectId={project.id} clipId={clip.id} clips={project.clips} sourceDuration={media.duration} />
     : <StickersDrawer store={store} engine={engine} stickers={stickers} projectId={project.id} />;
 
@@ -418,11 +410,10 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
       projectId={project.id}
       compact={!wide}
       save={save}
-      onExport={() => void startExport()}
-      exporting={exporting || rendering}
+      onExport={openExport}
+      exporting={rendering}
       canExport={project.has_source}
       download={liveClip.status === "done" && liveClip.download_url ? liveClip.download_url : null}
-      upToDate={upToDate}
       historyOpen={wide && tool === "history"}
       onHistory={wide ? () => setTool(tool === "history" ? null : "history") : undefined}
       onTitle={() => {
@@ -431,6 +422,11 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
         setTimeout(() => document.getElementById("clip-title")?.focus(), 50);
       }}
     />
+  );
+
+  const exportPanel = (
+    <ExportPanel open={exportOpen} onClose={() => setExportOpen(false)} clipId={clip.id} projectId={project.id} doc={doc} sourceFps={media.fps}
+      hasCaptions={hasSpeech} clipCount={project.clips.filter((c) => c.status !== "failed").length} playhead={engine?.time ?? 0} beforeExport={saveFirst} />
   );
 
   const conflict = (
@@ -462,6 +458,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
       { id: "captions", label: "Captions", icon: Captions },
       { id: "words", label: "Words", icon: FileText },
       { id: "smart", label: "Smart", icon: Wand2 },
+      { id: "templates", label: "Templates", icon: Stamp },
       { id: "clip", label: "Shape", icon: Crop },
       { id: "history", label: "History", icon: HistoryIcon },
     ];
@@ -511,6 +508,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
           ))}
         </div>
         {conflict}
+        {exportPanel}
       </div>
     );
   }
@@ -547,6 +545,7 @@ function StudioBody({ clip, timeline, project }: { clip: ClipOut; timeline: Time
       {engine && <Timeline store={store} engine={engine} durationOf={durationOf} wave={wave} strip={strip} wordEdges={edges} captions={hasSpeech ? captions : null} transitions={transitions} advanced={advanced} height={tlH}
         soundInfos={soundInfos} speech={speech} soundName={soundName} hasSpeech={hasSpeech} />}
       {conflict}
+      {exportPanel}
     </div>
   );
 }
@@ -562,7 +561,6 @@ function StudioBar({
   exporting,
   canExport,
   download,
-  upToDate,
   onTitle,
   onHistory,
   historyOpen,
@@ -575,7 +573,6 @@ function StudioBar({
   exporting: boolean;
   canExport: boolean;
   download: string | null;
-  upToDate: boolean;
   onTitle: () => void;
   onHistory?: () => void;
   historyOpen?: boolean;
@@ -623,20 +620,19 @@ function StudioBar({
           </div>
         )}
         {!compact && <span className="mr-2 hidden min-w-[6rem] text-right text-sm text-muted xl:inline" aria-live="polite">{status}</span>}
-        {download && (compact && !upToDate ? (
+        <ExportQueue compact={compact} />
+        {download && (compact ? (
           <a href={download} download aria-label="Download the last export" title="Download the last export" className="inline-flex h-10 w-10 items-center justify-center rounded-md text-paper hover:bg-raised">
             <DownloadIcon aria-hidden size={18} strokeWidth={2} />
           </a>
         ) : (
-          <AnchorButton href={download} download variant={upToDate ? "primary" : "secondary"} size={compact ? "sm" : "md"}>
+          <AnchorButton href={download} download variant="secondary" size="md" title="Download the last export">
             Download
           </AnchorButton>
         ))}
-        {!upToDate && (
-          <Button variant="primary" size={compact ? "sm" : "md"} onClick={onExport} busy={exporting} disabled={!canExport}>
-            {compact ? "Export" : "Export clip"}
-          </Button>
-        )}
+        <Button variant="primary" size={compact ? "sm" : "md"} onClick={onExport} busy={exporting} disabled={!canExport} title="Export clip (Ctrl+E)">
+          {compact ? "Export" : "Export clip"}
+        </Button>
       </div>
     </header>
   );

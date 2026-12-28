@@ -342,10 +342,13 @@ def place(mo: ov.Motion, centre: tuple[float, float], base: str, pic: str, out: 
     return f"{base}{pic}overlay=x='{cx}-w/2':y='{cy}-h/2':eval=frame:eof_action=pass{when}[{out}]"
 
 
-def picture_chain(p: Picture, inp: str, out: str, base: str, fps: float, files: Optional[dict] = None) -> list[str]:
-    """Filters that size, turn, fade and place one picture over `base`."""
+def picture_chain(p: Picture, inp: str, out: str, base: str, fps: float, files: Optional[dict] = None,
+                  from_t: Optional[float] = None) -> list[str]:
+    """Filters that size, turn, fade and place one picture over `base`. `from_t`: only part of the video is made
+    (a quick preview), so the picture's frames before then are dropped before anything else is done to them."""
     size = f"{max(2, round(p.width))}:{max(2, round(p.height)) if p.height else -1}"
-    chain = [f"setpts=PTS-STARTPTS+{p.mo.start:.2f}/TB", "format=rgba", f"scale={size}:flags=lanczos",
+    early = [f"trim=start={from_t:.6f}"] if from_t is not None and from_t > p.mo.start else []
+    chain = [f"setpts=PTS-STARTPTS+{p.mo.start:.2f}/TB", *early, "format=rgba", f"scale={size}:flags=lanczos",
              *flips(p.item.transform), *opacity(p.mo, p.item, f"a{out}", files if files is not None else {}, fps), *turn_and_scale(p.mo)]
     return [f"{inp}{','.join(chain)}[pic{out}]", place(p.mo, p.centre, base, f"[pic{out}]", out)]
 

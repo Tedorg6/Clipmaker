@@ -49,6 +49,17 @@ export type FitOut = S["FitOut"];
 export type SentenceOut = S["SentenceOut"];
 export type KeywordsOut = S["KeywordsOut"];
 export type CaptionLook = S["CaptionLookOut"];
+export type ExportOut = S["ExportOut"];
+export type EstimateOut = S["EstimateOut"];
+export type ExportPreset = NonNullable<S["ExportRequest"]["preset"]>;
+export type ExportQuality = NonNullable<S["ExportRequest"]["quality"]>;
+export type ExportFrameRate = NonNullable<S["ExportRequest"]["fps"]>;
+export type TemplateOut = S["TemplateOut"];
+export type TemplatePart = S["TemplateCreate"]["parts"][number];
+export type BrandKitOut = S["BrandKitOut"];
+export type BrandFontOut = S["BrandFontOut"];
+export type ProjectApplyOut = S["ProjectApplyOut"];
+export type ExportChoice = { preset: ExportPreset; quality: ExportQuality; fps: ExportFrameRate };
 
 export class ApiError extends Error {
   friendly: FriendlyError;
@@ -186,6 +197,45 @@ export const api = {
     if (!res.ok) throw new ApiError(data?.detail?.title ? data.detail : toFriendly(new Error(res.statusText)), res.status);
     return data as AssetOut;
   },
+  // Exports: a queue in the background; each export is kept as a version of the clip.
+  startExport: (id: number, choice: ExportChoice) => request<ExportOut>("POST", `/api/clips/${id}/export`, choice),
+  exportEstimate: (id: number, choice: ExportChoice, document: S["TimelineDoc"] | null, signal?: AbortSignal) =>
+    request<EstimateOut>("POST", `/api/clips/${id}/export-estimate`, { ...choice, document }, signal),
+  clipExports: (id: number) => request<ExportOut[]>("GET", `/api/clips/${id}/exports`),
+  exportQueue: () => request<ExportOut[]>("GET", "/api/exports"),
+  exportJob: (id: number) => request<ExportOut>("GET", `/api/exports/${id}`),
+  cancelExport: (id: number) => request<ExportOut>("POST", `/api/exports/${id}/cancel`),
+  deleteExport: (id: number) => request<ExportOut[]>("DELETE", `/api/exports/${id}`),
+  exportAll: (projectId: number, choice: ExportChoice) => request<ExportOut[]>("POST", `/api/projects/${projectId}/export-all`, choice),
+  /** The next five seconds from `start`, small, made by the real export pipeline. */
+  previewRender: (id: number, start: number, document: S["TimelineDoc"]) =>
+    request<ExportOut>("POST", `/api/clips/${id}/preview-render`, { start, document }),
+  cover: (id: number, t: number, title: string, document: S["TimelineDoc"], hideCaptions: boolean) =>
+    request<ExportOut>("POST", `/api/clips/${id}/cover`, { t, title, document, hide_captions: hideCaptions }),
+  captionsSrtUrl: (id: number) => `/api/clips/${id}/captions.srt`,
+  // Templates, the brand kit and Apply to all.
+  templates: () => request<TemplateOut[]>("GET", "/api/templates"),
+  saveTemplate: (body: S["TemplateCreate"]) => request<TemplateOut>("POST", "/api/templates", body),
+  renameTemplate: (id: number, name: string) => request<TemplateOut>("PUT", `/api/templates/${id}`, { name }),
+  deleteTemplate: (id: number) => request<TemplateOut[]>("DELETE", `/api/templates/${id}`),
+  applyTemplate: (id: number, clipId: number, document: S["TimelineDoc"], parts?: TemplatePart[]) =>
+    request<S["DocumentOut"]>("POST", `/api/templates/${id}/apply`, { clip_id: clipId, document, parts: parts ?? null }),
+  applyToAll: (projectId: number, body: S["ProjectApply"]) => request<ProjectApplyOut>("POST", `/api/projects/${projectId}/apply`, body),
+  brandKit: () => request<BrandKitOut>("GET", "/api/brand-kit"),
+  saveBrandKit: (colors: string[], fonts: string[]) => request<BrandKitOut>("PUT", "/api/brand-kit", { colors, fonts }),
+  removeBrandLogo: () => request<BrandKitOut>("DELETE", "/api/brand-kit/logo"),
+  brandFile: async (what: "font" | "logo", file: File): Promise<BrandKitOut> => {
+    const res = await fetch(`/api/brand-kit/${what}?filename=${encodeURIComponent(file.name)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/octet-stream" },
+      body: file,
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new ApiError(data?.detail?.title ? data.detail : toFriendly(new Error(res.statusText)), res.status);
+    return data as BrandKitOut;
+  },
+  /** Import the brand logo or a brand font into a project (once), to use there. */
+  brandToProject: (projectId: number, key: string) => request<AssetOut>("POST", "/api/brand-kit/use", { project_id: projectId, key }),
   settings: () => request<SettingsOut>("GET", "/api/settings"),
   about: () => request<AboutOut>("GET", "/api/about"),
   saveSettings: (s: SettingsUpdate) => request<SettingsOut>("PUT", "/api/settings", s),

@@ -10,6 +10,7 @@ import json
 import logging
 import re
 import shutil
+import time
 from pathlib import Path
 from typing import Callable, Optional
 
@@ -79,10 +80,29 @@ def measure_loudness(doc: TimelineDoc, ctx: compiler.Context, temp: Path, cancel
         return None
 
 
+@dataclasses.dataclass
+class Rendered:
+    path: Path
+    encoder: str  # the video encoder that made it ("" for a picture)
+    measure_seconds: float = 0.0  # the first loudness pass
+    encode_seconds: float = 0.0
+
+
 def render_timeline(doc: TimelineDoc, ctx: compiler.Context, temp: Path, cancel: proc.CancelToken = proc.NEVER,
                     on_progress: Optional[Callable[[float], None]] = None, encoder: Optional[list[str]] = None) -> Path:
     """Export the document into `temp` (which also holds the graph and captions files). Returns the MP4."""
-    out = temp / "clip.mp4"
+    return render_export(doc, ctx, temp, cancel, on_progress, [encoder] if encoder is not None else None).path
+
+
+def render_export(doc: TimelineDoc, ctx: compiler.Context, temp: Path, cancel: proc.CancelToken = proc.NEVER,
+                  on_progress: Optional[Callable[[float], None]] = None, attempts: Optional[list[list[str]]] = None, *,
+                  scale: Optional[tuple[int, int]] = None, window: Optional[tuple[float, float]] = None,
+                  still: bool = False, audio_bitrate: str = config.AUDIO_BITRATE) -> Rendered:
+    """Export the document into `temp`, trying each set of encoder arguments in `attempts` until one works (by
+    default the hardware encoder, if it is turned on and passed its test, and then libx264). With `scale` the
+    finished picture is made smaller as the last step; with `window` only that part is kept; with `still`
+    the result is the one frame at the start of `window`, as a JPEG."""
+    out = temp / ("cover.jpg" if still else "clip.mp4")
     report = on_progress or (lambda f: None)
     ctx = dataclasses.replace(ctx, fonts_dir=temp / "fonts")  # filled by _write with the fonts this export uses
     try:
@@ -90,23 +110,28 @@ def render_timeline(doc: TimelineDoc, ctx: compiler.Context, temp: Path, cancel:
     except compiler.CompileError as exc:
         reason = str(exc)
         raise ClipMakerError("cant_export", reason, message=reason[:1].upper() + reason[1:] + ".") from exc
-    measured = measure_loudness(doc, ctx, temp, cancel)
+    t0 = time.monotonic()
+    measured = None if still else measure_loudness(doc, ctx, temp, cancel)
+    measure_seconds = time.monotonic() - t0
     report(0.05)
 
-    if encoder is not None:
-        attempts: list[list[str]] = [encoder]
-    else:
+    if still:
+        attempts = [[]]
+    elif attempts is None:
         use_hw = bool(db.get_setting("hardware_encoder")) and ffmpeg.hardware_encoder() is not None
         attempts = [_encoder_args(True), _encoder_args(False)] if use_hw else [_encoder_args(False)]
     last_error: Optional[Exception] = None
     for video_args in attempts:
-        cmd = compiler.compile_export(doc, ctx, compiler.Encoder(video_args), output=out.name, measured=measured)
+        enc = compiler.Encoder(video_args, audio_bitrate=audio_bitrate, scale=scale, window=window, still=still)
+        cmd = compiler.compile_export(doc, ctx, enc, output=out.name, measured=measured)
         _write(temp, cmd.files, cmd.fonts)
+        t1 = time.monotonic()
         try:
             ffmpeg.run_ffmpeg(cmd.args, cwd=temp, cancel=cancel, duration=cmd.duration,
                               on_progress=lambda f: report(0.05 + 0.95 * f))
             if out.exists() and out.stat().st_size > 0:
-                return out
+                name = video_args[video_args.index("-c:v") + 1] if "-c:v" in video_args else ""
+                return Rendered(out, name, measure_seconds, time.monotonic() - t1)
         except ffmpeg.FFmpegError as exc:
             last_error = exc
             log.warning("render attempt (%s) failed: %s", video_args[1] if len(video_args) > 1 else "?", exc)

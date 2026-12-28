@@ -186,6 +186,35 @@
   animation: cm-spin 0.9s linear infinite;
 }
 
+/* An export landed: the clip's picture settles into place, then a check mark pops in. Once, not on a loop. */
+@keyframes cm-settle {
+  from {
+    transform: translateY(-6px) scale(1.12);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+.cm-settle {
+  animation: cm-settle 420ms cubic-bezier(0.2, 0.9, 0.3, 1.15) both;
+}
+@keyframes cm-pop {
+  0% {
+    transform: scale(0);
+  }
+  70% {
+    transform: scale(1.18);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.cm-pop {
+  animation: cm-pop 300ms 300ms ease-out both;
+}
+
 /*
  * Reduced motion: nothing moves; colors and opacity may fade for 100 ms at most. Spinners stand
  * still too, which is why every spinner comes with words ("Exporting", "Starting ClipMaker").

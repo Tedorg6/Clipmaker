@@ -1,7 +1,7 @@
 // The main path: paste a link (or upload a file), get clips, download one, edit it and save.
 import { expect, test } from "@playwright/test";
 import { join } from "node:path";
-import { expectAccessible, expectFitsWidth, MEDIA, serveMedia, waitForAllClips, waitForClips, watchForErrors } from "./helpers";
+import { expectAccessible, expectFitsWidth, exportClip, MEDIA, serveMedia, waitForAllClips, waitForClips, watchForErrors } from "./helpers";
 
 test("paste a link, get clips and download one", async ({ page, request }) => {
   const errors = watchForErrors(page);
@@ -130,8 +130,7 @@ test("upload a file and edit a clip in the editor", async ({ page, request }) =>
   await dialog.getByRole("button", { name: "Keep my version" }).click();
   await expect(savedNext).toBeVisible();
 
-  await next.getByRole("button", { name: "Export clip" }).click();
-  await expect(next.getByText("Exported. The clip is ready to download.")).toBeVisible({ timeout: 180_000 });
+  await exportClip(next);
 
   const after = await (await request.get(`/api/clips/${clipId}`)).json();
   expect(after.version).toBe(before.version + 1);

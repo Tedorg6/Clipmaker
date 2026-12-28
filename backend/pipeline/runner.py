@@ -6,6 +6,7 @@ last finished stage. Progress, time estimates and cancel requests go through the
 
 from __future__ import annotations
 
+import dataclasses
 import json
 import logging
 import shutil
@@ -744,67 +745,87 @@ def noise_floor_of(src: Path, doc, cancel: proc.CancelToken = proc.NEVER) -> flo
                              cancel=cancel)
 
 
+@dataclasses.dataclass
+class Prepared:
+    """What an export of a document needs besides the document: the framing of every piece and the compiler's
+    context (files, media, fonts, pictures), and the plain subtitles of what is heard."""
+    ctx: "compiler.Context"
+    plans: dict[str, CropPlan]
+    srt: str
+
+
+def prepare(doc, project_id: int, pdir: Path, media: MediaInfo, transcript: Transcript, temp: Path,
+            cancel: proc.CancelToken = proc.NEVER, progress: Callable[[float, bool], None] = lambda f, framing: None) -> Prepared:
+    """Frame every piece of `doc` and gather what the compiler needs. `progress` goes from 0 to 1."""
+    from backend.pipeline import captions, framing, probe
+    from backend.timeline import compiler, migrate
+
+    src = storage.source_file(pdir)
+    if src is None:
+        raise ClipMakerError("source_missing", "the original video is gone")
+    out_w, out_h = doc.canvas.width, doc.canvas.height
+    sig = load_signals(pdir)
+    items = doc.main().items
+    with db.db() as conn:
+        found = assets.resolve(conn, doc, project_id)
+    files = {"src": src, **found.files}
+    # Imported videos (more pieces of the edit, insets) are read here; the project's own video already was.
+    medias = {"src": media}
+    for key, ref in doc.assets.items():
+        if ref.kind == "video" and key != "src" and key in files:
+            medias[key] = probe.probe(files[key])
+    plans: dict[str, CropPlan] = {}
+    for n, it in enumerate(items):
+        if it.asset_id not in medias:
+            raise ClipMakerError("source_missing", "a video this edit uses has been removed")
+        mode, manual = migrate.framing_of(it.layout)
+        own = it.asset_id == "src"
+        plans[it.id] = framing.plan_crop(
+            files[it.asset_id], medias[it.asset_id], it.source_in, it.source_out, out_w, out_h, mode=mode, manual=manual,
+            cancel=cancel, preview=pdir / "preview" / "preview.mp4" if own else assets.preview_of(files[it.asset_id]),
+            scene_cuts=sig.scene_cuts if sig and own else None,
+        )
+        progress((n + 1) / len(items), n + 1 < len(items))
+    ctx = compiler.Context(files=files, media=medias, plans=plans, transcript=transcript,
+                           ffmpeg_major=compiler.ffmpeg_major(ffmpeg.tools().version), tonemap=probe.tonemap_filter(),
+                           has_eq=ffmpeg.has_filter("eq"), fonts=found.fonts, image_sizes=found.sizes,
+                           noise_floor=noise_floor_of(src, doc, cancel), fonts_dir=temp / "fonts")
+    # Plain subtitles of what is heard, on the clip's own time (also across cuts).
+    words, origin = compiler.timeline_words(doc, transcript, "src")
+    capt = doc.captions()
+    edits = {str(n): capt.word_edits[str(i)] for n, i in origin.items() if capt and str(i) in capt.word_edits}
+    return Prepared(ctx=ctx, plans=plans, srt=captions.build_srt(words, 0.0, doc.duration, edits))
+
+
 def make_clip(clip_id: int, pdir: Path, media: MediaInfo, transcript: Transcript,
               cancel: proc.CancelToken, progress: Callable[[float, bool], None] = lambda f, framing: None) -> None:
     """Frame, caption and render one clip. A failure marks only this clip as failed."""
-    from backend.pipeline import captions, framing, probe, render
-    from backend.timeline import compiler, migrate, store
+    from backend.pipeline import render
+    from backend.timeline import store
 
     with db.db() as conn:
         clip = dict(conn.execute("SELECT * FROM clips WHERE id=?", (clip_id,)).fetchone())
         doc, _, _ = store.load(conn, clip_id)  # a clip from before the editor gets its document here
-    src = storage.source_file(pdir)
     try:
-        if src is None:
-            raise ClipMakerError("source_missing", "the original video is gone")
-        out_w, out_h = doc.canvas.width, doc.canvas.height
         progress(0.02, True)
-        sig = load_signals(pdir)
-        items = doc.main().items
-        with db.db() as conn:
-            found = assets.resolve(conn, doc, clip["project_id"])
-        files = {"src": src, **found.files}
-        # Imported videos (more pieces of the edit, insets) are read here; the project's own video already was.
-        medias = {"src": media}
-        for key, ref in doc.assets.items():
-            if ref.kind == "video" and key != "src" and key in files:
-                medias[key] = probe.probe(files[key])
-        plans: dict[str, CropPlan] = {}
-        for n, it in enumerate(items):
-            if it.asset_id not in medias:
-                raise ClipMakerError("source_missing", "a video this edit uses has been removed")
-            mode, manual = migrate.framing_of(it.layout)
-            own = it.asset_id == "src"
-            plans[it.id] = framing.plan_crop(
-                files[it.asset_id], medias[it.asset_id], it.source_in, it.source_out, out_w, out_h, mode=mode, manual=manual,
-                cancel=cancel, preview=pdir / "preview" / "preview.mp4" if own else assets.preview_of(files[it.asset_id]),
-                scene_cuts=sig.scene_cuts if sig and own else None,
-            )
-            progress(0.02 + 0.23 * (n + 1) / len(items), n + 1 < len(items))
         temp = pdir / "temp" / f"clip{clip_id}"
         shutil.rmtree(temp, ignore_errors=True)
         temp.mkdir(parents=True, exist_ok=True)
-        ctx = compiler.Context(files=files, media=medias, plans=plans, transcript=transcript,
-                               ffmpeg_major=compiler.ffmpeg_major(ffmpeg.tools().version), tonemap=probe.tonemap_filter(),
-                               has_eq=ffmpeg.has_filter("eq"), fonts=found.fonts, image_sizes=found.sizes,
-                               noise_floor=noise_floor_of(src, doc, cancel))
-        # Plain subtitles of what is heard, on the clip's own time (also across cuts).
-        words, origin = compiler.timeline_words(doc, transcript, "src")
-        capt = doc.captions()
-        edits = {str(n): capt.word_edits[str(i)] for n, i in origin.items() if capt and str(i) in capt.word_edits}
-        srt_text = captions.build_srt(words, 0.0, doc.duration, edits)
+        prep = prepare(doc, clip["project_id"], pdir, media, transcript, temp, cancel,
+                       lambda f, framing: progress(0.02 + 0.23 * f, framing))
         out_name = storage.clip_filename(clip["rank"], clip["title"] or f"Clip {clip['rank']}")
-        result = render.render_timeline(doc, ctx, temp, cancel=cancel, on_progress=lambda f: progress(0.25 + 0.75 * f, False))
-        plan = plans[items[0].id]
+        result = render.render_timeline(doc, prep.ctx, temp, cancel=cancel, on_progress=lambda f: progress(0.25 + 0.75 * f, False))
+        plan = prep.plans[doc.main().items[0].id]
         clips_dir = pdir / "clips"
         final = clips_dir / out_name
         old = clip.get("output_path")
-        if old and Path(old) != final:
+        # The old file goes, unless it's an export version (those stay until you delete them).
+        if old and Path(old) != final and Path(old).parent == clips_dir:
             for p in (Path(old), Path(old).with_suffix(".srt"), Path(old).with_suffix(".jpg")):
                 p.unlink(missing_ok=True)
         result.replace(final)
         srt_path = final.with_suffix(".srt")
-        srt_path.write_text(srt_text, encoding="utf-8", newline="\n")  # the same file on every system
+        srt_path.write_text(prep.srt, encoding="utf-8", newline="\n")  # the same file on every system
         render.poster(final, final.with_suffix(".jpg"))
         with db.db() as conn:
             conn.execute(

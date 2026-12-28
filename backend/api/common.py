@@ -51,13 +51,21 @@ def media_url(project_id: int, rel: str, version: Optional[int] = None) -> str:
     return f"{url}?v={version}" if version is not None else url
 
 
+def rel_in_project(path: Path) -> str:
+    """A clip's file inside its project folder, as /api/media names it: clips/<name>, or
+    exports/clip<id>/<name> for an export made in the editor."""
+    if path.parent.parent.name == "exports":
+        return f"exports/{path.parent.name}/{path.name}"
+    return f"clips/{path.name}"
+
+
 def clip_out(row: dict) -> ClipOut:
     pid = row["project_id"]
     out_path = row.get("output_path")
     video_url = download_url = srt_url = poster_url = file_name = None
     if out_path and row["status"] == "done":
         p = Path(out_path)
-        rel = f"clips/{p.name}"
+        rel = rel_in_project(p)
         video_url = media_url(pid, rel, row["version"])
         download_url = f"/api/clips/{row['id']}/download"
         file_name = p.name
@@ -65,7 +73,7 @@ def clip_out(row: dict) -> ClipOut:
             srt_url = f"/api/clips/{row['id']}/download?kind=srt"
         poster = p.with_suffix(".jpg")
         if poster.exists():
-            poster_url = media_url(pid, f"clips/{poster.name}", row["version"])
+            poster_url = media_url(pid, rel_in_project(poster), row["version"])
     err = db.loads(row.get("error"))
     crop = db.loads(row.get("crop_path"))
     return ClipOut(
@@ -109,7 +117,7 @@ def _clip_posters(conn: sqlite3.Connection, project_id: int, limit: int = 8) -> 
     ):
         poster = Path(r["output_path"]).with_suffix(".jpg")
         if poster.exists():
-            out.append(media_url(project_id, f"clips/{poster.name}", r["version"]))
+            out.append(media_url(project_id, rel_in_project(poster), r["version"]))
             if len(out) == limit:
                 break
     return out

@@ -92,3 +92,12 @@ export async function expectFitsWidth(page: Page, where: string): Promise<void> 
   }, screen);
   expect(width, `${where} is wider than the screen: ${culprits.join("; ")}`).toBeLessThanOrEqual(screen);
 }
+
+/** Export the clip open in the editor through the export panel, and wait until it lands ("Exported"). */
+export async function exportClip(page: Page, timeout = 180_000): Promise<void> {
+  await page.getByRole("button", { name: "Export clip" }).click();
+  const panel = page.getByRole("dialog", { name: "Export clip" });
+  await panel.getByRole("button", { name: "Export clip" }).click();
+  await expect(panel).toBeHidden();
+  await expect(page.getByText("Exported", { exact: true }).first()).toBeVisible({ timeout });
+}

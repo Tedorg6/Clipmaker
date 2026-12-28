@@ -86,10 +86,25 @@ titles (name the clip with one, or put it on the video), and each shows what it 
 gets a short crossfade, so no cut clicks. **Key words** (in **Captions**) shows chosen words in a second
 colour: **Pick key words** suggests numbers, names and nouns that stand out (or the AI picks them, with an
 emoji or two), and in **Words** you select any word and press **Key word**.
+**Templates** saves the clip's style (caption style, text styles, look, layout and shape, logo, music
+volume, and an intro or outro card if you want one) to use on any clip of any video. **Apply to all
+clips** copies captions, look, layout, the logo or a template to every clip of the video, and shows three
+of them with the change first. The **Brand kit** in **Settings** holds your colors, fonts and logo: they
+come first in every color and font list, cards and cover titles use them, and Apply to all can use them.
 Every change is saved a moment later, and **Undo** goes back step by step (**History** lists them and
-keeps restore points). **Export clip** makes the new video, then **Download** it.
+keeps restore points). **Export clip** (Ctrl+E) opens a small panel: the size (TikTok, Reels and
+Shorts 1080 × 1920, Square, Portrait or Landscape), the frame rate (the video's own up to 60, 30 or 60)
+and the quality (**Draft** is 720p and fast, to check an edit; **Standard**; **High**), with how long it
+will take and how big the file will be, from exports timed on your computer. Exports run in the
+background, one after another, with progress in the top bar, so you can keep editing; each one is kept
+as a version you can download later. The panel also makes a **Cover picture** (any frame, with a title
+in your brand font if you like), gives the captions as an **.srt** file, and exports every clip of the
+video at once (**Export all** on the clips page does the same). **Quick preview** (the film button under
+the preview) makes the next five seconds from the playhead, small, through the real export, so you see
+exactly what the export will look like.
 Keys: Space plays, ← → step a frame (Shift: a second), ↑ ↓ jump between cuts, S splits, Delete removes,
-Ctrl+D duplicates, Ctrl+Z undoes and Ctrl+Shift+Z redoes (Cmd on a Mac), + and − zoom the timeline.
+Ctrl+D duplicates, Ctrl+Z undoes and Ctrl+Shift+Z redoes, Ctrl+E exports (Cmd on a Mac), + and − zoom the
+timeline.
 With a piece focused (Tab), the arrows move it and Alt+arrows trim its end (Alt+Shift: its start).
 On a phone the tools are in a row under the timeline.
 
@@ -110,6 +125,13 @@ normal computer is faster):
 
 The goals were opening in under 2 seconds, answering in under 100 ms, and staying smooth with 300 pieces.
 The one miss is the slowest split with 300 pieces; most of that time is the software drawing.
+
+Exports, on the same computer: a **Draft** export of a 25.5-second clip with a lot of edits (a gradient
+title, emoji, an arrow, a progress bar, a picture, a look, a zoom effect, music and captions) took 61
+seconds, 2.4 times the clip's length (the goal was under 3 times). A **Quick preview** of five seconds of
+that clip takes about 15 seconds; most of it is the gradient title, which is slow to draw. A clip
+without a gradient title exports much faster. The export panel's estimate learns your computer's speed
+from each export.
 
 ## If something goes wrong
 

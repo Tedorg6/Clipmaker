@@ -17,7 +17,7 @@ TYPES = {
     ".mp4": "video/mp4", ".jpg": "image/jpeg", ".png": "image/png", ".json": "application/json",
     ".srt": "application/x-subrip", ".webm": "video/webm",
 }
-ALLOWED_TOP = {"preview", "clips", "thumb.jpg"}
+ALLOWED_TOP = {"preview", "clips", "exports", "thumb.jpg"}
 
 
 @router.get("/{project_id}/{rel_path:path}")
@@ -26,7 +26,7 @@ def media(project_id: int, rel_path: str) -> FileResponse:
         row = get_project_row(conn, project_id)
     root = storage.project_dir(row)
     parts = Path(rel_path).parts
-    if not parts or parts[0] not in ALLOWED_TOP or ".." in parts:
+    if not parts or parts[0] not in ALLOWED_TOP or ".." in parts or ".work" in parts:
         raise fail("unexpected", status=404, message="Not found.")
     path = (root / rel_path).resolve()
     if not storage.is_inside(path, root) or not path.is_file():

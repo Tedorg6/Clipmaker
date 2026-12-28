@@ -161,6 +161,89 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brand-kit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Brand Kit */
+        get: operations["get_brand_kit_api_brand_kit_get"];
+        /**
+         * Put Brand Kit
+         * @description Set the colors, and the fonts (built-in ones by id, imported ones by the key the brand kit gave them).
+         */
+        put: operations["put_brand_kit_api_brand_kit_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brand-kit/font": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Brand Font
+         * @description Import a font (TTF or OTF) into the brand kit (the raw file as the request body).
+         */
+        post: operations["add_brand_font_api_brand_kit_font_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brand-kit/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Brand Logo
+         * @description Set the logo (PNG, JPEG or WebP; a PNG with a see-through background looks best).
+         */
+        post: operations["set_brand_logo_api_brand_kit_logo_post"];
+        /** Remove Brand Logo */
+        delete: operations["remove_brand_logo_api_brand_kit_logo_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/brand-kit/use": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use Brand File
+         * @description Import the logo or a brand font into a project, to use there (the same file twice is kept once).
+         *     Answers like POST /assets does.
+         */
+        post: operations["use_brand_file_api_brand_kit_use_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/caption-looks": {
         parameters: {
             query?: never;
@@ -262,6 +345,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clips/{clip_id}/captions.srt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Captions Srt
+         * @description The captions of the saved edit as an .srt file, on the clip's own time (also across cuts).
+         */
+        get: operations["captions_srt_api_clips__clip_id__captions_srt_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Cover
+         * @description A cover picture: the frame at `t` as the export draws it, optionally with a title on it.
+         */
+        post: operations["make_cover_api_clips__clip_id__cover_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clips/{clip_id}/download": {
         parameters: {
             query?: never;
@@ -294,6 +417,66 @@ export interface paths {
          *     key is saved (it costs a little on the user's Anthropic account).
          */
         post: operations["emphasis_api_clips__clip_id__emphasis_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start Export
+         * @description Queue an export of the clip with a preset. It runs in the background; follow it with /exports/{id}/events.
+         */
+        post: operations["start_export_api_clips__clip_id__export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/export-estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export Estimate
+         * @description How long the export will take on this computer and how big the file will be.
+         */
+        post: operations["export_estimate_api_clips__clip_id__export_estimate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clip Exports
+         * @description The clip's exports, newest first: the versions you can download, and any still in the queue.
+         */
+        get: operations["clip_exports_api_clips__clip_id__exports_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -438,6 +621,26 @@ export interface paths {
         get: operations["original_settings_api_clips__clip_id__original_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/preview-render": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Render
+         * @description The next five seconds from `start`, small and fast, made by the real export pipeline.
+         */
+        post: operations["preview_render_api_clips__clip_id__preview_render_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -614,6 +817,118 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export Queue */
+        get: operations["export_queue_api_exports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exports/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Queue Events
+         * @description Server-sent events: the queue (as GET /exports gives it) whenever it changes.
+         */
+        get: operations["export_queue_events_api_exports_events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exports/{export_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Export */
+        get: operations["get_export_api_exports__export_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete Export
+         * @description Delete an older version (the newest one is the clip's file, so it stays).
+         */
+        delete: operations["delete_export_api_exports__export_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exports/{export_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel Export */
+        post: operations["cancel_export_api_exports__export_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exports/{export_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download Export */
+        get: operations["download_export_api_exports__export_id__download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/exports/{export_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export Events
+         * @description Server-sent events: the export's status and progress whenever they change, until it's finished.
+         */
+        get: operations["export_events_api_exports__export_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fonts/{file}/metrics": {
         parameters: {
             query?: never;
@@ -776,6 +1091,27 @@ export interface paths {
         patch: operations["rename_project_api_projects__project_id__patch"];
         trace?: never;
     };
+    "/api/projects/{project_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply To All
+         * @description Apply captions, look, layout, logo or a template to every clip of a project. With `preview`, nothing changes:
+         *     pictures of three of the clips with the change are made first. Each changed clip gets a restore point.
+         */
+        post: operations["apply_to_all_api_projects__project_id__apply_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/cancel": {
         parameters: {
             query?: never;
@@ -827,6 +1163,26 @@ export interface paths {
         get: operations["project_events_api_projects__project_id__events_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/export-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export All
+         * @description Queue an export of every clip in the project (with a restore point each), best clip first.
+         */
+        post: operations["export_all_api_projects__project_id__export_all_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1049,6 +1405,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/shared/{file}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Shared File */
+        get: operations["shared_file_api_shared__file__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sounds": {
         parameters: {
             query?: never;
@@ -1117,6 +1490,65 @@ export interface paths {
          * @description Delete original videos of finished projects and leftover temporary files. Clips stay.
          */
         post: operations["storage_cleanup_api_storage_cleanup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Templates */
+        get: operations["list_templates_api_templates_get"];
+        put?: never;
+        /**
+         * Create Template
+         * @description Save the chosen parts of a clip's style as a template, to use on any clip of any project.
+         */
+        post: operations["create_template_api_templates_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/templates/{template_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Rename Template */
+        put: operations["rename_template_api_templates__template_id__put"];
+        post?: never;
+        /** Delete Template */
+        delete: operations["delete_template_api_templates__template_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/templates/{template_id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply Template
+         * @description The edit with the template's style. Nothing is saved: the editor puts it in as one step you can undo.
+         */
+        post: operations["apply_template_api_templates__template_id__apply_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1215,6 +1647,26 @@ export interface components {
         ApiKeyRequest: {
             /** Key */
             key: string;
+        };
+        /** ApplyPreview */
+        ApplyPreview: {
+            /** Clip Id */
+            clip_id: number;
+            /** Export Id */
+            export_id: number;
+            /** Title */
+            title: string;
+        };
+        /** ApplyToDocument */
+        ApplyToDocument: {
+            /** Clip Id */
+            clip_id: number;
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+            /** Parts */
+            parts?: ("captions" | "text" | "look" | "layout" | "logo" | "music" | "intro" | "outro")[] | null;
         };
         /** AssetOut */
         AssetOut: {
@@ -1425,6 +1877,50 @@ export interface components {
              * @enum {string}
              */
             type?: "blur" | "color" | "gradient" | "image";
+        };
+        /** BrandFontOut */
+        BrandFontOut: {
+            /** Builtin */
+            builtin: boolean;
+            /** Family */
+            family: string;
+            /** Key */
+            key: string;
+            /** Url */
+            url: string | null;
+        };
+        /** BrandKitIn */
+        BrandKitIn: {
+            /** Colors */
+            colors?: string[];
+            /** Fonts */
+            fonts?: string[];
+        };
+        /** BrandKitOut */
+        BrandKitOut: {
+            /** Colors */
+            colors: string[];
+            /** Fonts */
+            fonts: components["schemas"]["BrandFontOut"][];
+            logo: components["schemas"]["BrandLogoOut"] | null;
+        };
+        /** BrandLogoOut */
+        BrandLogoOut: {
+            /** Height */
+            height: number;
+            /** Name */
+            name: string;
+            /** Url */
+            url: string;
+            /** Width */
+            width: number;
+        };
+        /** BrandUse */
+        BrandUse: {
+            /** Key */
+            key: string;
+            /** Project Id */
+            project_id: number;
         };
         /** BuiltinSound */
         BuiltinSound: {
@@ -1809,6 +2305,16 @@ export interface components {
                 [key: string]: number[];
             };
         };
+        /** CardIn */
+        CardIn: {
+            /**
+             * Duration
+             * @default 2
+             */
+            duration?: number;
+            /** Text */
+            text: string;
+        };
         /** Chapter */
         Chapter: {
             /** End */
@@ -1978,6 +2484,34 @@ export interface components {
             /** Video Url */
             video_url: string | null;
         };
+        /** CoverRequest */
+        CoverRequest: {
+            /** Document */
+            document?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Hide Captions
+             * @default true
+             */
+            hide_captions?: boolean;
+            /**
+             * Preset
+             * @default own
+             * @enum {string}
+             */
+            preset?: "own" | "vertical" | "square" | "portrait" | "landscape";
+            /**
+             * T
+             * @default 0
+             */
+            t?: number;
+            /**
+             * Title
+             * @default
+             */
+            title?: string;
+        };
         /** CreateProjectRequest */
         CreateProjectRequest: {
             options?: components["schemas"]["ClipOptions"];
@@ -2061,6 +2595,12 @@ export interface components {
             document: {
                 [key: string]: unknown;
             };
+        };
+        /** DocumentOut */
+        DocumentOut: {
+            document: components["schemas"]["TimelineDoc"];
+            /** Parts */
+            parts: string[];
         };
         /** Duck */
         Duck: {
@@ -2159,6 +2699,135 @@ export interface components {
             t: number;
             /** Text */
             text: string;
+        };
+        /** EstimateOut */
+        EstimateOut: {
+            /** Bytes */
+            bytes: number;
+            /** Encoder */
+            encoder: string;
+            /** Fps */
+            fps: number;
+            /** Height */
+            height: number;
+            /** Measured */
+            measured: boolean;
+            /** Seconds */
+            seconds: number;
+            /** Width */
+            width: number;
+        };
+        /** ExportAllRequest */
+        ExportAllRequest: {
+            /**
+             * Fps
+             * @default source
+             * @enum {string}
+             */
+            fps?: "source" | "30" | "60";
+            /**
+             * Preset
+             * @default own
+             * @enum {string}
+             */
+            preset?: "own" | "vertical" | "square" | "portrait" | "landscape";
+            /**
+             * Quality
+             * @default standard
+             * @enum {string}
+             */
+            quality?: "draft" | "standard" | "high";
+        };
+        /** ExportOut */
+        ExportOut: {
+            /** Clip Id */
+            clip_id: number;
+            /** Clip Title */
+            clip_title: string;
+            /** Created At */
+            created_at: number;
+            /**
+             * Current
+             * @default false
+             */
+            current: boolean;
+            /** Download Url */
+            download_url: string | null;
+            /** Duration */
+            duration: number | null;
+            /**
+             * Encoder
+             * @default
+             */
+            encoder: string;
+            error: components["schemas"]["FriendlyError"] | null;
+            /** Eta Seconds */
+            eta_seconds: number | null;
+            /** File Url */
+            file_url: string | null;
+            /** Finished At */
+            finished_at: number | null;
+            /** Fps */
+            fps: string;
+            /** Height */
+            height: number | null;
+            /** Id */
+            id: number;
+            /** Kind */
+            kind: string;
+            /** Poster Url */
+            poster_url: string | null;
+            /** Preset */
+            preset: string;
+            /** Preset Label */
+            preset_label: string;
+            /** Progress */
+            progress: number;
+            /** Project Id */
+            project_id: number;
+            /** Quality */
+            quality: string;
+            /** Size Bytes */
+            size_bytes: number | null;
+            /** Srt Url */
+            srt_url: string | null;
+            /** Started At */
+            started_at: number | null;
+            /** Status */
+            status: string;
+            /** Timings */
+            timings: {
+                [key: string]: number;
+            };
+            /** Version */
+            version: number;
+            /** Width */
+            width: number | null;
+        };
+        /** ExportRequest */
+        ExportRequest: {
+            /** Document */
+            document?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Fps
+             * @default source
+             * @enum {string}
+             */
+            fps?: "source" | "30" | "60";
+            /**
+             * Preset
+             * @default own
+             * @enum {string}
+             */
+            preset?: "own" | "vertical" | "square" | "portrait" | "landscape";
+            /**
+             * Quality
+             * @default standard
+             * @enum {string}
+             */
+            quality?: "draft" | "standard" | "high";
         };
         /** FillerOut */
         FillerOut: {
@@ -2749,6 +3418,18 @@ export interface components {
              */
             width?: number;
         };
+        /** PreviewRequest */
+        PreviewRequest: {
+            /** Document */
+            document?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Start
+             * @default 0
+             */
+            start?: number;
+        };
         /**
          * ProgressItem
          * @description A thin bar along the top or bottom edge that fills from left to right while the item shows.
@@ -2797,6 +3478,42 @@ export interface components {
              * @enum {string}
              */
             type: "progress";
+        };
+        /** ProjectApply */
+        ProjectApply: {
+            /** Clip Id */
+            clip_id?: number | null;
+            /** Document */
+            document?: {
+                [key: string]: unknown;
+            } | null;
+            /** Parts */
+            parts: ("captions" | "text" | "look" | "layout" | "logo" | "music" | "intro" | "outro")[];
+            /**
+             * Preview
+             * @default false
+             */
+            preview?: boolean;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "clip" | "template" | "brand";
+            /** Template Id */
+            template_id?: number | null;
+        };
+        /** ProjectApplyOut */
+        ProjectApplyOut: {
+            /** Changed */
+            changed: number[];
+            /** Clips */
+            clips: number;
+            /** Part Labels */
+            part_labels: string[];
+            /** Parts */
+            parts: string[];
+            /** Previews */
+            previews: components["schemas"]["ApplyPreview"][];
         };
         /** ProjectDetail */
         ProjectDetail: {
@@ -3341,6 +4058,45 @@ export interface components {
             mode: "target";
             /** Seconds */
             seconds: number;
+        };
+        /** TemplateCreate */
+        TemplateCreate: {
+            /** Clip Id */
+            clip_id: number;
+            /** Document */
+            document?: {
+                [key: string]: unknown;
+            } | null;
+            intro?: components["schemas"]["CardIn"] | null;
+            /** Name */
+            name: string;
+            outro?: components["schemas"]["CardIn"] | null;
+            /** Parts */
+            parts: ("captions" | "text" | "look" | "layout" | "logo" | "music" | "intro" | "outro")[];
+        };
+        /** TemplateOut */
+        TemplateOut: {
+            /** Created At */
+            created_at: number;
+            /** Fragment */
+            fragment: {
+                [key: string]: unknown;
+            };
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Part Labels */
+            part_labels: string[];
+            /** Parts */
+            parts: string[];
+            /** Updated At */
+            updated_at: number;
+        };
+        /** TemplateRename */
+        TemplateRename: {
+            /** Name */
+            name: string;
         };
         /**
          * TextBox
@@ -4092,6 +4848,176 @@ export interface operations {
             };
         };
     };
+    get_brand_kit_api_brand_kit_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandKitOut"];
+                };
+            };
+        };
+    };
+    put_brand_kit_api_brand_kit_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandKitIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandKitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_brand_font_api_brand_kit_font_post: {
+        parameters: {
+            query: {
+                filename: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandKitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_brand_logo_api_brand_kit_logo_post: {
+        parameters: {
+            query: {
+                filename: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandKitOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_brand_logo_api_brand_kit_logo_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandKitOut"];
+                };
+            };
+        };
+    };
+    use_brand_file_api_brand_kit_use_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrandUse"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_caption_looks_api_caption_looks_get: {
         parameters: {
             query?: never;
@@ -4343,6 +5269,72 @@ export interface operations {
             };
         };
     };
+    captions_srt_api_clips__clip_id__captions_srt_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_cover_api_clips__clip_id__cover_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CoverRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     download_clip_api_clips__clip_id__download_get: {
         parameters: {
             query?: {
@@ -4398,6 +5390,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmphasisOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_export_api_clips__clip_id__export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_estimate_api_clips__clip_id__export_estimate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstimateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clip_exports_api_clips__clip_id__exports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"][];
                 };
             };
             /** @description Validation Error */
@@ -4639,6 +5732,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClipEdit"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_render_api_clips__clip_id__preview_render_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
                 };
             };
             /** @description Validation Error */
@@ -4958,6 +6086,203 @@ export interface operations {
             header?: never;
             path: {
                 cp: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_queue_api_exports_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"][];
+                };
+            };
+        };
+    };
+    export_queue_events_api_exports_events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    get_export_api_exports__export_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_export_api_exports__export_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_export_api_exports__export_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_export_api_exports__export_id__download_get: {
+        parameters: {
+            query?: {
+                kind?: "mp4" | "srt" | "jpg";
+            };
+            header?: never;
+            path: {
+                export_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_events_api_exports__export_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: number;
             };
             cookie?: never;
         };
@@ -5347,6 +6672,41 @@ export interface operations {
             };
         };
     };
+    apply_to_all_api_projects__project_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectApply"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectApplyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     cancel_project_api_projects__project_id__cancel_post: {
         parameters: {
             query?: never;
@@ -5431,6 +6791,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_all_api_projects__project_id__export_all_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportAllRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportOut"][];
                 };
             };
             /** @description Validation Error */
@@ -5829,6 +7224,37 @@ export interface operations {
             };
         };
     };
+    shared_file_api_shared__file__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                file: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     builtin_sounds_api_sounds_get: {
         parameters: {
             query?: never;
@@ -5920,6 +7346,160 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CleanupResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_templates_api_templates_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"][];
+                };
+            };
+        };
+    };
+    create_template_api_templates_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_template_api_templates__template_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_template_api_templates__template_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    apply_template_api_templates__template_id__apply_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                template_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplyToDocument"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentOut"];
                 };
             };
             /** @description Validation Error */

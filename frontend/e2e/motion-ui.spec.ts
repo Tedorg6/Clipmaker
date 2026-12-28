@@ -5,7 +5,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
 import { deflateSync } from "node:zlib";
-import { expectAccessible, MEDIA, waitForAllClips, waitForClips, watchForErrors } from "./helpers";
+import { expectAccessible, exportClip, MEDIA, waitForAllClips, waitForClips, watchForErrors } from "./helpers";
 
 type Item = { id: string; speed: number; keepPitch: boolean; freeze?: boolean; assetId: string; effects?: { id: string }[];
   keyframes?: Record<string, unknown[]>; layout: { mode: string }; transform: { x: number; y: number } };
@@ -166,7 +166,6 @@ test("speed, punch-ins, held frames, layouts, picture in picture, keys and the M
   expect(main[3].assetId).not.toBe("src");
   expect(main[4].assetId).toBe("src");
 
-  await page.getByRole("button", { name: "Export clip" }).click();
-  await expect(page.getByText("Exported. The clip is ready to download.")).toBeVisible({ timeout: 240_000 });
+  await exportClip(page, 240_000);
   expect(errors).toEqual([]);
 });

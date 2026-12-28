@@ -9,6 +9,7 @@ import SetupCheck from "./screens/SetupCheck";
 import FirstRun from "./screens/FirstRun";
 import ProjectScreen from "./screens/Project";
 import Studio from "./studio/Studio";
+import { ExportQueue, ExportToasts } from "./components/ExportQueue";
 
 // Development only: the build drops this (import.meta.env.DEV is false there), so users never get it.
 const Styleguide = import.meta.env.DEV ? lazy(() => import("./screens/Styleguide")) : null;
@@ -58,6 +59,7 @@ function TopBar({ path }: { path: string }) {
           <img src="/favicon.svg" alt="" width={26} height={26} />
           <span className="font-display text-lg font-semibold max-[400px]:sr-only">ClipMaker</span>
         </Link>
+        <ExportQueue />
         {links.map((l) => (
           <Link
             key={l.href}
@@ -134,6 +136,7 @@ export default function App() {
           </ScreenErrorBoundary>
         </main>
         <Toasts />
+        <ExportToasts />
       </>
     );
   }
@@ -150,6 +153,7 @@ export default function App() {
         </ScreenErrorBoundary>
       </main>
       <Toasts />
+      <ExportToasts />
     </>
   );
 }

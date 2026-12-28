@@ -11,6 +11,7 @@ import { captionsTrack, mainTrack, speaks, type CaptionStyleDoc, type Doc } from
 import { Section } from "./panel-parts";
 import { useLibrary } from "./library";
 import { fontAsset } from "./overlay-ops";
+import { BRAND_FONT, BrandFontGroup, copyBrandFile } from "./brand";
 import { peek, type EditorStore } from "./store";
 import { dollars, useAi } from "./ai";
 
@@ -88,17 +89,22 @@ export default function CaptionsPanel({ store, doc, words, registry, projectId, 
               <label htmlFor="caption-font" className="mb-1.5 block text-sm font-semibold">Font</label>
               <Select id="caption-font" value={fontValue} onChange={(e) => {
                 const v = e.target.value;
-                if (v.startsWith("lib:")) {
-                  const id = Number(v.slice(4));
-                  const fam = lib.fonts.find((f) => f.id === id);
+                const applyLibFont = (id: number, family: string) =>
                   edit("Changed the caption font", (d) => {
-                    const key = fontAsset(d, id, fam?.family || fam?.name || "Imported font");
+                    const key = fontAsset(d, id, family);
                     const t = captionsTrack(d);
                     if (t) t.style.font = key;
                   });
+                if (v.startsWith(BRAND_FONT)) {
+                  void copyBrandFile(projectId, v.slice(BRAND_FONT.length)).then((f) => f && applyLibFont(f.id, f.family));
+                } else if (v.startsWith("lib:")) {
+                  const id = Number(v.slice(4));
+                  const fam = lib.fonts.find((f) => f.id === id);
+                  applyLibFont(id, fam?.family || fam?.name || "Imported font");
                 } else setStyle("Changed the caption font", { font: v || null });
               }}>
                 <option value="">The style's own font</option>
+                <BrandFontGroup fonts={fonts} />
                 {fonts.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}
                 {lib.fonts.length > 0 && (
                   <optgroup label="My fonts">

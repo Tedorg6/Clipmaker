@@ -155,6 +155,23 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX exports_clip ON exports(clip_id);
     """,
+    # 3 is for exporting from the editor: a queue of exports, each kept as a version, and quick previews.
+    # `preset` now names the shape (vertical, square, portrait, landscape, or "own" for the clip's own shape).
+    """
+    ALTER TABLE exports ADD COLUMN kind TEXT NOT NULL DEFAULT 'export';     -- export | preview | cover
+    ALTER TABLE exports ADD COLUMN quality TEXT NOT NULL DEFAULT 'standard'; -- draft | standard | high
+    ALTER TABLE exports ADD COLUMN fps TEXT NOT NULL DEFAULT 'source';       -- source | 30 | 60
+    ALTER TABLE exports ADD COLUMN version INTEGER NOT NULL DEFAULT 0;       -- 1, 2, 3 ... for each clip's exports
+    ALTER TABLE exports ADD COLUMN document TEXT NOT NULL DEFAULT '{}';      -- the edit as it was when asked for
+    ALTER TABLE exports ADD COLUMN params TEXT NOT NULL DEFAULT '{}';        -- preview range, cover frame and title
+    ALTER TABLE exports ADD COLUMN width INTEGER;
+    ALTER TABLE exports ADD COLUMN height INTEGER;
+    ALTER TABLE exports ADD COLUMN encoder TEXT NOT NULL DEFAULT '';
+    ALTER TABLE exports ADD COLUMN srt_path TEXT;
+    ALTER TABLE exports ADD COLUMN cancel_requested INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE exports ADD COLUMN started_at REAL;
+    CREATE INDEX exports_status ON exports(status, kind);
+    """,
 ]
 
 # Before these migrations run on an existing database, a copy is kept next to it under this name.

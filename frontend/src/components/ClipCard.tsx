@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
-import { Captions, Copy, Download, MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
-import { api, toFriendly, type ClipOut } from "../api/client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Captions, Check, Copy, Download, MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
+import { api, toFriendly, type ClipOut, type ExportOut } from "../api/client";
+import { useExportChanges } from "../hooks/useExports";
 import { CATEGORY_LABELS, formatDuration } from "../format";
 import { AnchorButton, Button, ErrorPanel, IconButton, LinkButton, Menu, Spinner, toast, type MenuItem } from "../ui";
 
@@ -53,6 +54,17 @@ export default function ClipCard({
 }) {
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
+  // An export of this clip just landed: the picture settles into place with a check mark, once.
+  const [landed, setLanded] = useState<number | null>(null);
+  const onExport = useCallback((e: ExportOut) => {
+    if (e.kind === "export" && e.clip_id === clip.id && e.status === "done") setLanded(e.id);
+  }, [clip.id]);
+  useExportChanges(onExport);
+  useEffect(() => {
+    if (landed === null) return;
+    const t = setTimeout(() => setLanded(null), 2600);
+    return () => clearTimeout(t);
+  }, [landed]);
   const [withSound, setWithSound] = useState(false);
   const [retrying, setRetrying] = useState(false);
 
@@ -126,10 +138,17 @@ export default function ClipCard({
 
   const frame = (
     <div
+      key={landed ?? "frame"}
       className={`relative w-full overflow-hidden rounded-lg bg-black ${ASPECT[clip.shape] ?? "aspect-[9/16]"} ${feature ? "" : "max-h-[30rem]"} ${
         selected ? "outline-2 outline-offset-2 outline-amber" : ""
-      }`}
+      } ${landed !== null ? "cm-settle" : ""}`}
     >
+      {landed !== null && (
+        <span role="status" className="cm-pop absolute right-2 top-2 z-10 flex h-8 w-8 items-center justify-center rounded-full bg-ok text-bay shadow-float">
+          <Check aria-hidden size={18} strokeWidth={3} />
+          <span className="sr-only">Exported</span>
+        </span>
+      )}
       {ready ? (
         <>
           <video

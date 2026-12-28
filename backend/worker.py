@@ -13,7 +13,7 @@ import threading
 import time
 
 from backend import config, db, logsetup
-from backend.pipeline import runner
+from backend.pipeline import exports, runner
 from backend.services import proc, storage
 
 log = logging.getLogger("clipmaker.worker")
@@ -70,11 +70,15 @@ def main() -> None:
     logsetup.setup("worker")
     db.migrate()
     runner.mark_interrupted()
+    exports.resume_interrupted()
     if os.environ.get("CLIPMAKER_WORKER_WATCH_STDIN", "1") == "1":
         threading.Thread(target=_watch_parent, args=(_take_stdin(),), name="parent-watch", daemon=True).start()
     lanes = [
         threading.Thread(target=_lane, args=(("process", "more", "refind"),), name="projects", daemon=True),
         threading.Thread(target=_lane, args=(("render",),), name="single-clips", daemon=True),
+        # Exports from the editor, one at a time; quick previews and covers beside them, so they never wait.
+        threading.Thread(target=exports.lane, args=(exports.EXPORT_KINDS, stop), name="exports", daemon=True),
+        threading.Thread(target=exports.lane, args=(exports.QUICK_KINDS, stop), name="quick-previews", daemon=True),
     ]
     for t in lanes:
         t.start()

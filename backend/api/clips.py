@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import shutil
 from pathlib import Path
 from typing import Literal, Optional
 from urllib.parse import quote
@@ -16,7 +17,7 @@ from pydantic import Field
 from backend.models import (
     ActionResult, CaptionLayout, CaptionLayoutRequest, ClipEdit, ClipOut, CropPlan, FramingPreviewRequest, Out,
 )
-from backend.pipeline import runner
+from backend.pipeline import exports, runner
 from backend.services import storage
 from backend.timeline import compiler, store
 
@@ -134,12 +135,14 @@ def original_settings(clip_id: int) -> ClipEdit:
 def delete_clip(clip_id: int) -> ActionResult:
     with db.db() as conn:
         clip = get_clip_row(conn, clip_id)
+        project = get_project_row(conn, clip["project_id"])
         conn.execute("DELETE FROM clips WHERE id=?", (clip_id,))
     for key in ("output_path", "srt_path"):
         if clip.get(key):
             Path(clip[key]).unlink(missing_ok=True)
     if clip.get("output_path"):
         Path(clip["output_path"]).with_suffix(".jpg").unlink(missing_ok=True)
+    shutil.rmtree(exports.folder(storage.project_dir(project), clip_id), ignore_errors=True)  # its versions
     return ActionResult(ok=True)
 
 
