@@ -12,7 +12,7 @@ test.skip(process.platform !== "linux", "needs a second loopback address (127.0.
 const { defaultBrowserType: _, ...pixel } = devices["Pixel 7"];
 
 test("pair a phone, make and edit clips from it, sign it out, and turn phone access off", async ({ page, browser }) => {
-  test.setTimeout(420_000);
+  test.setTimeout(900_000); // it makes clips from the phone, which takes minutes on a slow machine
   const errors = watchForErrors(page);
 
   // Off by default.

@@ -165,8 +165,8 @@ def start(app) -> None:
             _error = "This computer doesn't seem to be on a home network (Wi-Fi or a cable to your router), so a phone can't reach it."
             raise ClipMakerError("unexpected", "no home network address", message=_error)
         port = _free_port(ip, int(db.get_setting("phone_port") or 0))
-        server = uvicorn.Server(uvicorn.Config(app, host=ip, port=port, lifespan="off", log_level="warning",
-                                               access_log=False, timeout_graceful_shutdown=0))
+        server = _server_class(uvicorn)(uvicorn.Config(app, host=ip, port=port, lifespan="off", log_level="warning",
+                                                          access_log=False, timeout_graceful_shutdown=0))
         thread = threading.Thread(target=server.run, name="phone-server", daemon=True)
         thread.start()
         deadline = time.monotonic() + 10
@@ -180,6 +180,22 @@ def start(app) -> None:
         _pin, _wrong, _paused = _new_pin(), 0, False
         db.set_setting("phone_port", port)
         log.info("phone access on at %s", url())
+
+
+def _server_class(uvicorn):
+    class _PhoneServer(uvicorn.Server):
+        """Stopping cuts every connection at once, idle or busy (a page's live updates, a keep-alive socket the
+        phone would reuse), before the listening socket goes: a phone can't keep talking to a server that is off."""
+
+        async def shutdown(self, sockets=None):
+            for conn in list(self.server_state.connections):
+                transport = getattr(conn, "transport", None)
+                if transport is not None:
+                    transport.abort()
+            await super().shutdown(sockets=sockets)
+            await asyncio.sleep(0)  # let the aborted sockets close before the loop ends
+
+    return _PhoneServer
 
 
 class _QuietStop(logging.Filter):
@@ -210,7 +226,9 @@ def stop() -> None:
             server.should_exit = True
             server.force_exit = True
             if thread is not None:
-                thread.join(5)
+                thread.join(15)
+                if thread.is_alive():
+                    log.warning("the phone server took more than 15 seconds to stop")
         finally:
             _stopping = False
         log.info("phone access off")

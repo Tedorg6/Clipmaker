@@ -192,6 +192,40 @@ def test_a_real_server_that_stops_at_once(client, monkeypatch):
     assert again["url"] == state["url"]
 
 
+def test_turning_off_cuts_busy_and_idle_connections(client, monkeypatch):
+    """A page's live updates (a stream that never ends by itself) and an idle keep-alive connection both end when
+    phone access is turned off; neither keeps a phone talking to a server that is off."""
+    import threading
+
+    monkeypatch.setenv("CLIPMAKER_PHONE_ADDRESS", "127.0.0.1")
+    state = client.put("/api/phone", json={"on": True}).json()
+    with httpx.Client(base_url=state["url"], timeout=5) as idle, httpx.Client(base_url=state["url"], timeout=60) as busy:
+        assert idle.post("/api/phone/pair", json={"pin": state["pin"], "name": "Real"}).status_code == 200
+        busy.cookies = idle.cookies
+        opened, ended = threading.Event(), threading.Event()
+
+        def listen() -> None:
+            try:
+                with busy.stream("GET", "/api/exports/events") as r:
+                    assert r.status_code == 200
+                    for _ in r.iter_raw():
+                        opened.set()
+            except httpx.TransportError:
+                pass
+            finally:
+                ended.set()
+
+        threading.Thread(target=listen, daemon=True).start()
+        assert opened.wait(5)
+        assert idle.get("/api/projects").status_code == 200  # the idle one has just been used
+        t = time.monotonic()
+        assert client.put("/api/phone", json={"on": False}).json()["running"] is False
+        assert ended.wait(5), "the live updates stream stayed open"
+        assert time.monotonic() - t < 5
+        with pytest.raises(httpx.TransportError):
+            idle.get("/api/projects")
+
+
 def test_turning_off_doesnt_log_the_cut_connections_as_errors(monkeypatch):
     import asyncio
     import logging
