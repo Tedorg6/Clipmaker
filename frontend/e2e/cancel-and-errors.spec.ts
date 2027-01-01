@@ -5,7 +5,7 @@ import { expectAccessible, MEDIA, serveMedia, watchForErrors } from "./helpers";
 
 test("cancel stops the work, and carrying on picks it up again", async ({ page, request }) => {
   await page.goto("/");
-  await page.getByLabel("Choose a video file").setInputFiles(join(MEDIA, "long.mp4"));
+  await page.getByLabel("Choose video files").setInputFiles(join(MEDIA, "long.mp4"));
   await expect(page).toHaveURL(/\/project\/\d+$/, { timeout: 120_000 });
   const id = Number(page.url().split("/").pop());
   await expect(page.getByRole("button", { name: "Cancel" })).toBeVisible();
@@ -57,7 +57,7 @@ test("friendly messages for links that don't work", async ({ page }) => {
 
 test("a file that isn't a video is turned away with a reason", async ({ page }) => {
   await page.goto("/");
-  await page.getByLabel("Choose a video file").setInputFiles(join(MEDIA, "not-a-video.mp4"));
+  await page.getByLabel("Choose video files").setInputFiles(join(MEDIA, "not-a-video.mp4"));
   await expect(page.getByText("That file isn't a video I can read.")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("Try an mp4, mov, mkv or webm file.")).toBeVisible();
   await expect(page).toHaveURL(/\/$/);

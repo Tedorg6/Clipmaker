@@ -45,6 +45,7 @@ def _settings_out() -> SettingsOut:
         hardware_encoder=bool(s.get("hardware_encoder")),
         default_options=ClipOptions(**(s.get("default_options") or {})),
         notify_when_done=notify.wanted(),
+        hook_new_clips=bool(s.get("hook_new_clips")),
         data_dir=str(config.DATA_DIR),
         logs_dir=str(config.LOGS_DIR),
     )

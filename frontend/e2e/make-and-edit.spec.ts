@@ -35,7 +35,7 @@ test("paste a link, get clips and download one", async ({ page, request }) => {
 test("upload a file and edit a clip in the editor", async ({ page, request }) => {
   const errors = watchForErrors(page);
   await page.goto("/");
-  await page.getByLabel("Choose a video file").setInputFiles(join(MEDIA, "talk.mp4"));
+  await page.getByLabel("Choose video files").setInputFiles(join(MEDIA, "talk.mp4"));
   await expect(page).toHaveURL(/\/project\/\d+$/, { timeout: 60_000 });
   await waitForClips(page);
   await waitForAllClips(page);

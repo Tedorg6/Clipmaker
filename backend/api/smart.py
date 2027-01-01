@@ -5,6 +5,7 @@ They read the edit as it is in the editor (it may not be saved yet), so the body
 
 from __future__ import annotations
 
+import re
 from typing import Literal, Optional
 
 from fastapi import APIRouter
@@ -278,20 +279,53 @@ def keywords(clip_id: int, body: KeywordsRequest) -> KeywordsOut:
 class TitlesOut(Out):
     titles: list[str]
     cost_usd: float
+    source: Literal["ai", "free"] = "ai"
+
+
+class TitlesRequest(DocRequest):
+    free: bool = False  # the free ideas even when AI mode is on
+
+
+def sentence_texts(got: Loaded) -> list[str]:
+    """The clip's sentences in timeline order, as its captions show them."""
+    t = got.transcript
+    sentence_of = {i: s.id for s in t.sentences for i in range(s.first_word, s.last_word + 1)}
+    return [" ".join(x for x in (got.shown.get(i, "") for i in s.words) if x).strip()
+            for s in smart.clip_sentences(got.words, sentence_of, got.doc.duration)]
+
+
+def topic_word(got: Loaded) -> str:
+    """The word the clip is most about, guessed without AI: a guessed key word that comes back, else the first one."""
+    picks = [got.shown.get(i, "") for i in smart.guess_keywords(got.words)]
+    picks = [re.sub(r"[^\w'-]", "", p) for p in picks]
+    picks = [p for p in picks if len(p) >= 4 and p.replace("'", "").replace("-", "").isalpha()]
+    if not picks:
+        return ""
+    counts = {p.lower(): 0 for p in picks}
+    for w in got.words:
+        b = re.sub(r"[^\w'-]", "", got.shown.get(w.i, "")).lower()
+        if b in counts:
+            counts[b] += 1
+    best = max(picks, key=lambda p: (counts[p.lower()], -picks.index(p)))
+    return best
 
 
 @router.post("/{clip_id}/hook-titles", response_model=TitlesOut)
-def hook_titles(clip_id: int, body: DocRequest) -> TitlesOut:
-    """Three title ideas from the AI (it needs a saved Anthropic key and costs a little)."""
+def hook_titles(clip_id: int, body: TitlesRequest) -> TitlesOut:
+    """Three hook title ideas. In AI mode (with a saved key) the AI writes them, for a little money; otherwise they
+    are made from the clip's own strongest lines, for free. Either way they stay true to what the clip says."""
     from backend.pipeline import select_ai
 
     got = Loaded(clip_id, body)
-    ai = got.ai()
+    ai = None if body.free or db.get_setting("picking_mode") != "ai" else got.ai()
     if ai is None:
-        raise fail("unexpected", status=400, message="Title ideas need an Anthropic key: add one in Settings.")
+        titles = smart.titles_free(sentence_texts(got), topic_word(got))
+        if not titles:
+            raise fail("unexpected", status=422, message="This clip has too few words to make a title from. Write one yourself in Text.")
+        return TitlesOut(titles=titles, cost_usd=0.0, source="free")
     text = " ".join(got.shown.get(w.i, w.text) for w in got.words)
     try:
         titles, cost = smart.titles_ai(text, model=ai[0], api_key=ai[1])
     except select_ai.AIError as exc:
         raise fail("unexpected", status=502, message=_ai_failed(exc) + ". Try again in a moment.")
-    return TitlesOut(titles=titles, cost_usd=round(cost, 4))
+    return TitlesOut(titles=titles, cost_usd=round(cost, 4), source="ai")

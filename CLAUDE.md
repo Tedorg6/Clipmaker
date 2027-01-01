@@ -598,8 +598,33 @@ See `desktop/README.md` for the architecture, the build and the tests. What to k
   build machine's plug-ins, so CI installs `gstreamer1.0-plugins-base/-good/-libav`); the .deb depends on those
   packages. Without them the page process crashed on the first screen with a clip (blank window). Any change
   to the Linux packaging must keep `test_shell.py` opening the sample project.
+- Start at login is per user everywhere. On Windows, `login.rs` calls `auto-launch` directly in `CurrentUser` mode:
+  the autostart plugin's default (`Dynamic`) writes the machine-wide `HKLM` Run key whenever the app runs as an
+  administrator (GitHub's Windows runner does), which would start ClipMaker for every user.
 - Under Xvfb with no window manager, GTK counts a window as focused when the pointer is over it, and GTK's hidden
   leader window is named after the program (`clipmaker`); `test_shell.py` handles both. Don't "fix" the app for them.
+
+### Queue and watch folder (brief sections 5.1 and 4.3, milestone 3)
+
+- One queue for every video: `jobs.position` orders the waiting jobs (lower first, claimed by `position, id`);
+  the projects lane works on one at a time. Pause on a waiting job sets it `held` (project `paused`) and keeps its
+  place; pause on the working job sets `pause_requested` and cancels it, and it resumes from its checkpoints.
+  Adding several links goes through `pipeline/intake.py` (the same checks as one link); the problem links stay in
+  the box with the reason. Several files upload one at a time from a module-level store (`uploadQueue.ts`), so
+  leaving the page doesn't stop them.
+- The watch folder (`services/watch.py`) is a thread in the worker: it lists the folder every few seconds, waits
+  until a file's size and time have been still for `STILL_FOR` seconds (copying finished), checks it like an
+  upload and adds it to the queue. Files already there when watching starts are left alone (`there_before`). A
+  folder inside ClipMaker's data folder is refused. Its "into the posting plan" part waits for the plan (M7).
+
+### Hook titles (brief section 5.2)
+
+- A hook is an ordinary text layer from the Hook preset (`pipeline/hooks.py` mirrors `TEXT_PRESETS.hook` in
+  `overlay-ops.ts`; keep them in step). With `hook_new_clips` on, each new clip with speech gets one: the AI's
+  title when the AI picked the clip, otherwise `titles_free`'s first idea. Free ideas are made only from the clip's
+  own sentences (strongest line, its own question, topic + another line), so they can't promise what the clip
+  doesn't say; the AI prompt forbids promises the words don't contain. Picking another idea changes the existing
+  hook's words (`setHook`, found at the start near the top) instead of stacking a second one.
 
 ### Platform rules, checked 2027-01-01 (re-check before relying on them)
 

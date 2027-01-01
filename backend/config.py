@@ -185,6 +185,7 @@ DEFAULT_SETTINGS: dict[str, object] = {
         "caption_style": "bold",
     },
     "notify_when_done": None,  # None: not chosen yet, which means on in the desktop app and off in the browser
+    "hook_new_clips": False,  # new clips start with a hook title at the top (pipeline/hooks.py)
 }
 
 

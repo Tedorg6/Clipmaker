@@ -20,7 +20,7 @@ test("every other tool does what it says and is saved", async ({ page, request }
   test.setTimeout(480_000);
   const errors = watchForErrors(page);
   await page.goto("/");
-  await page.getByLabel("Choose a video file").setInputFiles(join(MEDIA, "talk.mp4"));
+  await page.getByLabel("Choose video files").setInputFiles(join(MEDIA, "talk.mp4"));
   await expect(page).toHaveURL(/\/project\/\d+$/, { timeout: 60_000 });
   await waitForClips(page);
   await waitForAllClips(page);

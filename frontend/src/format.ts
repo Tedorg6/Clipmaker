@@ -51,6 +51,26 @@ export function parseTime(text: string): number | null {
   return total;
 }
 
+/** The links in what was typed or pasted: one per line (spaces and commas between them work too). */
+export function linksIn(text: string): string[] {
+  return text
+    .split(/[\s,]+/)
+    .map((t) => t.trim())
+    .filter(Boolean);
+}
+
+/** A link, short enough to stand in for a title: the site and the page, without https:// or www. */
+export function shortLink(link: string, max = 60): string {
+  let text = link;
+  try {
+    const u = new URL(link);
+    text = `${u.host.replace(/^www\./, "")}${u.pathname === "/" ? "" : u.pathname}${u.search}`;
+  } catch {
+    /* not a full link: show it as it is */
+  }
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+}
+
 export function looksLikeLink(text: string): boolean {
   return /^(https?:\/\/|www\.)\S+\.\S+/i.test(text.trim()) || /^[a-z0-9-]+(\.[a-z0-9-]+)+\/\S*/i.test(text.trim());
 }

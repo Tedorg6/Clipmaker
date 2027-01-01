@@ -524,6 +524,7 @@ class SettingsOut(Out):
     hardware_encoder: bool
     default_options: ClipOptions
     notify_when_done: bool
+    hook_new_clips: bool
     data_dir: str
     logs_dir: str
 
@@ -540,6 +541,7 @@ class SettingsUpdate(BaseModel):
     hardware_encoder: Optional[bool] = None
     default_options: Optional[ClipOptions] = None
     notify_when_done: Optional[bool] = None
+    hook_new_clips: Optional[bool] = None
 
 
 class ApiKeyRequest(BaseModel):

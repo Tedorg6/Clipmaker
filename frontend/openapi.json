@@ -115,6 +115,51 @@
     "title": "ActionResult",
     "type": "object"
    },
+   "AddLinksOut": {
+    "properties": {
+     "added": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Added",
+      "type": "array"
+     },
+     "problems": {
+      "items": {
+       "$ref": "#/components/schemas/LinkProblem"
+      },
+      "title": "Problems",
+      "type": "array"
+     }
+    },
+    "required": [
+     "added",
+     "problems"
+    ],
+    "title": "AddLinksOut",
+    "type": "object"
+   },
+   "AddLinksRequest": {
+    "properties": {
+     "options": {
+      "$ref": "#/components/schemas/ClipOptions"
+     },
+     "urls": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 50,
+      "minItems": 1,
+      "title": "Urls",
+      "type": "array"
+     }
+    },
+    "required": [
+     "urls"
+    ],
+    "title": "AddLinksRequest",
+    "type": "object"
+   },
    "Animation": {
     "additionalProperties": false,
     "properties": {
@@ -3996,6 +4041,24 @@
     "title": "LicenseOut",
     "type": "object"
    },
+   "LinkProblem": {
+    "properties": {
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "message"
+    ],
+    "title": "LinkProblem",
+    "type": "object"
+   },
    "Look": {
     "additionalProperties": false,
     "properties": {
@@ -4216,6 +4279,23 @@
     "title": "OldFolderOut",
     "type": "object"
    },
+   "OrderRequest": {
+    "properties": {
+     "project_ids": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 1000,
+      "title": "Project Ids",
+      "type": "array"
+     }
+    },
+    "required": [
+     "project_ids"
+    ],
+    "title": "OrderRequest",
+    "type": "object"
+   },
    "OverlayTrack": {
     "additionalProperties": false,
     "properties": {
@@ -4393,7 +4473,8 @@
       "enum": [
        "data_folder",
        "old_data",
-       "projects_folder"
+       "projects_folder",
+       "watch_folder"
       ],
       "title": "Purpose",
       "type": "string"
@@ -5040,6 +5121,84 @@
     "title": "ProjectSummary",
     "type": "object"
    },
+   "QueueItem": {
+    "properties": {
+     "from_watch_folder": {
+      "default": false,
+      "title": "From Watch Folder",
+      "type": "boolean"
+     },
+     "job": {
+      "$ref": "#/components/schemas/JobOut"
+     },
+     "project_id": {
+      "title": "Project Id",
+      "type": "integer"
+     },
+     "source_type": {
+      "title": "Source Type",
+      "type": "string"
+     },
+     "source_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Source Url"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     },
+     "thumbnail_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Thumbnail Url"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "project_id",
+     "title",
+     "source_type",
+     "source_url",
+     "thumbnail_url",
+     "state",
+     "job",
+     "from_watch_folder"
+    ],
+    "title": "QueueItem",
+    "type": "object"
+   },
+   "QueueOut": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/QueueItem"
+      },
+      "title": "Items",
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "QueueOut",
+    "type": "object"
+   },
    "RangeLength": {
     "description": "Clips between two lengths.",
     "properties": {
@@ -5543,6 +5702,10 @@
       "title": "Has Api Key",
       "type": "boolean"
      },
+     "hook_new_clips": {
+      "title": "Hook New Clips",
+      "type": "boolean"
+     },
      "keep_originals_days": {
       "title": "Keep Originals Days",
       "type": "integer"
@@ -5613,6 +5776,7 @@
      "hardware_encoder",
      "default_options",
      "notify_when_done",
+     "hook_new_clips",
      "data_dir",
      "logs_dir"
     ],
@@ -5663,6 +5827,17 @@
        }
       ],
       "title": "Hardware Encoder"
+     },
+     "hook_new_clips": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hook New Clips"
      },
      "keep_originals_days": {
       "anyOf": [
@@ -6750,6 +6925,15 @@
       "title": "Cost Usd",
       "type": "number"
      },
+     "source": {
+      "default": "ai",
+      "enum": [
+       "ai",
+       "free"
+      ],
+      "title": "Source",
+      "type": "string"
+     },
      "titles": {
       "items": {
        "type": "string"
@@ -6760,9 +6944,29 @@
     },
     "required": [
      "titles",
-     "cost_usd"
+     "cost_usd",
+     "source"
     ],
     "title": "TitlesOut",
+    "type": "object"
+   },
+   "TitlesRequest": {
+    "properties": {
+     "document": {
+      "additionalProperties": true,
+      "title": "Document",
+      "type": "object"
+     },
+     "free": {
+      "default": false,
+      "title": "Free",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "document"
+    ],
+    "title": "TitlesRequest",
     "type": "object"
    },
    "Transcript": {
@@ -7352,6 +7556,99 @@
      "document"
     ],
     "title": "VoiceSampleRequest",
+    "type": "object"
+   },
+   "WatchFolderOut": {
+    "properties": {
+     "folder": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Folder"
+     },
+     "ok": {
+      "default": true,
+      "title": "Ok",
+      "type": "boolean"
+     },
+     "problem": {
+      "default": "",
+      "title": "Problem",
+      "type": "string"
+     },
+     "recent": {
+      "items": {
+       "$ref": "#/components/schemas/WatchedFileOut"
+      },
+      "title": "Recent",
+      "type": "array"
+     }
+    },
+    "required": [
+     "folder",
+     "ok",
+     "problem",
+     "recent"
+    ],
+    "title": "WatchFolderOut",
+    "type": "object"
+   },
+   "WatchFolderRequest": {
+    "properties": {
+     "folder": {
+      "default": "",
+      "maxLength": 4000,
+      "title": "Folder",
+      "type": "string"
+     }
+    },
+    "title": "WatchFolderRequest",
+    "type": "object"
+   },
+   "WatchedFileOut": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+     },
+     "project_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Project Id"
+     },
+     "seen_at": {
+      "title": "Seen At",
+      "type": "number"
+     },
+     "status": {
+      "title": "Status",
+      "type": "string"
+     }
+    },
+    "required": [
+     "name",
+     "status",
+     "project_id",
+     "note",
+     "seen_at"
+    ],
+    "title": "WatchedFileOut",
     "type": "object"
    },
    "WindowWord": {
@@ -9049,7 +9346,7 @@
   },
   "/api/clips/{clip_id}/hook-titles": {
    "post": {
-    "description": "Three title ideas from the AI (it needs a saved Anthropic key and costs a little).",
+    "description": "Three hook title ideas. In AI mode (with a saved key) the AI writes them, for a little money; otherwise they\nare made from the clip's own strongest lines, for free. Either way they stay true to what the clip says.",
     "operationId": "hook_titles_api_clips__clip_id__hook_titles_post",
     "parameters": [
      {
@@ -9066,7 +9363,7 @@
      "content": {
       "application/json": {
        "schema": {
-        "$ref": "#/components/schemas/DocRequest"
+        "$ref": "#/components/schemas/TitlesRequest"
        }
       }
      },
@@ -11382,6 +11679,238 @@
     ]
    }
   },
+  "/api/queue": {
+   "get": {
+    "operationId": "get_queue_api_queue_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Queue",
+    "tags": [
+     "queue"
+    ]
+   }
+  },
+  "/api/queue/links": {
+   "post": {
+    "description": "Several links at once, each checked like a single one. Lines that aren't links, or are already waiting,\nare reported back rather than added.",
+    "operationId": "add_links_api_queue_links_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AddLinksRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AddLinksOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Links",
+    "tags": [
+     "queue"
+    ]
+   }
+  },
+  "/api/queue/order": {
+   "post": {
+    "description": "The waiting and paused items in this order (the one working stays first).",
+    "operationId": "set_order_api_queue_order_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/OrderRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Order",
+    "tags": [
+     "queue"
+    ]
+   }
+  },
+  "/api/queue/{project_id}": {
+   "delete": {
+    "description": "Take it out of the queue. A video that has no clips yet is removed altogether (the link, or the file on your\ncomputer, is untouched); one that already has clips keeps them, and only the extra work stops.",
+    "operationId": "remove_item_api_queue__project_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ActionResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Item",
+    "tags": [
+     "queue"
+    ]
+   }
+  },
+  "/api/queue/{project_id}/pause": {
+   "post": {
+    "operationId": "pause_item_api_queue__project_id__pause_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pause Item",
+    "tags": [
+     "queue"
+    ]
+   }
+  },
+  "/api/queue/{project_id}/resume": {
+   "post": {
+    "operationId": "resume_item_api_queue__project_id__resume_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/QueueOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Resume Item",
+    "tags": [
+     "queue"
+    ]
+   }
+  },
   "/api/registry": {
    "get": {
     "description": "Everything the editor can offer: transitions, text animations, caption styles, fonts and stickers (later\nlooks and effects too). Entries whose preview doesn't match the export closely enough come marked hidden.",
@@ -12057,6 +12586,67 @@
     "summary": "Update Downloader",
     "tags": [
      "settings"
+    ]
+   }
+  },
+  "/api/watch-folder": {
+   "get": {
+    "operationId": "get_watch_folder_api_watch_folder_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WatchFolderOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Watch Folder",
+    "tags": [
+     "queue"
+    ]
+   },
+   "put": {
+    "description": "Start watching a folder (the videos already in it are left alone), or stop with an empty folder.",
+    "operationId": "set_watch_folder_api_watch_folder_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/WatchFolderRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WatchFolderOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Watch Folder",
+    "tags": [
+     "queue"
     ]
    }
   }

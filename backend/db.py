@@ -186,6 +186,22 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX notifications_shown ON notifications(shown_at);
     """,
+    # 5 is for the queue (several links or files at once, in an order you choose, each can be paused) and the
+    # watch folder. A paused job has status 'held'; its project has status 'paused'.
+    """
+    ALTER TABLE jobs ADD COLUMN position REAL;                              -- lower goes first
+    ALTER TABLE jobs ADD COLUMN pause_requested INTEGER NOT NULL DEFAULT 0; -- stop it, but keep its place
+    UPDATE jobs SET position = id;
+    CREATE TABLE watched_files (
+        path TEXT PRIMARY KEY,
+        size INTEGER NOT NULL,
+        mtime REAL NOT NULL,
+        status TEXT NOT NULL,                  -- there_before | added | skipped
+        project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+        note TEXT NOT NULL DEFAULT '',
+        seen_at REAL NOT NULL
+    );
+    """,
 ]
 
 # Before these migrations run on an existing database, a copy is kept next to it under this name.

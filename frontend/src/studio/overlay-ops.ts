@@ -61,7 +61,7 @@ export const TEXT_PRESETS: TextPreset[] = [
   { id: "label", label: "Label", help: "A short tag on a colored box.", make: (s, e) => text(s, Math.min(3, e - s), "NEW", { font: "archivo-black", size: 56, box: { color: LAYER.yellow, opacity: 1, padding: 18, radius: 10, tail: false }, fill: LAYER.ink, uppercase: true }, 0.5, 0.2, anim("pop", "pop-out")) },
   { id: "callout", label: "Callout bubble", help: "A speech bubble that points down.", make: (s, e) => text(s, Math.min(3, e - s), "Wait for it…", { font: "bricolage", size: 68, box: { color: LAYER.white, opacity: 1, padding: 26, radius: 28, tail: true }, fill: LAYER.ink }, 0.5, 0.3, anim("pop", "pop-out")) },
   { id: "lower-third", label: "Lower third", help: "A name and a line, low and to the left.", make: (s, e) => text(s, Math.min(4, e - s), "Your name\nWhat you do", { font: "inter", size: 52, box: { color: LAYER.ink, opacity: 0.8, padding: 22, radius: 12, tail: false }, align: "left", width: 0.6, lineHeight: 1.25 }, 0.36, 0.72, anim("slide-right", "slide-left-out")) },
-  { id: "hook", label: "Hook", help: "Big words at the top for the first 3 seconds.", make: (_s, e) => text(0, Math.min(3, e), "You won't believe this", { font: "anton", size: 110, stroke: { color: LAYER.black, width: 7 }, uppercase: true, width: 0.9 }, 0.5, 0.17, anim("pop", "fade-out")) },
+  { id: "hook", label: "Hook", help: "Big words at the top for the first 3 seconds.", make: (_s, e) => text(0, Math.min(3, e), "Your hook here", { font: "anton", size: 110, stroke: { color: LAYER.black, width: 7 }, uppercase: true, width: 0.9 }, 0.5, 0.17, anim("pop", "fade-out")) },
   { id: "quote", label: "Quote", help: "Words someone said, in a serif.", make: (s, e) => text(s, Math.min(4, e - s), "“Say what you mean.”", { font: "dm-serif", size: 80, shadow: { color: LAYER.black, opacity: 0.6, x: 0, y: 6 } }, 0.5, 0.45, anim("fade", "fade-out")) },
 ];
 
@@ -82,8 +82,36 @@ export function shownFrom(item: OverlayItem): number {
   return r3(item.start + Math.max(0, Math.min(into, item.duration - MIN_LAYER / 2)));
 }
 
-export function addText(doc: Doc, preset: TextPreset, at: number): string {
-  return addLayer(doc, preset.make(at, doc.duration), "x");
+export function addText(doc: Doc, preset: TextPreset, at: number, words?: string): string {
+  const item = preset.make(at, doc.duration);
+  if (words?.trim()) (item as { text: string }).text = words.trim().slice(0, 120);
+  return addLayer(doc, item, "x");
+}
+
+/** The clip's hook, if it has one: big words at the top at the very start (the Hook preset, or one ClipMaker put on
+ * a new clip). Choosing another idea changes its words and keeps how it looks. */
+export function findHook(doc: Doc): TextItem | undefined {
+  for (const t of doc.tracks) {
+    if (t.kind !== "overlay") continue;
+    for (const it of t.items) {
+      if (it.type === "text" && it.start <= 0.05 && it.transform.y >= 0.1 && it.transform.y <= 0.25) return it as TextItem;
+    }
+  }
+  return undefined;
+}
+
+/** Puts a hook on the clip with these words: the hook it has gets them, or a new one is added. Returns its id. */
+export function setHook(doc: Doc, preset: TextPreset, words: string): string {
+  const found = findHook(doc);
+  if (!found) return addText(doc, preset, 0, words);
+  found.text = words.trim().slice(0, 120);
+  return found.id;
+}
+
+/** The words a new hook starts with: the clip's name, which comes from its own strongest line (or the AI's title
+ * for it), never a promise the clip doesn't keep. A clip without one gets a placeholder to write over. */
+export function hookWords(preset: TextPreset, clipTitle: string): string | undefined {
+  return preset.id === "hook" && clipTitle.trim() && clipTitle.trim() !== "A good moment" ? clipTitle : undefined;
 }
 
 /** The callout stickers (generic buttons drawn for ClipMaker), by their character: placed like emoji. */

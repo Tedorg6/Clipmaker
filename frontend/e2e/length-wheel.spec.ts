@@ -177,7 +177,7 @@ test("find clips again at a new length from Results", async ({ page }) => {
   await page.goto("/", { waitUntil: "networkidle" });
   await page.getByRole("slider", { name: "Clip length" }).focus();
   await page.keyboard.type("45");
-  await page.getByLabel("Choose a video file").setInputFiles(join(MEDIA, "talk.mp4"));
+  await page.getByLabel("Choose video files").setInputFiles(join(MEDIA, "talk.mp4"));
   await expect(page).toHaveURL(/\/project\/\d+$/, { timeout: 60_000 });
   const id = Number(page.url().split("/").pop());
   await waitForClips(page);

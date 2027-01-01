@@ -19,7 +19,7 @@ const unfocus = (page: Page) => page.evaluate(() => (document.activeElement as H
 
 async function openClip(page: Page): Promise<number> {
   await page.goto("/");
-  await page.getByLabel("Choose a video file").setInputFiles(join(MEDIA, "talk.mp4"));
+  await page.getByLabel("Choose video files").setInputFiles(join(MEDIA, "talk.mp4"));
   await expect(page).toHaveURL(/\/project\/\d+$/, { timeout: 60_000 });
   await waitForClips(page);
   await waitForAllClips(page);

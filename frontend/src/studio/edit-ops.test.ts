@@ -4,7 +4,7 @@ import { copyOf, edgeAtPlayhead, pasteAt, rippleDelete, toggleMarker } from "./e
 import { nextShuttleRate } from "./keys";
 import { buildCommands, searchCommands, type Command } from "./commands";
 import { createEditorStore } from "./store";
-import { addText, allLayers, findLayer, TEXT_PRESETS } from "./overlay-ops";
+import { addText, allLayers, findHook, findLayer, setHook, TEXT_PRESETS } from "./overlay-ops";
 import { addSound, findSound } from "./sound-ops";
 import { doc, item } from "./ops.test";
 
@@ -142,8 +142,10 @@ describe("the command palette", () => {
     expect(mainTrack(store.getState().doc).items.map((i) => i.look?.id ?? null)).toEqual(["warm", null]);
     list.find((c) => c.id === "pauses")!.run();
     expect(opened).toContain("smart:Find pauses");
+    store.setState({ title: "Nobody tells you this about sleep" });
     list.find((c) => c.id === "text-hook")!.run();
-    expect(allLayers(store.getState().doc).some((l) => l.type === "text")).toBe(true);
+    // A hook starts with the clip's own name (its strongest line), not a promise it may not keep.
+    expect(allLayers(store.getState().doc).filter((l) => l.type === "text").map((l) => (l as { text: string }).text)).toEqual(["Nobody tells you this about sleep"]);
     expect(store.getState().selection).toHaveLength(1);
     list.find((c) => c.id === "transition-crossfade")!.run();
     expect(mainTrack(store.getState().doc).items[0].transitionOut?.id).toBe("crossfade");
@@ -153,5 +155,22 @@ describe("the command palette", () => {
     const { list } = make();
     expect(new Set(list.map((c) => c.id)).size).toBe(list.length);
     expect(new Set(names(list)).size).toBe(list.length);
+  });
+});
+
+describe("hook titles", () => {
+  it("another idea changes the hook's words and keeps its look; a title lower down is not a hook", () => {
+    const d = { ...doc(item("a", 0, 10)), duration: 10 };
+    const hook = TEXT_PRESETS.find((p) => p.id === "hook")!;
+    const caption = TEXT_PRESETS.find((p) => p.id !== "hook" && p.make(0, 10).transform.y > 0.3)!;
+    addText(d, caption, 0, "Lower third");
+    expect(findHook(d)).toBeUndefined();
+    const id = setHook(d, hook, "First idea");
+    findHook(d)!.style.size = 90; // the user made it smaller
+    expect(findHook(d)!.id).toBe(id);
+    expect(setHook(d, hook, "  Second idea ")).toBe(id);
+    const texts = allLayers(d).filter((l) => l.type === "text").map((l) => (l as { text: string }).text);
+    expect(texts).toEqual(["Lower third", "Second idea"]);
+    expect(findHook(d)!.style.size).toBe(90);
   });
 });

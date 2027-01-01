@@ -12,6 +12,7 @@ import { setWheelSound, tick, wheelSoundOn } from "../wheel/tick";
 import { useDesktop } from "../desktop";
 import { DataFolder, StartAtLogin, Updates } from "../components/DesktopSettings";
 import { BringOver, useBringOver } from "../components/BringOver";
+import WatchFolderSettings from "../components/WatchFolderSettings";
 
 /** Bring-over in Settings: only while the desktop app has no projects of its own. */
 function SettingsBringOver() {
@@ -31,7 +32,7 @@ const LANGUAGES: [string, string][] = [
 function Group({ title, children, description, id }: { title: string; description?: ReactNode; children: ReactNode; id?: string }) {
   const headingId = `${id ?? title.toLowerCase().replace(/\W+/g, "-")}-title`;
   return (
-    <section aria-labelledby={headingId} className="grid gap-x-10 gap-y-4 py-8 md:grid-cols-[16rem_minmax(0,1fr)]">
+    <section id={id} aria-labelledby={headingId} className="scroll-mt-16 grid gap-x-10 gap-y-4 py-8 md:grid-cols-[16rem_minmax(0,1fr)]">
       <div>
         <h2 id={headingId} className="font-display text-xl font-semibold">
           {title}
@@ -68,6 +69,12 @@ export default function Settings() {
       .catch((e) => setError(toFriendly(e)));
     api.about().then(setAbout).catch(() => undefined);
   }, []);
+
+  // A link to one group (like /settings#watch-folder from a notification) scrolls to it once the page is there.
+  const loaded = s !== null;
+  useEffect(() => {
+    if (loaded && window.location.hash) document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView();
+  }, [loaded]);
 
   const save = async (patch: SettingsUpdate, message = "Saved") => {
     try {
@@ -198,6 +205,12 @@ export default function Settings() {
 
         <Group title="New clips" description="Used for new videos. The start page also remembers the last choices you made there.">
           <OptionsRow value={{ ...DEFAULT_OPTIONS, ...s.default_options }} onChange={(o: ClipOptions) => void save({ default_options: o })} />
+          <Toggle
+            label="Start every new clip with a hook title"
+            hint="Big words at the top for the first 3 seconds, taken from the clip's strongest line (or the AI's title for it in AI mode), so it only says what the clip says. Change or remove it in the editor."
+            checked={s.hook_new_clips}
+            onChange={(hook_new_clips) => void save({ hook_new_clips }, hook_new_clips ? "Saved. New clips will start with a hook title." : "Saved. New clips start without one.")}
+          />
         </Group>
 
         <Group title="Listening" description="How ClipMaker turns speech into words. Better quality is slower and needs a bigger download the first time.">
@@ -221,6 +234,14 @@ export default function Settings() {
               </Select>
             )}
           </Field>
+        </Group>
+
+        <Group
+          id="watch-folder"
+          title="Watch folder"
+          description="Put videos in a folder and ClipMaker makes them into clips by itself, one after another, whenever it's running."
+        >
+          <WatchFolderSettings />
         </Group>
 
         <Group title="Brand kit" description="Your colors, fonts and logo. The editor offers them first in every color and font list, and templates, covers and Apply to all use them.">

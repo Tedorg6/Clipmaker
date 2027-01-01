@@ -6,7 +6,7 @@ import { toggleMarker } from "./edit-ops";
 import { deleteSelected, selectAdded, splitAtPlayhead, zoomTimeline } from "./keys";
 import { addEffect, setLook, targetPieces, transitionToAll } from "./look-ops";
 import { punchIn } from "./motion-ops";
-import { addProgress, addShape, addSticker, addText, CALLOUT_SIZE, CALLOUTS, SHAPES, TEXT_PRESETS } from "./overlay-ops";
+import { addProgress, addShape, addSticker, addText, CALLOUT_SIZE, CALLOUTS, hookWords, SHAPES, TEXT_PRESETS } from "./overlay-ops";
 import type { PreviewEngine } from "./preview/engine";
 import { redo, undo, type EditorStore } from "./store";
 
@@ -68,7 +68,7 @@ export function buildCommands(c: CommandContext): Command[] {
     // Adding
     ...TEXT_PRESETS.map((p): Command => ({
       id: `text-${p.id}`, label: `Add text: ${p.label}`, group: "Add", keywords: `text title words ${p.help}`, shortcut: p.id === TEXT_PRESETS[0].id ? "T" : undefined,
-      run: () => addAndSelect(`Added a text: ${p.label}`, (d) => addText(d, p, now())),
+      run: () => addAndSelect(`Added a text: ${p.label}`, (d) => addText(d, p, now(), hookWords(p, store.getState().title))),
     })),
     { id: "stickers", label: "Add an emoji or sticker", group: "Add", keywords: "emoji sticker", run: () => c.openDrawer("stickers") },
     ...CALLOUTS.map((k): Command => ({

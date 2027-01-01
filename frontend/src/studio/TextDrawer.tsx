@@ -5,7 +5,7 @@ import { api, toFriendly, type RegistryEntry } from "../api/client";
 import { Button, IconButton, toast } from "../ui";
 import { bank, type FontRef } from "./assets";
 import { importFile, refreshLibrary, useLibrary } from "./library";
-import { addText, allLayers, TEXT_PRESETS } from "./overlay-ops";
+import { addText, allLayers, hookWords, TEXT_PRESETS } from "./overlay-ops";
 import type { PreviewEngine } from "./preview/engine";
 import { useEditor, type EditorStore } from "./store";
 import { DrawerEmpty } from "./DrawerEmpty";
@@ -70,7 +70,8 @@ export default function TextDrawer({ store, engine, fonts, projectId }: { store:
   const add = (i: number) => {
     const at = engine?.time ?? store.getState().playhead;
     let id = "";
-    store.getState().edit(`Added a text: ${TEXT_PRESETS[i].label}`, (d) => void (id = addText(d, TEXT_PRESETS[i], at)));
+    const p = TEXT_PRESETS[i];
+    store.getState().edit(`Added a text: ${p.label}`, (d) => void (id = addText(d, p, at, hookWords(p, store.getState().title))));
     selectAdded(store, engine, id ? [id] : []);
   };
   const remove = async (id: number, name: string) => {

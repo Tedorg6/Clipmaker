@@ -8,7 +8,7 @@ import threading
 import time
 import zipfile
 from pathlib import Path
-from typing import AsyncIterator, Iterator, Optional
+from typing import AsyncIterator, Iterator
 
 from fastapi import APIRouter, Query, Request
 from fastapi.concurrency import run_in_threadpool
@@ -24,8 +24,8 @@ from backend.models import (
     ActionResult, ClipOptions, CreateProjectRequest, InspectRequest, InspectResult, LengthEstimate, LengthRequest, MoreRequest, RefindRequest,
     ProjectDetail, ProjectSummary, RenameRequest, Transcript, TranscriptWindow, VideoInfo, WindowWord,
 )
-from backend.pipeline import fetch, runner
-from backend.services import ffmpeg, storage
+from backend.pipeline import fetch, intake, runner
+from backend.services import storage
 
 router = APIRouter(prefix="/api", tags=["projects"])
 
@@ -54,20 +54,6 @@ def inspect_link(body: InspectRequest) -> InspectResult:
         return InspectResult(ok=False, error=friendly("offline", str(exc), message="The site took too long to answer. Check your connection and try again."))
 
 
-def _create_project(source_type: str, url: Optional[str], title: str, options: ClipOptions,
-                    duration: float = 0.0, channel: str = "") -> int:
-    with db.db() as conn:
-        cur = conn.execute(
-            "INSERT INTO projects(source_type, source_url, title, channel, duration, status, options, created_at, updated_at)"
-            " VALUES(?,?,?,?,?,?,?,?,?)",
-            (source_type, url, title, channel, duration, "queued", options.model_dump_json(), db.now(), db.now()),
-        )
-        pid = int(cur.lastrowid)
-        pdir = storage.new_project_dir(pid)
-        conn.execute("UPDATE projects SET media_dir=? WHERE id=?", (str(pdir), pid))
-    return pid
-
-
 @router.post("/projects", response_model=ProjectDetail)
 def create_from_link(body: CreateProjectRequest) -> ProjectDetail:
     try:
@@ -77,13 +63,7 @@ def create_from_link(body: CreateProjectRequest) -> ProjectDetail:
     with _cache_lock:
         cached = _inspect_cache.get(url)
     info = cached[1] if cached else None
-    pid = _create_project("link", url, info.title if info else "", body.options,
-                          duration=info.duration if info else 0.0, channel=info.channel if info else "")
-    if info:
-        with db.db() as conn:
-            pdir = storage.project_dir(get_project_row(conn, pid))
-        (pdir / "info.json").write_text(info.model_dump_json(), encoding="utf-8")
-    runner.enqueue(pid, "process")
+    pid = intake.add_link(url, body.options, info)
     with db.db() as conn:
         return project_detail(conn, get_project_row(conn, pid))
 
@@ -110,7 +90,7 @@ async def create_from_file(
 
         raise fail_with(disk_full(int(declared * 2.5), storage.free_bytes()))
     title = Path(filename).stem[:200] or "Uploaded video"
-    pid = _create_project("file", None, title, opts)
+    pid = intake.create_project("file", None, title, opts)
     with db.db() as conn:
         pdir = storage.project_dir(get_project_row(conn, pid))
     target = pdir / "source" / f"upload{ext}"
@@ -124,25 +104,18 @@ async def create_from_file(
                 f.write(chunk)
         if written == 0:
             raise fail("not_a_video", details="empty upload")
-        _check_video(target)
+        intake.check_video(target)
+    except ClipMakerError as exc:
+        intake.delete_project(pid)
+        raise fail_with(exc.friendly)
     except BaseException:
-        _delete_project(pid)
+        intake.delete_project(pid)
         raise
     runner.enqueue(pid, "process")
     with db.db() as conn:
         return project_detail(conn, get_project_row(conn, pid))
 
 
-def _check_video(path: Path) -> None:
-    try:
-        data = ffmpeg.probe_json(path, timeout=60)
-    except Exception as exc:
-        raise fail("not_a_video", details=str(exc)[:500])
-    streams = data.get("streams") or []
-    has_video = any(s.get("codec_type") == "video" and s.get("disposition", {}).get("attached_pic") != 1 for s in streams)
-    duration = float((data.get("format") or {}).get("duration") or 0)
-    if not has_video or duration <= 0.5:
-        raise fail("not_a_video", details="no video stream or zero length")
 
 
 @router.get("/projects", response_model=list[ProjectSummary])
@@ -172,31 +145,11 @@ def rename_project(project_id: int, body: RenameRequest) -> ProjectDetail:
         return project_detail(conn, get_project_row(conn, project_id))
 
 
-def _delete_project(project_id: int) -> int:
-    runner.request_cancel(project_id)
-    with db.db() as conn:
-        row = conn.execute("SELECT * FROM projects WHERE id=?", (project_id,)).fetchone()
-        if row is None:
-            return 0
-        row = dict(row)
-    # Give a running job a moment to notice the cancel before files disappear.
-    for _ in range(50):
-        with db.db() as conn:
-            running = conn.execute("SELECT COUNT(*) FROM jobs WHERE project_id=? AND status='running'", (project_id,)).fetchone()[0]
-        if not running:
-            break
-        time.sleep(0.1)
-    freed = storage.delete_project_files(storage.project_dir(row))
-    with db.db() as conn:
-        conn.execute("DELETE FROM projects WHERE id=?", (project_id,))
-    return freed
-
-
 @router.delete("/projects/{project_id}", response_model=ActionResult)
 def delete_project(project_id: int) -> ActionResult:
     with db.db() as conn:
         get_project_row(conn, project_id)
-    freed = _delete_project(project_id)
+    freed = intake.delete_project(project_id)
     return ActionResult(ok=True, message=f"Freed {freed / 1024**2:.0f} MB")
 
 

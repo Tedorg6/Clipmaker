@@ -9,7 +9,7 @@ import { expectAccessible, MEDIA, waitForAllClips, waitForClips, watchForErrors 
 test("export panel, queue, versions, quick preview, templates, Apply to all and Export all", async ({ page, request }) => {
   const errors = watchForErrors(page);
   await page.goto("/");
-  await page.getByLabel("Choose a video file").setInputFiles(join(MEDIA, "talk.mp4"));
+  await page.getByLabel("Choose video files").setInputFiles(join(MEDIA, "talk.mp4"));
   await expect(page).toHaveURL(/\/project\/\d+$/, { timeout: 60_000 });
   const projectId = Number(page.url().split("/").pop());
   await waitForClips(page);

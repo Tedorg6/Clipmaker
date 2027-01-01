@@ -41,30 +41,84 @@ WEIGHTS = {"fetch": 0.15, "prepare": 0.08, "transcribe": 0.42, "select": 0.05, "
 
 # --- queue ------------------------------------------------------------------------------
 
-def enqueue(project_id: int, kind: str, clip_id: Optional[int] = None, params: Optional[dict] = None) -> int:
+def enqueue(project_id: int, kind: str, clip_id: Optional[int] = None, params: Optional[dict] = None,
+            *, first: bool = False, held: bool = False, position: Optional[float] = None) -> int:
+    """Add a job at the end of the queue (or `first`, or at `position`); `held` adds it paused."""
     with db.db() as conn:
         cur = conn.execute(
             "INSERT INTO jobs(project_id, clip_id, kind, status, params, created_at) VALUES(?,?,?,?,?,?)",
-            (project_id, clip_id, kind, "queued", db.dumps(params or {}), db.now()),
+            (project_id, clip_id, kind, "held" if held else "queued", db.dumps(params or {}), db.now()),
         )
+        job_id = int(cur.lastrowid)
+        if position is None and first:
+            lowest = conn.execute("SELECT MIN(position) FROM jobs WHERE status IN ('queued','held')").fetchone()[0]
+            position = (lowest if lowest is not None else job_id) - 1
+        conn.execute("UPDATE jobs SET position=? WHERE id=?", (job_id if position is None else position, job_id))
         if kind in PROJECT_JOBS:
             conn.execute(
-                "UPDATE projects SET status='queued', error=NULL, updated_at=? WHERE id=?",
-                (db.now(), project_id),
+                "UPDATE projects SET status=?, error=NULL, updated_at=? WHERE id=?",
+                ("paused" if held else "queued", db.now(), project_id),
             )
-        return int(cur.lastrowid)
+        return job_id
+
+
+def pause(project_id: int) -> bool:
+    """Pause the project's job in the queue: a waiting one stays where it is; a running one stops and goes back
+    to its place, to carry on from its last finished stage when resumed. False if there was nothing to pause."""
+    with db.db() as conn:
+        job = conn.execute(
+            f"SELECT * FROM jobs WHERE project_id=? AND kind IN ({_project_kinds()}) AND status IN ('queued','running')"
+            " ORDER BY id DESC LIMIT 1", (project_id, *PROJECT_JOBS)).fetchone()
+        if job is None:
+            return False
+        if job["status"] == "queued":
+            conn.execute("UPDATE jobs SET status='held' WHERE id=?", (job["id"],))
+            conn.execute("UPDATE projects SET status='paused', updated_at=? WHERE id=?", (db.now(), project_id))
+        else:
+            conn.execute("UPDATE jobs SET pause_requested=1, cancel_requested=1 WHERE id=?", (job["id"],))
+        return True
+
+
+def resume_held(project_id: int) -> bool:
+    with db.db() as conn:
+        n = conn.execute("UPDATE jobs SET status='queued' WHERE project_id=? AND status='held'", (project_id,)).rowcount
+        if n:
+            conn.execute("UPDATE projects SET status='queued', error=NULL, updated_at=? WHERE id=?",
+                         (db.now(), project_id))
+        return n > 0
+
+
+def reorder(project_ids: list[int]) -> None:
+    """Put the waiting (or paused) jobs of these projects in this order, keeping the places they held between
+    them: everything else in the queue stays where it is."""
+    with db.db() as conn:
+        rows = conn.execute(
+            f"SELECT id, project_id, position FROM jobs WHERE kind IN ({_project_kinds()})"
+            " AND status IN ('queued','held')", PROJECT_JOBS).fetchall()
+        by_project = {r["project_id"]: r for r in rows}
+        chosen = [by_project[p] for p in dict.fromkeys(project_ids) if p in by_project]
+        places = sorted(r["position"] for r in chosen)
+        conn.execute("BEGIN")
+        for row, place in zip(chosen, places):
+            conn.execute("UPDATE jobs SET position=? WHERE id=?", (place, row["id"]))
+        conn.execute("COMMIT")
+
+
+def _project_kinds() -> str:
+    return ",".join("?" for _ in PROJECT_JOBS)
 
 
 def request_cancel(project_id: int) -> int:
     """Ask the worker to stop everything for this project. Returns the number of jobs affected."""
     with db.db() as conn:
         n = conn.execute(
-            "UPDATE jobs SET cancel_requested=1 WHERE project_id=? AND status IN ('queued','running')",
+            "UPDATE jobs SET cancel_requested=1, pause_requested=0 WHERE project_id=?"
+            " AND status IN ('queued','held','running')",
             (project_id,),
         ).rowcount
-        # Queued jobs never started, so they can be marked cancelled right away.
+        # Queued (or paused) jobs never started, so they can be marked cancelled right away.
         conn.execute(
-            "UPDATE jobs SET status='cancelled', finished_at=? WHERE project_id=? AND status='queued'",
+            "UPDATE jobs SET status='cancelled', finished_at=? WHERE project_id=? AND status IN ('queued','held')",
             (db.now(), project_id),
         )
         running = conn.execute(
@@ -72,7 +126,8 @@ def request_cancel(project_id: int) -> int:
         ).fetchone()[0]
         if not running:
             conn.execute(
-                "UPDATE projects SET status='cancelled', error=?, updated_at=? WHERE id=? AND status IN ('queued','working')",
+                "UPDATE projects SET status='cancelled', error=?, updated_at=? WHERE id=?"
+                " AND status IN ('queued','working','paused')",
                 (db.dumps(friendly("cancelled").model_dump()), db.now(), project_id),
             )
         return n
@@ -83,7 +138,7 @@ def claim(kinds: tuple[str, ...]) -> Optional[dict]:
     with db.db() as conn:
         row = conn.execute(
             f"UPDATE jobs SET status='running', started_at=? WHERE id = ("
-            f"SELECT id FROM jobs WHERE status='queued' AND kind IN ({placeholders}) ORDER BY id LIMIT 1"
+            f"SELECT id FROM jobs WHERE status='queued' AND kind IN ({placeholders}) ORDER BY position, id LIMIT 1"
             f") RETURNING *",
             (db.now(), *kinds),
         ).fetchone()
@@ -91,18 +146,34 @@ def claim(kinds: tuple[str, ...]) -> Optional[dict]:
 
 
 def mark_interrupted() -> None:
-    """Called when the worker starts: anything still 'running' was cut off by a crash or shutdown."""
+    """Called when the worker starts: anything still 'running' was cut off by a crash or shutdown. A project's
+    job goes back to the front of the queue, to carry on from its last finished stage; only once, so a video
+    that makes ClipMaker stop can't do it over and over (the second time it waits for Try again)."""
     err = db.dumps(friendly("interrupted").model_dump())
+    again: list[tuple[int, str, dict, bool, Optional[float]]] = []  # project, kind, params, paused, place
     with db.db() as conn:
-        rows = conn.execute("SELECT id, project_id, kind, clip_id FROM jobs WHERE status='running'").fetchall()
+        rows = conn.execute("SELECT * FROM jobs WHERE status='running'").fetchall()
         for r in rows:
             conn.execute("UPDATE jobs SET status='interrupted', finished_at=? WHERE id=?", (db.now(), r["id"]))
             if r["kind"] in PROJECT_JOBS:
+                params = json.loads(r["params"] or "{}")
+                if r["pause_requested"]:  # it was being paused when ClipMaker stopped: keep it paused
+                    again.append((r["project_id"], r["kind"], params, True, r["position"]))
+                    continue
+                if not params.get("after_restart"):
+                    again.append((r["project_id"], r["kind"], {**params, "after_restart": 1}, False, None))
+                    continue
                 conn.execute(
                     "UPDATE projects SET status='interrupted', error=?, updated_at=? WHERE id=?",
                     (err, db.now(), r["project_id"]),
                 )
         conn.execute("UPDATE clips SET status='pending' WHERE status='rendering'")
+    for project_id, kind, params, paused, place in again:
+        if paused:
+            enqueue(project_id, kind, params=params, held=True, position=place)
+        else:
+            enqueue(project_id, kind, params=params, first=True)
+            log.info("project %s was cut off; it carries on first", project_id)
     storage.clear_all_temp()
 
 
@@ -228,6 +299,12 @@ def run_job(job: dict) -> None:
         _finish(job, "done")
         _notify(job, ok=True)
     except Cancelled:
+        if kind in PROJECT_JOBS and _pause_requested(job["id"]):
+            # Paused while running: back to its place in the queue, to carry on from the last finished stage.
+            _finish(job, "paused")
+            enqueue(job["project_id"], kind, params=json.loads(job.get("params") or "{}"), held=True,
+                    position=job.get("position"))
+            return
         _finish(job, "cancelled")
         if kind in PROJECT_JOBS:
             _set_project(job["project_id"], status="cancelled", error=friendly("cancelled").model_dump())
@@ -254,6 +331,12 @@ def run_job(job: dict) -> None:
                 storage.clear_temp(storage.project_dir(dict(row)))
         except OSError:
             pass
+
+
+def _pause_requested(job_id: int) -> bool:
+    with db.db() as conn:
+        row = conn.execute("SELECT pause_requested FROM jobs WHERE id=?", (job_id,)).fetchone()
+    return bool(row and row["pause_requested"])
 
 
 def _notify(job: dict, ok: bool, error: Optional[dict] = None) -> None:
@@ -721,14 +804,36 @@ def _create_clips(pid: int, candidates: list[Candidate], options: ClipOptions, t
     from backend.pipeline.captions import default_style
 
     style = default_style("none" if transcript.no_speech else options.caption_style)
+    hooks_on = bool(db.get_setting("hook_new_clips")) and not transcript.no_speech
+    made: list[tuple[int, Candidate]] = []
     with db.db() as conn:
         for i, c in enumerate(candidates):
-            conn.execute(
+            cur = conn.execute(
                 "INSERT INTO clips(project_id, rank, title, reason, category, scores, score, start, end, orig_start, orig_end,"
                 " shape, framing_mode, caption_style, status, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (pid, start_rank + i, c.title, c.reason, c.category, db.dumps(c.scores), c.score, c.start, c.end,
                  c.start, c.end, options.shape, "auto", style.model_dump_json(), "pending", db.now(), db.now()),
             )
+            made.append((int(cur.lastrowid), c))
+    if hooks_on:
+        for clip_id, c in made:
+            _add_hook(clip_id, c, transcript)
+
+
+def _add_hook(clip_id: int, candidate: Candidate, transcript: Transcript) -> None:
+    """Settings > New clips > Hook title: the new clip starts with one (pipeline/hooks.py). Never stops the clip."""
+    from backend.pipeline import hooks
+    from backend.timeline import store
+
+    try:
+        text = hooks.hook_for(candidate, transcript)
+        if not text:
+            return
+        with db.db() as conn:
+            doc, _, _ = store.load(conn, clip_id)
+            store.save(conn, clip_id, hooks.with_hook(doc, text), None)
+    except Exception:  # noqa: BLE001 - the clip matters more than its hook
+        log.exception("couldn't add a hook title to clip %s", clip_id)
 
 
 # --- making clips -----------------------------------------------------------------------------

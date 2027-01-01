@@ -187,15 +187,13 @@ def test_work_cut_off_by_a_crash_carries_on(client, tmp_path):
     finally:
         worker.kill()  # like pulling the plug: no chance to tidy up
         worker.wait()
-    runner.mark_interrupted()  # what ClipMaker does when it starts again
+    runner.mark_interrupted()  # what ClipMaker does when it starts again: it carries on by itself, first in line
     q = _project(client, p["id"])
-    e = q["error"]
-    assert q["status"] == "interrupted"
-    assert (e["code"], e["action"], e["action_label"]) == ("interrupted", "resume", "Carry on")
-    assert e["title"] + " " + e["message"] == "This was interrupted. I can carry on from where it stopped."
+    assert q["status"] == "queued" and q["error"] is None
+    queue = client.get("/api/queue").json()["items"]
+    assert queue[0]["project_id"] == p["id"] and queue[0]["state"] == "waiting"
     done_before = {c["id"]: c["version"] for c in q["clips"] if c["status"] == "done"}
 
-    assert client.post(f"/api/projects/{p['id']}/resume").status_code == 200
     _run_queued_jobs()
     q = _project(client, p["id"])
     assert q["status"] == "done", q.get("error")

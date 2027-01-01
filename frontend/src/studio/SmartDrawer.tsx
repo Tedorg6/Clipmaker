@@ -12,7 +12,7 @@ import { clipWords, cutSentences, cutSource, cutWordNumbers } from "./caption-op
 import { KeyWordHighlights } from "./CaptionsPanel";
 import type { Doc } from "./doc";
 import { formatClock } from "./geometry";
-import { addText, layersTrack, TEXT_PRESETS } from "./overlay-ops";
+import { findHook, setHook, TEXT_PRESETS } from "./overlay-ops";
 import { Section } from "./panel-parts";
 import type { PreviewEngine } from "./preview/engine";
 import { useEditor, type EditorStore } from "./store";
@@ -54,7 +54,8 @@ export default function SmartDrawer({ store, engine, clipId, words, hasSpeech }:
       <Pauses store={store} engine={engine} clipId={clipId} doc={doc} />
       <FitToLength store={store} clipId={clipId} words={words} doc={doc} ai={ai} />
       <Section title="Jump-cut zoom"><JumpZoom store={store} doc={doc} /></Section>
-      <AiHelpers store={store} engine={engine} clipId={clipId} words={words} doc={doc} ai={ai} />
+      <HookTitles store={store} engine={engine} clipId={clipId} words={words} doc={doc} ai={ai} />
+      <AiHelpers store={store} clipId={clipId} words={words} doc={doc} ai={ai} />
     </div>
   );
 }
@@ -310,27 +311,23 @@ function JumpZoom({ store, doc }: { store: EditorStore; doc: Doc }) {
   );
 }
 
-// --- AI helpers ----------------------------------------------------------------------------------------------------
+// --- hook titles ---------------------------------------------------------------------------------------------------
 
-function AiHelpers({ store, engine, clipId, words, doc, ai }: { store: EditorStore; engine: PreviewEngine | null; clipId: number; words: WindowWord[]; doc: Doc; ai: Ai }) {
-  const [titles, setTitles] = useState<{ list: string[]; cost: number } | null>(null);
+/** Three hook ideas for this clip: written by the AI in AI mode, otherwise made from the clip's own strongest lines
+ * (free). Either way they stay true to what the clip says; each can name the clip or go on the video as its Hook. */
+function HookTitles({ store, engine, clipId, words, doc, ai }: { store: EditorStore; engine: PreviewEngine | null; clipId: number; words: WindowWord[]; doc: Doc; ai: Ai }) {
+  const [titles, setTitles] = useState<{ list: string[]; cost: number; source: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const wordCount = useMemo(() => clipWords(doc, words).length, [doc, words]);
+  const current = findHook(doc);
   if (!ai.ready) return null;
-  if (!ai.on) {
-    return (
-      <Section title="AI helpers">
-        <p className="text-sm text-muted">Title ideas, and the AI's choice of key words and sentences to drop, show up here when AI picking is on in Settings and an Anthropic key is saved.</p>
-      </Section>
-    );
-  }
-  const ask = async () => {
+  const ask = async (free = false) => {
     setBusy(true);
     setError(null);
     try {
-      const r = await api.hookTitles(clipId, store.getState().doc);
-      setTitles({ list: r.titles, cost: r.cost_usd });
+      const r = await api.hookTitles(clipId, store.getState().doc, free);
+      setTitles({ list: r.titles, cost: r.cost_usd, source: r.source });
     } catch (e) {
       setError(friendly(e));
     } finally {
@@ -339,44 +336,71 @@ function AiHelpers({ store, engine, clipId, words, doc, ai }: { store: EditorSto
   };
   const hook = TEXT_PRESETS.find((p) => p.id === "hook")!;
   return (
-    <Section title="AI helpers">
+    <Section title="Hook titles">
       <div className="space-y-2">
-        <h3 className="text-sm font-semibold">Title ideas</h3>
         {titles ? (
           <>
-            <ul className="space-y-2" aria-label="Title ideas">
+            <ul className="space-y-2" aria-label="Hook title ideas">
               {titles.list.map((t) => (
                 <li key={t} className="rounded-md border border-line p-2">
                   <p className="mb-2 text-sm font-medium">{t}</p>
                   <div className="flex flex-wrap gap-2">
-                    <Button size="sm" onClick={() => {
+                    <Button size="sm" disabled={current?.text === t} onClick={() => {
+                      let id = "";
+                      store.getState().edit(current ? "Changed the hook title" : "Added a hook title", (d) => void (id = setHook(d, hook, t)));
+                      selectAdded(store, engine, id ? [id] : []);
+                    }}>{current?.text === t ? "On the video" : current ? "Use this instead" : "Put it on the video"}</Button>
+                    <Button size="sm" variant="quiet" onClick={() => {
                       const before = store.getState().title;
                       store.setState({ title: t });
                       toast("The clip has a new name.", { label: "Undo", onClick: () => store.setState({ title: before }) });
                     }}>Name the clip this</Button>
-                    <Button size="sm" onClick={() => {
-                      let id = "";
-                      store.getState().edit("Added a hook title", (d) => {
-                        id = addText(d, hook, 0);
-                        const it = layersTrack(d).items.find((x) => x.id === id);
-                        if (it?.type === "text") it.text = t;
-                      });
-                      selectAdded(store, engine, id ? [id] : []);
-                    }}>Put it on the video</Button>
                   </div>
                 </li>
               ))}
             </ul>
-            <p className="text-sm text-muted">Cost ${titles.cost.toFixed(4)}. <button type="button" className="underline underline-offset-2" onClick={() => void ask()}>Three more</button></p>
+            <p className="text-sm text-muted">
+              {titles.source === "ai" ? `Written by the AI. Cost $${titles.cost.toFixed(4)}. ` : "Made from this clip's own words. "}
+              <button type="button" className="underline underline-offset-2" onClick={() => void ask(titles.source === "free")}>
+                {titles.source === "ai" ? "Three more" : "Again"}
+              </button>
+            </p>
           </>
         ) : (
           <>
-            <Button size="sm" icon={Wand2} busy={busy} onClick={() => void ask()}>Suggest 3 titles</Button>
-            <p className="text-sm text-muted">Sends this clip's words to Anthropic. Costs {dollars(ai.estimate(1.4 * wordCount))} on your account.</p>
+            <Button size="sm" icon={Wand2} busy={busy} onClick={() => void ask()}>Suggest 3 hook titles</Button>
+            <p className="text-sm text-muted">
+              {ai.on ? (
+                <>
+                  The AI writes them from this clip's words, for {dollars(ai.estimate(1.4 * wordCount))} on your account.{" "}
+                  <button type="button" className="underline underline-offset-2" onClick={() => void ask(true)}>Free ideas instead</button>
+                </>
+              ) : (
+                "Made from this clip's strongest lines, so they only say what the clip says. Free."
+              )}
+            </p>
           </>
         )}
+        <p className="text-sm text-muted">A hook is big words at the top for the first 3 seconds. Check it matches what's said before you post.</p>
         <Problem text={error} />
       </div>
+    </Section>
+  );
+}
+
+// --- AI helpers ----------------------------------------------------------------------------------------------------
+
+function AiHelpers({ store, doc, words, clipId, ai }: { store: EditorStore; clipId: number; words: WindowWord[]; doc: Doc; ai: Ai }) {
+  if (!ai.ready) return null;
+  if (!ai.on) {
+    return (
+      <Section title="AI helpers">
+        <p className="text-sm text-muted">The AI's choice of key words and of sentences to drop show up here when AI picking is on in Settings and an Anthropic key is saved.</p>
+      </Section>
+    );
+  }
+  return (
+    <Section title="AI helpers">
       <KeyWordHighlights store={store} doc={doc} words={words} clipId={clipId} compact />
     </Section>
   );

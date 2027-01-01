@@ -68,6 +68,7 @@ export default function ProjectScreen({ id }: { id: number }) {
     setActionError(null);
     try {
       if (action === "resume" || action === "retry") await api.resume(project.id);
+      else if (action === "resume_queued") await api.resumeQueued(project.id);
       else if (action === "update_downloader") {
         toast("Updating the downloader…");
         const r = await api.updateDownloader();
@@ -97,6 +98,18 @@ function Progress({ project, onAction, actionError }: { project: ProjectDetail; 
   const working = isWorking(project);
   const current = job?.stage && STEPS.includes(job.stage) ? STEPS.indexOf(job.stage) : project.status === "queued" ? -1 : 0;
   const percent = Math.round((job?.progress ?? 0) * 100);
+
+  const [pausing, setPausing] = useState(false);
+  const pause = async () => {
+    setPausing(true);
+    try {
+      await api.pauseQueued(project.id);
+    } catch (e) {
+      toast(toFriendly(e).title);
+    } finally {
+      setPausing(false);
+    }
+  };
 
   const cancel = async () => {
     setCancelling(true);
@@ -149,13 +162,30 @@ function Progress({ project, onAction, actionError }: { project: ProjectDetail; 
           </ol>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
             <p className="text-sm text-muted">You can leave this page. Come back any time from the Library.</p>
-            <Button onClick={cancel} busy={cancelling}>
-              Cancel
-            </Button>
+            <div className="flex gap-2">
+              <Button onClick={pause} busy={pausing} disabled={cancelling}>
+                Pause
+              </Button>
+              <Button onClick={cancel} busy={cancelling} disabled={pausing}>
+                Cancel
+              </Button>
+            </div>
           </div>
         </section>
       )}
 
+      {!working && project.status === "paused" && (
+        <Panel className="mt-8">
+          <p className="text-lg font-semibold">Paused.</p>
+          <p className="mt-1 text-base text-muted">It keeps its place in the queue. Everything finished so far is kept, so resuming picks up where it stopped.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Button variant="primary" onClick={() => onAction("resume_queued")}>
+              Resume
+            </Button>
+            <LinkButton href="/">See the queue</LinkButton>
+          </div>
+        </Panel>
+      )}
       {!working && project.status === "cancelled" && (
         <Panel className="mt-8">
           <p className="text-lg font-semibold">Stopped.</p>
@@ -311,6 +341,14 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
             </Notice>
           ))}
           {!working && project.error && project.error.code !== "cancelled" && <ErrorPanel error={project.error} onAction={onAction} />}
+          {!working && project.status === "paused" && (
+            <Notice>
+              Paused. It keeps its place in the queue.{" "}
+              <button type="button" className="font-semibold underline underline-offset-4" onClick={() => onAction("resume_queued")}>
+                Resume
+              </button>
+            </Notice>
+          )}
           {!working && project.status === "cancelled" && (
             <Notice>
               You stopped this before every clip was made.{" "}

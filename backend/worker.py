@@ -13,7 +13,7 @@ import time
 
 from backend import config, db, logsetup
 from backend.pipeline import exports, runner
-from backend.services import proc, storage
+from backend.services import proc, storage, watch
 
 log = logging.getLogger("clipmaker.worker")
 stop = threading.Event()
@@ -62,6 +62,7 @@ def main() -> None:
         # Exports from the editor, one at a time; quick previews and covers beside them, so they never wait.
         threading.Thread(target=exports.lane, args=(exports.EXPORT_KINDS, stop), name="exports", daemon=True),
         threading.Thread(target=exports.lane, args=(exports.QUICK_KINDS, stop), name="quick-previews", daemon=True),
+        threading.Thread(target=watch.run, args=(stop,), name="watch-folder", daemon=True),
     ]
     for t in lanes:
         t.start()

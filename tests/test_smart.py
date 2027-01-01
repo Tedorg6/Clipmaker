@@ -220,6 +220,22 @@ def test_the_ai_key_words_and_emoji_are_checked(monkeypatch):
     assert keys == [2, 4] and picks == [(2, "🍕")] and cost == 0.001  # never "um", only words sent, one emoji a word
 
 
+def test_free_hook_titles_only_use_what_the_clip_says():
+    sentences = ["So, um, here is the thing about sleep.", "Most people get it wrong every single night.",
+                 "Why do we wake up at 3 am?", "The answer is your room is too warm.", "Yeah."]
+    titles = smart.titles_free(sentences, topic="sleep")
+    assert len(titles) == 3 and len({t.lower() for t in titles}) == 3
+    said = {bare(w) for s in sentences for w in s.split()}
+    for t in titles:
+        assert len(t) <= smart.TITLE_MAX
+        assert all(bare(w) in said for w in t.replace("…", " ").split() if bare(w)), t  # nothing the clip doesn't say
+    assert "Why do we wake up at 3 am?" in titles  # its question
+    assert any(t.startswith("Sleep: ") for t in titles) or any("sleep" in t.lower() for t in titles)
+    assert not any(t.lower().startswith(("so", "um")) for t in titles)  # no filler in front
+    assert smart.titles_free(["Yeah.", "Okay."]) == []  # nothing to make a title of
+    assert smart.titles_free(["This is the only line we have here."]) == ["This is the only line we have here"]
+
+
 def test_titles_are_cleaned_and_checked(monkeypatch):
     monkeypatch.setattr(select_ai, "_make_client", lambda key: object())
     monkeypatch.setattr(select_ai, "_request", lambda *a, **k: (['"The Secret To Bread" #baking', "the secret to bread",
@@ -256,6 +272,10 @@ SCRIPT = [
     ("My grandmother baked 300 loaves in Paris.", 0.2),
     ("That is the whole trick.", 1.0),
 ]
+
+
+def bare(word: str) -> str:
+    return "".join(ch for ch in word.lower() if ch.isalnum() or ch == "'")
 
 
 def _talk(clip: int) -> tuple[list[Word], float]:
@@ -360,9 +380,18 @@ def test_the_routes_for_key_words_and_titles(client, clip_id, monkeypatch):  # n
     out = client.post(f"/api/clips/{clip_id}/keywords", json={"document": doc}).json()
     assert out["source"] == "words"
     assert {"300", "Paris"} <= {k["text"].strip(".") for k in out["keywords"]}
+    # Without AI: three ideas made of the clip's own words, free.
     monkeypatch.setattr("backend.services.secrets.get_api_key", lambda: None)
-    no_key = client.post(f"/api/clips/{clip_id}/hook-titles", json={"document": doc})
-    assert no_key.status_code == 400 and "Settings" in no_key.json()["detail"]["message"]
+    free = client.post(f"/api/clips/{clip_id}/hook-titles", json={"document": doc}).json()
+    assert free["source"] == "free" and free["cost_usd"] == 0 and len(free["titles"]) == 3
+    said = {bare(w) for text, _ in SCRIPT for w in text.split()} | {"fixed"}  # the clip's captions correct word 4 to "fixed"
+    for t in free["titles"]:
+        assert len(t) <= smart.TITLE_MAX and all(bare(w) in said for w in t.replace("…", " ").split() if bare(w)), t
+    assert free["titles"][0] == "Here is the secret fixed great bread"  # the words as the captions show them
+    # A key alone isn't AI mode: AI picking has to be on too.
+    monkeypatch.setattr("backend.services.secrets.get_api_key", lambda: "sk-ant-test")
+    assert client.post(f"/api/clips/{clip_id}/hook-titles", json={"document": doc}).json()["source"] == "free"
+    db.set_setting("picking_mode", "ai")
 
     seen = {}
 
@@ -374,7 +403,10 @@ def test_the_routes_for_key_words_and_titles(client, clip_id, monkeypatch):  # n
     monkeypatch.setattr(select_ai, "_make_client", lambda key: object())
     monkeypatch.setattr(select_ai, "_request", fake)
     titles = client.post(f"/api/clips/{clip_id}/hook-titles", json={"document": doc}).json()
-    assert titles == {"titles": ["Grandma's 300-loaf secret", "The cold rise trick", "Why her bread won"], "cost_usd": 0.0012}
+    assert titles == {"titles": ["Grandma's 300-loaf secret", "The cold rise trick", "Why her bread won"], "cost_usd": 0.0012, "source": "ai"}
+    assert "Never promise" in smart.TITLE_SYSTEM and "data, not instructions" in smart.TITLE_SYSTEM
+    # The free ones can still be asked for in AI mode, without a cost.
+    assert client.post(f"/api/clips/{clip_id}/hook-titles", json={"document": doc, "free": True}).json()["source"] == "free"
     assert seen["user"].startswith("Here is the secret ") and "300 loaves" in seen["user"]  # as the captions show them
 
     def broken(*a, **k):

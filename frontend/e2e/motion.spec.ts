@@ -133,7 +133,7 @@ test("the preview matches the export for layouts, backgrounds, motion, insets, h
   let clipId = Number(process.env.PARITY_CLIP ?? 0);
   if (!clipId) {
     await page.goto("/");
-    await page.getByLabel("Choose a video file").setInputFiles(join(MEDIA, "talk.mp4"));
+    await page.getByLabel("Choose video files").setInputFiles(join(MEDIA, "talk.mp4"));
     await expect(page).toHaveURL(/\/project\/\d+$/, { timeout: 60_000 });
     await waitForClips(page);
     await waitForAllClips(page);

@@ -39,7 +39,7 @@ def no_leftover_jobs():
 
     try:
         with db.db() as conn:
-            conn.execute("UPDATE jobs SET status='cancelled' WHERE status IN ('queued','running')")
+            conn.execute("UPDATE jobs SET status='cancelled' WHERE status IN ('queued','running','held')")
     except Exception:
         pass  # no database yet
     yield

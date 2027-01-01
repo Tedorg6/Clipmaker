@@ -594,7 +594,8 @@ export interface paths {
         put?: never;
         /**
          * Hook Titles
-         * @description Three title ideas from the AI (it needs a saved Anthropic key and costs a little).
+         * @description Three hook title ideas. In AI mode (with a saved key) the AI writes them, for a little money; otherwise they
+         *     are made from the clip's own strongest lines, for free. Either way they stay true to what the clip says.
          */
         post: operations["hook_titles_api_clips__clip_id__hook_titles_post"];
         delete?: never;
@@ -1474,6 +1475,119 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Queue */
+        get: operations["get_queue_api_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Links
+         * @description Several links at once, each checked like a single one. Lines that aren't links, or are already waiting,
+         *     are reported back rather than added.
+         */
+        post: operations["add_links_api_queue_links_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/order": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Order
+         * @description The waiting and paused items in this order (the one working stays first).
+         */
+        post: operations["set_order_api_queue_order_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Item
+         * @description Take it out of the queue. A video that has no clips yet is removed altogether (the link, or the file on your
+         *     computer, is untouched); one that already has clips keeps them, and only the extra work stops.
+         */
+        delete: operations["remove_item_api_queue__project_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/{project_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pause Item */
+        post: operations["pause_item_api_queue__project_id__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/queue/{project_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resume Item */
+        post: operations["resume_item_api_queue__project_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/registry": {
         parameters: {
             query?: never;
@@ -1783,6 +1897,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/watch-folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Watch Folder */
+        get: operations["get_watch_folder_api_watch_folder_get"];
+        /**
+         * Set Watch Folder
+         * @description Start watching a folder (the videos already in it are left alone), or stop with an empty folder.
+         */
+        put: operations["set_watch_folder_api_watch_folder_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1836,6 +1971,19 @@ export interface components {
             message: string;
             /** Ok */
             ok: boolean;
+        };
+        /** AddLinksOut */
+        AddLinksOut: {
+            /** Added */
+            added: number[];
+            /** Problems */
+            problems: components["schemas"]["LinkProblem"][];
+        };
+        /** AddLinksRequest */
+        AddLinksRequest: {
+            options?: components["schemas"]["ClipOptions"];
+            /** Urls */
+            urls: string[];
         };
         /** Animation */
         Animation: {
@@ -3452,6 +3600,13 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** LinkProblem */
+        LinkProblem: {
+            /** Message */
+            message: string;
+            /** Url */
+            url: string;
+        };
         /** Look */
         Look: {
             /** Id */
@@ -3587,6 +3742,11 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
+        /** OrderRequest */
+        OrderRequest: {
+            /** Project Ids */
+            project_ids: number[];
+        };
         /** OverlayTrack */
         OverlayTrack: {
             /**
@@ -3662,7 +3822,7 @@ export interface components {
              * Purpose
              * @enum {string}
              */
-            purpose: "data_folder" | "old_data" | "projects_folder";
+            purpose: "data_folder" | "old_data" | "projects_folder" | "watch_folder";
         };
         /** PickOut */
         PickOut: {
@@ -3900,6 +4060,32 @@ export interface components {
             /** Updated At */
             updated_at: number;
         };
+        /** QueueItem */
+        QueueItem: {
+            /**
+             * From Watch Folder
+             * @default false
+             */
+            from_watch_folder: boolean;
+            job: components["schemas"]["JobOut"];
+            /** Project Id */
+            project_id: number;
+            /** Source Type */
+            source_type: string;
+            /** Source Url */
+            source_url: string | null;
+            /** State */
+            state: string;
+            /** Thumbnail Url */
+            thumbnail_url: string | null;
+            /** Title */
+            title: string;
+        };
+        /** QueueOut */
+        QueueOut: {
+            /** Items */
+            items: components["schemas"]["QueueItem"][];
+        };
         /**
          * RangeLength
          * @description Clips between two lengths.
@@ -4074,6 +4260,8 @@ export interface components {
             hardware_encoder: boolean;
             /** Has Api Key */
             has_api_key: boolean;
+            /** Hook New Clips */
+            hook_new_clips: boolean;
             /** Keep Originals Days */
             keep_originals_days: number;
             /** Key Storage */
@@ -4112,6 +4300,8 @@ export interface components {
             default_options?: components["schemas"]["ClipOptions"] | null;
             /** Hardware Encoder */
             hardware_encoder?: boolean | null;
+            /** Hook New Clips */
+            hook_new_clips?: boolean | null;
             /** Keep Originals Days */
             keep_originals_days?: number | null;
             /** Language */
@@ -4568,8 +4758,26 @@ export interface components {
         TitlesOut: {
             /** Cost Usd */
             cost_usd: number;
+            /**
+             * Source
+             * @default ai
+             * @enum {string}
+             */
+            source: "ai" | "free";
             /** Titles */
             titles: string[];
+        };
+        /** TitlesRequest */
+        TitlesRequest: {
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+            /**
+             * Free
+             * @default false
+             */
+            free?: boolean;
         };
         /** Transcript */
         Transcript: {
@@ -4868,6 +5076,47 @@ export interface components {
             document: {
                 [key: string]: unknown;
             };
+        };
+        /** WatchFolderOut */
+        WatchFolderOut: {
+            /** Folder */
+            folder: string | null;
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            /**
+             * Problem
+             * @default
+             */
+            problem: string;
+            /** Recent */
+            recent: components["schemas"]["WatchedFileOut"][];
+        };
+        /** WatchFolderRequest */
+        WatchFolderRequest: {
+            /**
+             * Folder
+             * @default
+             */
+            folder?: string;
+        };
+        /** WatchedFileOut */
+        WatchedFileOut: {
+            /** Name */
+            name: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Project Id */
+            project_id: number | null;
+            /** Seen At */
+            seen_at: number;
+            /** Status */
+            status: string;
         };
         /** WindowWord */
         WindowWord: {
@@ -6017,7 +6266,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DocRequest"];
+                "application/json": components["schemas"]["TitlesRequest"];
             };
         };
         responses: {
@@ -7663,6 +7912,185 @@ export interface operations {
             };
         };
     };
+    get_queue_api_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueOut"];
+                };
+            };
+        };
+    };
+    add_links_api_queue_links_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddLinksRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddLinksOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_order_api_queue_order_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_item_api_queue__project_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_item_api_queue__project_id__pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_item_api_queue__project_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueueOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_registry_api_registry_get: {
         parameters: {
             query?: never;
@@ -8207,6 +8635,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActionResult"];
+                };
+            };
+        };
+    };
+    get_watch_folder_api_watch_folder_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchFolderOut"];
+                };
+            };
+        };
+    };
+    set_watch_folder_api_watch_folder_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WatchFolderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatchFolderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

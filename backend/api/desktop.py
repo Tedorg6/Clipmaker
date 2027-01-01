@@ -70,7 +70,7 @@ class FolderIn(BaseModel):
 
 
 class PickIn(BaseModel):
-    purpose: Literal["data_folder", "old_data", "projects_folder"]
+    purpose: Literal["data_folder", "old_data", "projects_folder", "watch_folder"]
 
 
 class PickOut(Out):
@@ -152,7 +152,8 @@ def pick_folder(body: PickIn) -> PickOut:
     _need_desktop()
     titles = {"data_folder": "Choose where ClipMaker keeps its data",
               "old_data": "Choose the browser version's data folder",
-              "projects_folder": "Choose where new videos are stored"}
+              "projects_folder": "Choose where new videos are stored",
+              "watch_folder": "Choose a folder to watch for new videos"}
     return PickOut(id=desktop.queue("pick_folder", title=titles[body.purpose]))
 
 

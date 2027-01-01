@@ -53,7 +53,7 @@ const unfocus = (page: Page) => page.evaluate(() => (document.activeElement as H
 test("speed, punch-ins, held frames, layouts, picture in picture, keys and the Media drawer", async ({ page, request }) => {
   const errors = watchForErrors(page);
   await page.goto("/");
-  await page.getByLabel("Choose a video file").setInputFiles(join(MEDIA, "talk.mp4"));
+  await page.getByLabel("Choose video files").setInputFiles(join(MEDIA, "talk.mp4"));
   await expect(page).toHaveURL(/\/project\/\d+$/, { timeout: 60_000 });
   await waitForClips(page);
   await waitForAllClips(page);

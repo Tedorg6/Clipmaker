@@ -65,6 +65,10 @@ export type BrandKitOut = S["BrandKitOut"];
 export type BrandFontOut = S["BrandFontOut"];
 export type ProjectApplyOut = S["ProjectApplyOut"];
 export type ExportChoice = { preset: ExportPreset; quality: ExportQuality; fps: ExportFrameRate };
+export type QueueItem = S["QueueItem"];
+export type QueueOut = S["QueueOut"];
+export type AddLinksOut = S["AddLinksOut"];
+export type WatchFolderOut = S["WatchFolderOut"];
 
 export class ApiError extends Error {
   friendly: FriendlyError;
@@ -123,6 +127,14 @@ async function request<T>(method: string, url: string, body?: unknown, signal?: 
 export const api = {
   inspect: (url: string) => request<InspectResult>("POST", "/api/inspect", { url }),
   createProject: (url: string, options: ClipOptions) => request<ProjectDetail>("POST", "/api/projects", { url, options }),
+  queue: () => request<QueueOut>("GET", "/api/queue"),
+  addLinks: (urls: string[], options: ClipOptions) => request<AddLinksOut>("POST", "/api/queue/links", { urls, options }),
+  setQueueOrder: (project_ids: number[]) => request<QueueOut>("POST", "/api/queue/order", { project_ids }),
+  pauseQueued: (id: number) => request<QueueOut>("POST", `/api/queue/${id}/pause`),
+  resumeQueued: (id: number) => request<QueueOut>("POST", `/api/queue/${id}/resume`),
+  removeQueued: (id: number) => request<ActionResult>("DELETE", `/api/queue/${id}`),
+  watchFolder: () => request<WatchFolderOut>("GET", "/api/watch-folder"),
+  setWatchFolder: (folder: string) => request<WatchFolderOut>("PUT", "/api/watch-folder", { folder }),
   projects: (q = "") => request<ProjectSummary[]>("GET", `/api/projects${q ? `?q=${encodeURIComponent(q)}` : ""}`),
   project: (id: number) => request<ProjectDetail>("GET", `/api/projects/${id}`),
   rename: (id: number, title: string) => request<ProjectDetail>("PATCH", `/api/projects/${id}`, { title }),
@@ -188,7 +200,7 @@ export const api = {
     request<S["FitOut"]>("POST", `/api/clips/${id}/fit-length`, { document, target, use_ai: useAi }),
   keywords: (id: number, document: S["TimelineDoc"], useAi: boolean) =>
     request<S["KeywordsOut"]>("POST", `/api/clips/${id}/keywords`, { document, use_ai: useAi }),
-  hookTitles: (id: number, document: S["TimelineDoc"]) => request<S["TitlesOut"]>("POST", `/api/clips/${id}/hook-titles`, { document }),
+  hookTitles: (id: number, document: S["TimelineDoc"], free = false) => request<S["TitlesOut"]>("POST", `/api/clips/${id}/hook-titles`, { document, free }),
   captionLooks: () => request<CaptionLook[]>("GET", "/api/caption-looks"),
   saveCaptionLook: (name: string, style: Record<string, unknown>) => request<CaptionLook[]>("POST", "/api/caption-looks", { name, style }),
   deleteCaptionLook: (name: string) => request<CaptionLook[]>("DELETE", `/api/caption-looks/${encodeURIComponent(name)}`),
