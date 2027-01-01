@@ -4,49 +4,13 @@
 // that keeps all of it.
 import { expect, test, type Page } from "@playwright/test";
 import { join } from "node:path";
-import { deflateSync } from "node:zlib";
-import { expectAccessible, exportClip, MEDIA, waitForAllClips, waitForClips, watchForErrors } from "./helpers";
+import { expectAccessible, exportClip, MEDIA, png, waitForAllClips, waitForClips, watchForErrors } from "./helpers";
 
 type Item = { id: string; speed: number; keepPitch: boolean; freeze?: boolean; assetId: string; effects?: { id: string }[];
   keyframes?: Record<string, unknown[]>; layout: { mode: string }; transform: { x: number; y: number } };
 type Track = { kind: string; main?: boolean; items: Item[] };
 
 /** A small PNG made here (a warm gradient), so the test needs no picture file of its own. */
-function png(w: number, h: number): Buffer {
-  const crcTable = Array.from({ length: 256 }, (_, n) => {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    return c >>> 0;
-  });
-  const crc = (b: Buffer) => {
-    let c = 0xffffffff;
-    for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8);
-    return (c ^ 0xffffffff) >>> 0;
-  };
-  const chunk = (type: string, data: Buffer) => {
-    const len = Buffer.alloc(4);
-    len.writeUInt32BE(data.length);
-    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
-    const sum = Buffer.alloc(4);
-    sum.writeUInt32BE(crc(body));
-    return Buffer.concat([len, body, sum]);
-  };
-  const head = Buffer.alloc(13);
-  head.writeUInt32BE(w, 0);
-  head.writeUInt32BE(h, 4);
-  head[8] = 8; // bits per channel
-  head[9] = 2; // RGB
-  const rows = Buffer.alloc((w * 3 + 1) * h);
-  for (let y = 0; y < h; y++)
-    for (let x = 0; x < w; x++) {
-      const o = y * (w * 3 + 1) + 1 + x * 3;
-      rows[o] = 240;
-      rows[o + 1] = Math.round(80 + (140 * x) / w);
-      rows[o + 2] = Math.round(40 + (120 * y) / h);
-    }
-  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
-}
-
 /** Arrow keys and Delete act on the editor, not on whatever control was last clicked. */
 const unfocus = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
 

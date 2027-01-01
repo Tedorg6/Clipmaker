@@ -645,6 +645,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clips/{clip_id}/post-text/{platform}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Post Text
+         * @description The post text for a platform. The first time, it's made for free from the clip's words.
+         */
+        get: operations["get_post_text_api_clips__clip_id__post_text__platform__get"];
+        /**
+         * Put Post Text
+         * @description Save edits. Text over a limit is kept (the counter shows it); posting checks the limits again.
+         */
+        put: operations["put_post_text_api_clips__clip_id__post_text__platform__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/post-text/{platform}/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Post Text
+         * @description Write one piece again (title, caption or hashtags) in a tone, and save it. In AI mode with a saved key the
+         *     AI writes it, for a little money; otherwise it's made from the clip's words, for free.
+         */
+        post: operations["suggest_post_text_api_clips__clip_id__post_text__platform__suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clips/{clip_id}/preview-render": {
         parameters: {
             query?: never;
@@ -1127,6 +1172,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/hashtag-sets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Hashtag Sets */
+        get: operations["list_hashtag_sets_api_hashtag_sets_get"];
+        put?: never;
+        /**
+         * Save Hashtag Set
+         * @description Save a set of hashtags to add to any clip. A set with the same name is replaced.
+         */
+        post: operations["save_hashtag_set_api_hashtag_sets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/hashtag-sets/{set_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Hashtag Set */
+        delete: operations["delete_hashtag_set_api_hashtag_sets__set_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -1204,6 +1287,23 @@ export interface paths {
         };
         /** Ping */
         get: operations["ping_api_ping_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platforms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Platforms */
+        get: operations["get_platforms_api_platforms_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1911,6 +2011,24 @@ export interface paths {
          * @description Start watching a folder (the videos already in it are left alone), or stop with an empty folder.
          */
         put: operations["set_watch_folder_api_watch_folder_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/watermark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Watermark */
+        get: operations["get_watermark_api_watermark_get"];
+        /** Put Watermark */
+        put: operations["put_watermark_api_watermark_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2882,6 +3000,8 @@ export interface components {
              * @default
              */
             title?: string;
+            /** Watermark */
+            watermark?: boolean | null;
         };
         /** CreateProjectRequest */
         CreateProjectRequest: {
@@ -3130,6 +3250,8 @@ export interface components {
              * @enum {string}
              */
             quality?: "draft" | "standard" | "high";
+            /** Watermark */
+            watermark?: boolean | null;
         };
         /** ExportOut */
         ExportOut: {
@@ -3221,6 +3343,8 @@ export interface components {
              * @enum {string}
              */
             quality?: "draft" | "standard" | "high";
+            /** Watermark */
+            watermark?: boolean | null;
         };
         /** ExportSpeed */
         ExportSpeed: {
@@ -3383,6 +3507,22 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** HashtagSetIn */
+        HashtagSetIn: {
+            /** Name */
+            name: string;
+            /** Tags */
+            tags: string[];
+        };
+        /** HashtagSetOut */
+        HashtagSetOut: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Tags */
+            tags: string[];
         };
         /** HealthItem */
         HealthItem: {
@@ -3599,6 +3739,26 @@ export interface components {
             name: string;
             /** Text */
             text: string;
+        };
+        /** LimitOut */
+        LimitOut: {
+            /** Checked */
+            checked: string;
+            /** Count */
+            count: ("chars" | "bytes") | null;
+            /** Label */
+            label: string | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Source */
+            source: string;
+            /** Suggest */
+            suggest: number | null;
+            /** Value */
+            value: number | null;
         };
         /** LinkProblem */
         LinkProblem: {
@@ -3870,6 +4030,119 @@ export interface components {
              */
             width?: number;
         };
+        /** PlatformOut */
+        PlatformOut: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "youtube" | "instagram" | "facebook" | "tiktok";
+            /**
+             * Manual
+             * @default false
+             */
+            manual: boolean;
+            /** Name */
+            name: string;
+            /**
+             * Needs
+             * @default
+             */
+            needs: string;
+            posts_per_day: components["schemas"]["LimitOut"];
+            /** Text */
+            text: {
+                [key: string]: components["schemas"]["LimitOut"];
+            };
+            /** Video */
+            video: {
+                [key: string]: components["schemas"]["LimitOut"];
+            };
+        };
+        /** PlatformSwitches */
+        PlatformSwitches: {
+            /**
+             * Facebook
+             * @default true
+             */
+            facebook?: boolean;
+            /**
+             * Instagram
+             * @default true
+             */
+            instagram?: boolean;
+            /**
+             * Tiktok
+             * @default false
+             */
+            tiktok?: boolean;
+            /**
+             * Youtube
+             * @default true
+             */
+            youtube?: boolean;
+        };
+        /** PlatformsOut */
+        PlatformsOut: {
+            /** About */
+            about: string;
+            /** Platforms */
+            platforms: components["schemas"]["PlatformOut"][];
+        };
+        /** PostTag */
+        "PostTag-Input": {
+            /**
+             * Kind
+             * @default own
+             * @enum {string}
+             */
+            kind?: "broad" | "niche" | "own";
+            /** Tag */
+            tag: string;
+        };
+        /** PostTag */
+        "PostTag-Output": {
+            /**
+             * Kind
+             * @default own
+             * @enum {string}
+             */
+            kind: "broad" | "niche" | "own";
+            /** Tag */
+            tag: string;
+        };
+        /** PostTextIn */
+        PostTextIn: {
+            /** Caption */
+            caption?: string | null;
+            /** Hashtags */
+            hashtags?: components["schemas"]["PostTag-Input"][] | null;
+            /** Title */
+            title?: string | null;
+        };
+        /** PostTextOut */
+        PostTextOut: {
+            /** Caption */
+            caption: string;
+            /** Clip Id */
+            clip_id: number;
+            /** Hashtags */
+            hashtags: components["schemas"]["PostTag-Output"][];
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            /** Title */
+            title: string;
+            /**
+             * Tone
+             * @enum {string}
+             */
+            tone: "plain" | "fun" | "curious" | "professional";
+            /** Updated At */
+            updated_at: number;
+        };
         /** PreviewRequest */
         PreviewRequest: {
             /** Document */
@@ -3881,6 +4154,8 @@ export interface components {
              * @default 0
              */
             start?: number;
+            /** Watermark */
+            watermark?: boolean | null;
         };
         /**
          * ProgressItem
@@ -4528,6 +4803,39 @@ export interface components {
              */
             width?: number;
         };
+        /** SuggestIn */
+        SuggestIn: {
+            /**
+             * Free
+             * @default false
+             */
+            free?: boolean;
+            /**
+             * Part
+             * @enum {string}
+             */
+            part: "title" | "caption" | "hashtags";
+            /**
+             * Tone
+             * @default plain
+             * @enum {string}
+             */
+            tone?: "plain" | "fun" | "curious" | "professional";
+        };
+        /** SuggestOut */
+        SuggestOut: {
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "ai" | "free";
+            text: components["schemas"]["PostTextOut"];
+        };
         /**
          * TargetLength
          * @description Clips of about this many seconds (80 to 120 % of it).
@@ -5117,6 +5425,56 @@ export interface components {
             seen_at: number;
             /** Status */
             status: string;
+        };
+        /** Watermark */
+        Watermark: {
+            /**
+             * Downloads
+             * @default true
+             */
+            downloads?: boolean;
+            /**
+             * Enabled
+             * @default false
+             */
+            enabled?: boolean;
+            /**
+             * Margin
+             * @default 0.05
+             */
+            margin?: number;
+            /**
+             * Opacity
+             * @default 0.85
+             */
+            opacity?: number;
+            platforms?: components["schemas"]["PlatformSwitches"];
+            /**
+             * Position
+             * @default top-right
+             * @enum {string}
+             */
+            position?: "top-left" | "top" | "top-right" | "left" | "center" | "right" | "bottom-left" | "bottom" | "bottom-right";
+            /**
+             * Size
+             * @default 0.16
+             */
+            size?: number;
+        };
+        /** WatermarkOut */
+        WatermarkOut: {
+            logo: components["schemas"]["BrandLogoOut"] | null;
+            settings: components["schemas"]["Watermark"];
+            /**
+             * Tiktok Rule
+             * @default TikTok's Content Sharing Guidelines don't allow logos, watermarks or other branding on top of a video posted there, so the logo stays off for TikTok unless you turn it on.
+             */
+            tiktok_rule: string;
+            /**
+             * Tiktok Source
+             * @default https://developers.tiktok.com/docs/en/content-sharing-guidelines
+             */
+            tiktok_source: string;
         };
         /** WindowWord */
         WindowWord: {
@@ -6356,6 +6714,110 @@ export interface operations {
             };
         };
     };
+    get_post_text_api_clips__clip_id__post_text__platform__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+                platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostTextOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_post_text_api_clips__clip_id__post_text__platform__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+                platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostTextIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostTextOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_post_text_api_clips__clip_id__post_text__platform__suggest_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+                platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SuggestIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_render_api_clips__clip_id__preview_render_post: {
         parameters: {
             query?: never;
@@ -7215,6 +7677,90 @@ export interface operations {
             };
         };
     };
+    list_hashtag_sets_api_hashtag_sets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HashtagSetOut"][];
+                };
+            };
+        };
+    };
+    save_hashtag_set_api_hashtag_sets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HashtagSetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HashtagSetOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_hashtag_set_api_hashtag_sets__set_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                set_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -7349,6 +7895,26 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    get_platforms_api_platforms_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformsOut"];
                 };
             };
         };
@@ -8679,6 +9245,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WatchFolderOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_watermark_api_watermark_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatermarkOut"];
+                };
+            };
+        };
+    };
+    put_watermark_api_watermark_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Watermark"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WatermarkOut"];
                 };
             };
             /** @description Validation Error */

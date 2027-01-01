@@ -1,10 +1,19 @@
 // The Library: search, rename, delete (which says how much space it frees), and the disk use panel.
-// Runs after cancel-and-errors.spec.ts, which leaves one stopped video behind.
+// Uses a video an earlier test left behind, or makes one when it runs on its own.
+import { join } from "node:path";
 import { expect, test } from "@playwright/test";
-import { expectAccessible } from "./helpers";
+import { expectAccessible, MEDIA, waitForAllClips } from "./helpers";
 
 test("search, rename and delete a video", async ({ page, request }) => {
-  const projects = await (await request.get("/api/projects")).json();
+  test.setTimeout(300_000);
+  let projects = await (await request.get("/api/projects")).json();
+  if (projects.length === 0) {
+    await page.goto("/");
+    await page.getByLabel("Choose video files").setInputFiles(join(MEDIA, "talk.mp4"));
+    await expect(page).toHaveURL(/\/project\/\d+$/, { timeout: 60_000 });
+    await waitForAllClips(page);
+    projects = await (await request.get("/api/projects")).json();
+  }
   expect(projects.length).toBeGreaterThan(0);
   const target = projects[0];
 

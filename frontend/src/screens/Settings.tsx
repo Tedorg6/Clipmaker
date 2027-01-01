@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { api, toFriendly, type AboutOut, type ClipOptions, type FriendlyError, type SettingsOut, type SettingsUpdate } from "../api/client";
 import OptionsRow, { DEFAULT_OPTIONS } from "../components/OptionsRow";
 import { BrandKitSettings } from "../components/BrandKit";
+import { WatermarkSettings } from "../components/WatermarkSettings";
 import { SpeedCheck } from "../components/SpeedCheck";
 import { Check, FolderOpen, RefreshCw, Stethoscope } from "lucide-react";
 import { Button, Dialog, ErrorPanel, Field, Input, LinkButton, Segmented, Select, Spinner, Toggle, toast } from "../ui";
@@ -246,6 +247,10 @@ export default function Settings() {
 
         <Group title="Brand kit" description="Your colors, fonts and logo. The editor offers them first in every color and font list, and templates, covers and Apply to all use them.">
           <BrandKitSettings />
+        </Group>
+
+        <Group title="Logo watermark" description="Your brand kit's logo on the clips you make, where you want it. ClipMaker never adds its own name or logo.">
+          <WatermarkSettings />
         </Group>
 
         <Group title="Video" description="Bigger downloads look sharper on large screens but take longer to fetch and make.">

@@ -353,6 +353,10 @@ def _run(row: dict, cancel: proc.CancelToken) -> None:
         raise ClipMakerError("source_missing", "project analysis files are missing")
     params = db.loads(row["params"], {})
     doc = shaped(TimelineDoc.model_validate_json(row["document"]), row["preset"], row["fps"], media)
+    if params.get("watermark"):
+        from backend.pipeline import watermark
+
+        doc = watermark.apply(doc, params["watermark"], project)
     if kind == "cover" and params.get("title"):
         doc = with_title(doc, params["title"], float(params.get("t", 0)), params.get("font") or "anton",
                          params.get("color") or "#FFFFFF", params.get("font_library_id"))

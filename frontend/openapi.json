@@ -2269,6 +2269,17 @@
       "maxLength": 120,
       "title": "Title",
       "type": "string"
+     },
+     "watermark": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Watermark"
      }
     },
     "title": "CoverRequest",
@@ -2814,6 +2825,17 @@
       ],
       "title": "Quality",
       "type": "string"
+     },
+     "watermark": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Watermark"
      }
     },
     "title": "ExportAllRequest",
@@ -3100,6 +3122,17 @@
       ],
       "title": "Quality",
       "type": "string"
+     },
+     "watermark": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Watermark"
      }
     },
     "title": "ExportRequest",
@@ -3477,6 +3510,57 @@
      }
     },
     "title": "HTTPValidationError",
+    "type": "object"
+   },
+   "HashtagSetIn": {
+    "properties": {
+     "name": {
+      "maxLength": 60,
+      "minLength": 1,
+      "title": "Name",
+      "type": "string"
+     },
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 60,
+      "minItems": 1,
+      "title": "Tags",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "tags"
+    ],
+    "title": "HashtagSetIn",
+    "type": "object"
+   },
+   "HashtagSetOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "tags": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "tags"
+    ],
+    "title": "HashtagSetOut",
     "type": "object"
    },
    "HealthItem": {
@@ -4041,6 +4125,82 @@
     "title": "LicenseOut",
     "type": "object"
    },
+   "LimitOut": {
+    "properties": {
+     "checked": {
+      "title": "Checked",
+      "type": "string"
+     },
+     "count": {
+      "anyOf": [
+       {
+        "enum": [
+         "chars",
+         "bytes"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Count"
+     },
+     "label": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Label"
+     },
+     "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "suggest": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Suggest"
+     },
+     "value": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Value"
+     }
+    },
+    "required": [
+     "value",
+     "count",
+     "label",
+     "suggest",
+     "checked",
+     "source",
+     "note"
+    ],
+    "title": "LimitOut",
+    "type": "object"
+   },
    "LinkProblem": {
     "properties": {
      "message": {
@@ -4574,6 +4734,259 @@
     "title": "Pip",
     "type": "object"
    },
+   "PlatformOut": {
+    "properties": {
+     "id": {
+      "enum": [
+       "youtube",
+       "instagram",
+       "facebook",
+       "tiktok"
+      ],
+      "title": "Id",
+      "type": "string"
+     },
+     "manual": {
+      "default": false,
+      "title": "Manual",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "needs": {
+      "default": "",
+      "title": "Needs",
+      "type": "string"
+     },
+     "posts_per_day": {
+      "$ref": "#/components/schemas/LimitOut"
+     },
+     "text": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/LimitOut"
+      },
+      "title": "Text",
+      "type": "object"
+     },
+     "video": {
+      "additionalProperties": {
+       "$ref": "#/components/schemas/LimitOut"
+      },
+      "title": "Video",
+      "type": "object"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "needs",
+     "manual",
+     "text",
+     "video",
+     "posts_per_day"
+    ],
+    "title": "PlatformOut",
+    "type": "object"
+   },
+   "PlatformSwitches": {
+    "properties": {
+     "facebook": {
+      "default": true,
+      "title": "Facebook",
+      "type": "boolean"
+     },
+     "instagram": {
+      "default": true,
+      "title": "Instagram",
+      "type": "boolean"
+     },
+     "tiktok": {
+      "default": false,
+      "title": "Tiktok",
+      "type": "boolean"
+     },
+     "youtube": {
+      "default": true,
+      "title": "Youtube",
+      "type": "boolean"
+     }
+    },
+    "title": "PlatformSwitches",
+    "type": "object"
+   },
+   "PlatformsOut": {
+    "properties": {
+     "about": {
+      "title": "About",
+      "type": "string"
+     },
+     "platforms": {
+      "items": {
+       "$ref": "#/components/schemas/PlatformOut"
+      },
+      "title": "Platforms",
+      "type": "array"
+     }
+    },
+    "required": [
+     "about",
+     "platforms"
+    ],
+    "title": "PlatformsOut",
+    "type": "object"
+   },
+   "PostTag-Input": {
+    "properties": {
+     "kind": {
+      "default": "own",
+      "enum": [
+       "broad",
+       "niche",
+       "own"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "tag": {
+      "title": "Tag",
+      "type": "string"
+     }
+    },
+    "required": [
+     "tag"
+    ],
+    "title": "PostTag",
+    "type": "object"
+   },
+   "PostTag-Output": {
+    "properties": {
+     "kind": {
+      "default": "own",
+      "enum": [
+       "broad",
+       "niche",
+       "own"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "tag": {
+      "title": "Tag",
+      "type": "string"
+     }
+    },
+    "required": [
+     "tag",
+     "kind"
+    ],
+    "title": "PostTag",
+    "type": "object"
+   },
+   "PostTextIn": {
+    "properties": {
+     "caption": {
+      "anyOf": [
+       {
+        "maxLength": 20000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Caption"
+     },
+     "hashtags": {
+      "anyOf": [
+       {
+        "items": {
+         "$ref": "#/components/schemas/PostTag-Input"
+        },
+        "maxItems": 100,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Hashtags"
+     },
+     "title": {
+      "anyOf": [
+       {
+        "maxLength": 2000,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
+     }
+    },
+    "title": "PostTextIn",
+    "type": "object"
+   },
+   "PostTextOut": {
+    "properties": {
+     "caption": {
+      "title": "Caption",
+      "type": "string"
+     },
+     "clip_id": {
+      "title": "Clip Id",
+      "type": "integer"
+     },
+     "hashtags": {
+      "items": {
+       "$ref": "#/components/schemas/PostTag-Output"
+      },
+      "title": "Hashtags",
+      "type": "array"
+     },
+     "platform": {
+      "enum": [
+       "youtube",
+       "instagram",
+       "facebook",
+       "tiktok"
+      ],
+      "title": "Platform",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "tone": {
+      "enum": [
+       "plain",
+       "fun",
+       "curious",
+       "professional"
+      ],
+      "title": "Tone",
+      "type": "string"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "number"
+     }
+    },
+    "required": [
+     "clip_id",
+     "platform",
+     "title",
+     "caption",
+     "hashtags",
+     "tone",
+     "updated_at"
+    ],
+    "title": "PostTextOut",
+    "type": "object"
+   },
    "PreviewRequest": {
     "properties": {
      "document": {
@@ -4593,6 +5006,17 @@
       "minimum": 0.0,
       "title": "Start",
       "type": "number"
+     },
+     "watermark": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Watermark"
      }
     },
     "title": "PreviewRequest",
@@ -6378,6 +6802,67 @@
     "title": "Stroke",
     "type": "object"
    },
+   "SuggestIn": {
+    "properties": {
+     "free": {
+      "default": false,
+      "title": "Free",
+      "type": "boolean"
+     },
+     "part": {
+      "enum": [
+       "title",
+       "caption",
+       "hashtags"
+      ],
+      "title": "Part",
+      "type": "string"
+     },
+     "tone": {
+      "default": "plain",
+      "enum": [
+       "plain",
+       "fun",
+       "curious",
+       "professional"
+      ],
+      "title": "Tone",
+      "type": "string"
+     }
+    },
+    "required": [
+     "part"
+    ],
+    "title": "SuggestIn",
+    "type": "object"
+   },
+   "SuggestOut": {
+    "properties": {
+     "cost_usd": {
+      "default": 0.0,
+      "title": "Cost Usd",
+      "type": "number"
+     },
+     "source": {
+      "enum": [
+       "ai",
+       "free"
+      ],
+      "title": "Source",
+      "type": "string"
+     },
+     "text": {
+      "$ref": "#/components/schemas/PostTextOut"
+     }
+    },
+    "required": [
+     "text",
+     "source",
+     "cost_usd"
+    ],
+    "title": "SuggestOut",
+    "type": "object"
+   },
    "TargetLength": {
     "description": "Clips of about this many seconds (80 to 120 % of it).",
     "properties": {
@@ -7649,6 +8134,97 @@
      "seen_at"
     ],
     "title": "WatchedFileOut",
+    "type": "object"
+   },
+   "Watermark": {
+    "properties": {
+     "downloads": {
+      "default": true,
+      "title": "Downloads",
+      "type": "boolean"
+     },
+     "enabled": {
+      "default": false,
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "margin": {
+      "default": 0.05,
+      "maximum": 0.2,
+      "minimum": 0.0,
+      "title": "Margin",
+      "type": "number"
+     },
+     "opacity": {
+      "default": 0.85,
+      "maximum": 1.0,
+      "minimum": 0.1,
+      "title": "Opacity",
+      "type": "number"
+     },
+     "platforms": {
+      "$ref": "#/components/schemas/PlatformSwitches"
+     },
+     "position": {
+      "default": "top-right",
+      "enum": [
+       "top-left",
+       "top",
+       "top-right",
+       "left",
+       "center",
+       "right",
+       "bottom-left",
+       "bottom",
+       "bottom-right"
+      ],
+      "title": "Position",
+      "type": "string"
+     },
+     "size": {
+      "default": 0.16,
+      "maximum": 0.4,
+      "minimum": 0.05,
+      "title": "Size",
+      "type": "number"
+     }
+    },
+    "title": "Watermark",
+    "type": "object"
+   },
+   "WatermarkOut": {
+    "properties": {
+     "logo": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/BrandLogoOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "settings": {
+      "$ref": "#/components/schemas/Watermark"
+     },
+     "tiktok_rule": {
+      "default": "TikTok's Content Sharing Guidelines don't allow logos, watermarks or other branding on top of a video posted there, so the logo stays off for TikTok unless you turn it on.",
+      "title": "Tiktok Rule",
+      "type": "string"
+     },
+     "tiktok_source": {
+      "default": "https://developers.tiktok.com/docs/en/content-sharing-guidelines",
+      "title": "Tiktok Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "settings",
+     "logo",
+     "tiktok_rule",
+     "tiktok_source"
+    ],
+    "title": "WatermarkOut",
     "type": "object"
    },
    "WindowWord": {
@@ -9493,6 +10069,198 @@
     ]
    }
   },
+  "/api/clips/{clip_id}/post-text/{platform}": {
+   "get": {
+    "description": "The post text for a platform. The first time, it's made for free from the clip's words.",
+    "operationId": "get_post_text_api_clips__clip_id__post_text__platform__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "platform",
+      "required": true,
+      "schema": {
+       "enum": [
+        "youtube",
+        "instagram",
+        "facebook",
+        "tiktok"
+       ],
+       "title": "Platform",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PostTextOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Post Text",
+    "tags": [
+     "post text"
+    ]
+   },
+   "put": {
+    "description": "Save edits. Text over a limit is kept (the counter shows it); posting checks the limits again.",
+    "operationId": "put_post_text_api_clips__clip_id__post_text__platform__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "platform",
+      "required": true,
+      "schema": {
+       "enum": [
+        "youtube",
+        "instagram",
+        "facebook",
+        "tiktok"
+       ],
+       "title": "Platform",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PostTextIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PostTextOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Post Text",
+    "tags": [
+     "post text"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/post-text/{platform}/suggest": {
+   "post": {
+    "description": "Write one piece again (title, caption or hashtags) in a tone, and save it. In AI mode with a saved key the\nAI writes it, for a little money; otherwise it's made from the clip's words, for free.",
+    "operationId": "suggest_post_text_api_clips__clip_id__post_text__platform__suggest_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "platform",
+      "required": true,
+      "schema": {
+       "enum": [
+        "youtube",
+        "instagram",
+        "facebook",
+        "tiktok"
+       ],
+       "title": "Platform",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SuggestIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SuggestOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Suggest Post Text",
+    "tags": [
+     "post text"
+    ]
+   }
+  },
   "/api/clips/{clip_id}/preview-render": {
    "post": {
     "description": "The next five seconds from `start`, small and fast, made by the real export pipeline.",
@@ -10681,6 +11449,113 @@
     ]
    }
   },
+  "/api/hashtag-sets": {
+   "get": {
+    "operationId": "list_hashtag_sets_api_hashtag_sets_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/HashtagSetOut"
+         },
+         "title": "Response List Hashtag Sets Api Hashtag Sets Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "List Hashtag Sets",
+    "tags": [
+     "post text"
+    ]
+   },
+   "post": {
+    "description": "Save a set of hashtags to add to any clip. A set with the same name is replaced.",
+    "operationId": "save_hashtag_set_api_hashtag_sets_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/HashtagSetIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HashtagSetOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Save Hashtag Set",
+    "tags": [
+     "post text"
+    ]
+   }
+  },
+  "/api/hashtag-sets/{set_id}": {
+   "delete": {
+    "operationId": "delete_hashtag_set_api_hashtag_sets__set_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "set_id",
+      "required": true,
+      "schema": {
+       "title": "Set Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ActionResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Delete Hashtag Set",
+    "tags": [
+     "post text"
+    ]
+   }
+  },
   "/api/health": {
    "get": {
     "operationId": "health_api_health_get",
@@ -10854,6 +11729,27 @@
     "summary": "Ping",
     "tags": [
      "settings"
+    ]
+   }
+  },
+  "/api/platforms": {
+   "get": {
+    "operationId": "get_platforms_api_platforms_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlatformsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Platforms",
+    "tags": [
+     "post text"
     ]
    }
   },
@@ -12647,6 +13543,66 @@
     "summary": "Set Watch Folder",
     "tags": [
      "queue"
+    ]
+   }
+  },
+  "/api/watermark": {
+   "get": {
+    "operationId": "get_watermark_api_watermark_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WatermarkOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Watermark",
+    "tags": [
+     "watermark"
+    ]
+   },
+   "put": {
+    "operationId": "put_watermark_api_watermark_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/Watermark"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/WatermarkOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Watermark",
+    "tags": [
+     "watermark"
     ]
    }
   }

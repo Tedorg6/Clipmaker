@@ -294,20 +294,24 @@ def sentence_texts(got: Loaded) -> list[str]:
             for s in smart.clip_sentences(got.words, sentence_of, got.doc.duration)]
 
 
-def topic_word(got: Loaded) -> str:
-    """The word the clip is most about, guessed without AI: a guessed key word that comes back, else the first one."""
+def topic_word(got: Loaded, min_said: int = 0) -> str:
+    """The word the clip is most about, guessed without AI: a guessed key word that comes back, else the first one.
+    A word said twice in a row ("basic basic": a stutter, or the listening model repeating itself) counts once.
+    With `min_said`, nothing ("") unless the word comes up at least that many times."""
     picks = [got.shown.get(i, "") for i in smart.guess_keywords(got.words)]
     picks = [re.sub(r"[^\w'-]", "", p) for p in picks]
     picks = [p for p in picks if len(p) >= 4 and p.replace("'", "").replace("-", "").isalpha()]
     if not picks:
         return ""
     counts = {p.lower(): 0 for p in picks}
+    last = ""
     for w in got.words:
         b = re.sub(r"[^\w'-]", "", got.shown.get(w.i, "")).lower()
-        if b in counts:
+        if b in counts and b != last:
             counts[b] += 1
+        last = b
     best = max(picks, key=lambda p: (counts[p.lower()], -picks.index(p)))
-    return best
+    return best if counts[best.lower()] >= min_said else ""
 
 
 @router.post("/{clip_id}/hook-titles", response_model=TitlesOut)

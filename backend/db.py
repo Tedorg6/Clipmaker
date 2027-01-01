@@ -202,6 +202,26 @@ MIGRATIONS: list[str] = [
         seen_at REAL NOT NULL
     );
     """,
+    # 6 is for the text that goes with a post: per clip and platform a title (YouTube), a caption and hashtags,
+    # always editable; and hashtag sets saved to reuse.
+    """
+    CREATE TABLE post_texts (
+        clip_id INTEGER NOT NULL REFERENCES clips(id) ON DELETE CASCADE,
+        platform TEXT NOT NULL,                -- youtube | instagram | facebook | tiktok
+        title TEXT NOT NULL DEFAULT '',
+        caption TEXT NOT NULL DEFAULT '',
+        hashtags TEXT NOT NULL DEFAULT '[]',   -- JSON: [{"tag": "#Bread", "kind": "broad" | "niche" | "own"}]
+        tone TEXT NOT NULL DEFAULT 'plain',    -- the tone of the last suggestion
+        updated_at REAL NOT NULL,
+        PRIMARY KEY (clip_id, platform)
+    );
+    CREATE TABLE hashtag_sets (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        tags TEXT NOT NULL,                    -- JSON list of "#Tag"
+        created_at REAL NOT NULL
+    );
+    """,
 ]
 
 # Before these migrations run on an existing database, a copy is kept next to it under this name.

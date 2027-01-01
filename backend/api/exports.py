@@ -65,6 +65,7 @@ class ExportRequest(BaseModel):
     quality: Quality = "standard"
     fps: FrameRate = "source"
     document: Optional[dict] = None  # an unsaved edit; the saved one when left out
+    watermark: Optional[bool] = None  # the brand logo on it; None: as the watermark settings say for downloads
 
 
 class EstimateOut(Out):
@@ -80,6 +81,7 @@ class EstimateOut(Out):
 class PreviewRequest(BaseModel):
     start: float = Field(0.0, ge=0)
     document: Optional[dict] = None
+    watermark: Optional[bool] = None
 
 
 class CoverRequest(BaseModel):
@@ -88,12 +90,14 @@ class CoverRequest(BaseModel):
     hide_captions: bool = True
     preset: Preset = "own"
     document: Optional[dict] = None
+    watermark: Optional[bool] = None
 
 
 class ExportAllRequest(BaseModel):
     preset: Preset = "own"
     quality: Quality = "standard"
     fps: FrameRate = "source"
+    watermark: Optional[bool] = None
 
 
 # --- helpers ------------------------------------------------------------------------------------------------
@@ -177,12 +181,21 @@ def _source_ready(conn, clip: dict) -> None:
         raise fail("source_missing")
 
 
-def _queue_export(conn, clip_id: int, doc: TimelineDoc, preset: str, quality: str, fps: str) -> int:
+def _logo(choice: Optional[bool]) -> dict:
+    """The params that put the brand logo on an export (the watermark settings as they are now), or none."""
+    from backend.pipeline import watermark
+
+    w = watermark.for_export(choice)
+    return {"watermark": w} if w else {}
+
+
+def _queue_export(conn, clip_id: int, doc: TimelineDoc, preset: str, quality: str, fps: str,
+                  logo: Optional[bool] = None) -> int:
     """A restore point, then the export (both in one go, so the restore point is exactly what's exported)."""
     conn.execute("BEGIN IMMEDIATE")
     try:
         store.mark(conn, clip_id, doc, "export")
-        export_id = exports.request(conn, clip_id, "export", doc, preset, quality, fps)
+        export_id = exports.request(conn, clip_id, "export", doc, preset, quality, fps, params=_logo(logo))
         conn.execute("COMMIT")
         return export_id
     except Exception:
@@ -201,7 +214,7 @@ def start_export(clip_id: int, body: ExportRequest) -> ExportOut:
         _source_ready(conn, clip)
         doc = _document(conn, clip_id, body.document)
         _check(doc)
-        export_id = _queue_export(conn, clip_id, doc, body.preset, body.quality, body.fps)
+        export_id = _queue_export(conn, clip_id, doc, body.preset, body.quality, body.fps, body.watermark)
         return export_out(conn, _row(conn, export_id))
 
 
@@ -376,7 +389,8 @@ def preview_render(clip_id: int, body: PreviewRequest) -> ExportOut:
         conn.execute("UPDATE exports SET status='cancelled', finished_at=? WHERE clip_id=? AND kind='preview' AND status='queued'",
                      (db.now(), clip_id))
         conn.execute("UPDATE exports SET cancel_requested=1 WHERE clip_id=? AND kind='preview' AND status='running'", (clip_id,))
-        export_id = exports.request(conn, clip_id, "preview", doc, params={"start": min(body.start, doc.duration)})
+        export_id = exports.request(conn, clip_id, "preview", doc,
+                                    params={"start": min(body.start, doc.duration), **_logo(body.watermark)})
         return export_out(conn, _row(conn, export_id))
 
 
@@ -405,7 +419,7 @@ def make_cover(clip_id: int, body: CoverRequest) -> ExportOut:
                     params["font"], params["font_library_id"] = f"font-{stored.id}", stored.id
                 except assets.AssetError:
                     pass  # the built-in title font then
-        export_id = exports.request(conn, clip_id, "cover", doc, preset=body.preset, params=params)
+        export_id = exports.request(conn, clip_id, "cover", doc, preset=body.preset, params={**params, **_logo(body.watermark)})
         return export_out(conn, _row(conn, export_id))
 
 
@@ -446,5 +460,5 @@ def export_all(project_id: int, body: ExportAllRequest) -> list[ExportOut]:
             doc, _, _ = store.load(conn, c["id"])
             if compiler.unsupported(doc):  # left out; its editor names what it can't export
                 continue
-            out.append(export_out(conn, _row(conn, _queue_export(conn, c["id"], doc, body.preset, body.quality, body.fps))))
+            out.append(export_out(conn, _row(conn, _queue_export(conn, c["id"], doc, body.preset, body.quality, body.fps, body.watermark))))
         return out

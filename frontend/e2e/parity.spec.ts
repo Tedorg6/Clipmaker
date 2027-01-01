@@ -13,7 +13,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { exportClip, frameOf, save, shoot, type Check, type Doc, type Fixture } from "./compare";
-import { MEDIA, waitForAllClips, waitForClips } from "./helpers";
+import { MEDIA, waitForAllClips, waitForClips, wordyStretch } from "./helpers";
 
 // A tall window at twice the pixels: the preview comes out about as big as the export (1080 x 1920), so the
 // comparison is between two full-size pictures and not between two blurry thumbnails (see compare.ts).
@@ -135,13 +135,14 @@ function pictures(doc: Doc, kind: "look" | "adjust" | "effect", entries: Entry[]
   return { name: `${kind}s`, doc: d, checks, controlFrames: frameOf(PIECE) };
 }
 
-async function captions(request: APIRequestContext, clipId: number, doc: Doc, e: Entry): Promise<Fixture> {
-  const d = base(doc, [{ from: 20, to: 26 }]);
+async function captions(request: APIRequestContext, clipId: number, doc: Doc, e: Entry, stretch: { from: number; to: number }): Promise<Fixture> {
+  const d = base(doc, [stretch]);
   const track = d.tracks.find((t: { kind: string }) => t.kind === "captions");
   Object.assign(track, { hidden: false, style: { ...track.style, preset: e.id, y: null, font: null } });
   const lay = await (await request.post(`/api/clips/${clipId}/timeline-captions`, { data: { document: d } })).json();
-  expect(lay, "the test video has words in its first seconds").not.toBeNull();
+  expect(lay?.groups?.length, "captions for the stretch with words").toBeGreaterThan(0);
   const words: [number, number, number][] = lay.groups.flatMap((g: { word_times: [number, number, number][] }) => g.word_times);
+  expect(words.length, "words in the captions").toBeGreaterThan(0);
   const picks = [0.15, 0.35, 0.55, 0.75, 0.9].map((f) => words[Math.min(words.length - 1, Math.floor(f * words.length))]);
   const checks = picks.map(([, s, t], i): Check => ({ name: `caption-${e.id}-${i}`, entry: `caption:${e.id}`, frame: frameOf((s + t) / 2), region: "bottom" }));
   return { name: `caption-${e.id}`, doc: d, checks };
@@ -170,7 +171,8 @@ test("the preview matches the export for every transition, look, adjustment, eff
   if (pick("animation").length) fixtures.push(animations(original, pick("animation")));
   if (pick("transition").length) fixtures.push(transitions(original, pick("transition")));
   for (const kind of ["look", "adjust", "effect"] as const) if (pick(kind).length) fixtures.push(pictures(original, kind, pick(kind)));
-  for (const e of pick("caption")) fixtures.push(await captions(request, clipId, original, e));
+  const stretch = pick("caption").length ? await wordyStretch(request, clipId) : { from: 20, to: 26 };
+  for (const e of pick("caption")) fixtures.push(await captions(request, clipId, original, e, stretch));
 
   const scores: Record<string, number[]> = {};
   const colours: Record<string, number[]> = {};

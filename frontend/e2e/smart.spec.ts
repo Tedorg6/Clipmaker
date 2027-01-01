@@ -9,7 +9,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { exportClip, frameOf, save, shoot, type Check, type Doc, type Fixture } from "./compare";
-import { expectAccessible, MEDIA, waitForAllClips, waitForClips, watchForErrors } from "./helpers";
+import { expectAccessible, MEDIA, waitForAllClips, waitForClips, watchForErrors, wordyStretch } from "./helpers";
 
 type Track = { kind: string; main?: boolean; items: { sourceIn: number; sourceOut: number }[]; keywords?: number[] };
 type Saved = { duration: number; jumpZoom: boolean; tracks: Track[] };
@@ -106,10 +106,10 @@ test.describe("in the editor", () => {
     await expect(offer).toBeVisible({ timeout: 20_000 });
     const picked = await offer.getByRole("checkbox").count();
     expect(picked).toBeGreaterThan(0);
-    await offer.getByRole("checkbox").first().uncheck();
+    if (picked > 1) await offer.getByRole("checkbox").first().uncheck(); // the one left unticked isn't used
     await page.getByRole("button", { name: "Use the ones chosen" }).click();
     const withKeys = keywords(await saved());
-    expect(withKeys.length).toBe(picked - 1);
+    expect(withKeys.length).toBe(picked > 1 ? picked - 1 : picked);
     await expect(page.getByRole("list", { name: "Key words" })).toBeVisible();
     // ...and the preview's captions know them.
     const lay = await (await request.post(`/api/clips/${clipId}/timeline-captions`, { data: { document: await saved() } })).json();
@@ -162,11 +162,11 @@ function base(doc: Doc, pieces: { from: number; to: number }[]): Doc {
 }
 
 async function keyWords(request: APIRequestContext, clipId: number, doc: Doc, preset: string): Promise<Fixture> {
-  const d = base(doc, [{ from: 20, to: 26 }]);
+  const d = base(doc, [await wordyStretch(request, clipId)]);
   const track = d.tracks.find((t: { kind: string }) => t.kind === "captions");
   Object.assign(track, { hidden: false, style: { ...track.style, preset, y: null, font: null, keywordColor: KEY } });
   const plain = await (await request.post(`/api/clips/${clipId}/timeline-captions`, { data: { document: d } })).json();
-  expect(plain, "the test video has words in its first seconds").not.toBeNull();
+  expect(plain?.groups?.length, "captions for the stretch with words").toBeGreaterThan(0);
   // Every other word is a key word, so each caption has both kinds side by side.
   const sources: Record<string, number> = plain.sources;
   track.keywords = Object.entries(sources).filter(([n]) => Number(n) % 2 === 0).map(([, i]) => i);

@@ -24,6 +24,8 @@ from backend import config, db, logsetup
 from backend.api import assets as assets_api, clips, media, projects, settings, timeline
 from backend.api import desktop as desktop_api
 from backend.api import exports as exports_api
+from backend.api import post_text as post_text_api
+from backend.api import watermark as watermark_api
 from backend.api import queue as queue_api
 from backend.api import smart as smart_api
 from backend.api import templates as templates_api
@@ -70,6 +72,8 @@ def create_app(port: Optional[int] = None, extra_hosts: tuple[str, ...] = ()) ->
     app.include_router(desktop_api.router)
     app.include_router(queue_api.router)
     app.include_router(queue_api.watch_router)
+    app.include_router(post_text_api.router)
+    app.include_router(watermark_api.router)
 
     if config.FONTS_DIR.exists():
         app.mount("/fonts", StaticFiles(directory=config.FONTS_DIR), name="fonts")

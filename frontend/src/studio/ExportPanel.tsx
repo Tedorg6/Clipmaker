@@ -9,6 +9,7 @@ import { AnchorButton, Button, Dialog, ErrorPanel, IconButton, Input, ProgressBa
 import { asApi, type Doc } from "./doc";
 import { aboutTime, fileSize, presetOf, PRESETS } from "./export-helpers";
 import { formatClock } from "./geometry";
+import { PostTextPanel } from "../components/PostText";
 
 const CHOICE_KEY = "clipmaker-export-choice";
 
@@ -30,7 +31,7 @@ function savedChoice(): { quality: ExportQuality; fps: ExportFrameRate } {
   }
 }
 
-type Tab = "video" | "cover" | "versions";
+type Tab = "video" | "cover" | "post" | "versions";
 
 export default function ExportPanel({
   open,
@@ -91,12 +92,21 @@ export default function ExportPanel({
     localStorage.setItem(CHOICE_KEY, JSON.stringify(next));
   };
 
+  // The brand logo as a watermark (Settings, Logo watermark): offered when the brand kit has a logo, on when the
+  // settings say so for downloads.
+  const [logo, setLogo] = useState<{ on: boolean; url: string } | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    api.watermark().then((r) => setLogo(r.logo ? { on: !!r.settings.enabled && r.settings.downloads !== false, url: r.logo.url } : null), () => setLogo(null));
+  }, [open]);
+
   const start = async (all: boolean) => {
     setError(null);
     setBusy(all ? "all" : "one");
     try {
       if (!(await beforeExport())) return;
-      const started = all ? await api.exportAll(projectId, choice) : [await api.startExport(clipId, choice)];
+      const withLogo = { ...choice, watermark: logo ? logo.on : undefined };
+      const started = all ? await api.exportAll(projectId, withLogo) : [await api.startExport(clipId, withLogo)];
       await followExports(started);
       onClose();
       if (all) toast(`Exporting ${started.length} ${started.length === 1 ? "clip" : "clips"}. You can keep editing.`);
@@ -138,6 +148,7 @@ export default function ExportPanel({
         tabs={[
           { id: "video", label: "Video" },
           { id: "cover", label: "Cover picture" },
+          { id: "post", label: "Post text" },
           { id: "versions", label: versionsCount ? `Versions (${versionsCount})` : "Versions" },
         ]}
       />
@@ -170,6 +181,14 @@ export default function ExportPanel({
         </div>
         <p className="-mt-3 text-sm text-muted">{QUALITY_HINT[quality]}</p>
         <Estimate estimate={estimate} />
+        {logo && (
+          <Toggle
+            label="Put my logo on it"
+            checked={logo.on}
+            onChange={(on) => setLogo({ ...logo, on })}
+            hint="Your brand kit's logo, where Settings puts it. Your edit stays as it is."
+          />
+        )}
         {error && <ErrorPanel compact error={error} onAction={() => void start(busy === "all")} />}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-line pt-4 text-sm">
           {hasCaptions && (
@@ -186,6 +205,9 @@ export default function ExportPanel({
       </TabPanel>
       <TabPanel id="cover" idPrefix="export" value={tab} className="pt-4 text-paper outline-none">
         {open && <CoverMaker clipId={clipId} doc={doc} playhead={playhead} hasCaptions={hasCaptions} />}
+      </TabPanel>
+      <TabPanel id="post" idPrefix="export" value={tab} className="pt-4 text-paper outline-none">
+        {open && tab === "post" && <PostTextPanel clipId={clipId} />}
       </TabPanel>
       <TabPanel id="versions" idPrefix="export" value={tab} className="pt-4 text-paper outline-none">
         {open && <Versions clipId={clipId} queue={queue} />}

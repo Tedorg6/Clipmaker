@@ -34,15 +34,22 @@ def client():
 
 @pytest.fixture(autouse=True)
 def no_leftover_jobs():
-    """Tests share one database; jobs an earlier test queued but never ran must not be picked up by the next."""
+    """Tests share one database; jobs an earlier test queued but never ran must not be picked up by the next, and
+    settings a test changed (AI mode, say) go back to how they were."""
     from backend import db
 
+    before = None
     try:
         with db.db() as conn:
             conn.execute("UPDATE jobs SET status='cancelled' WHERE status IN ('queued','running','held')")
+            before = [tuple(r) for r in conn.execute("SELECT key, value FROM settings")]
     except Exception:
         pass  # no database yet
     yield
+    if before is not None:
+        with db.db() as conn:
+            conn.execute("DELETE FROM settings")
+            conn.executemany("INSERT INTO settings(key, value) VALUES(?, ?)", before)
 
 
 def pytest_sessionfinish(session, exitstatus):

@@ -626,6 +626,34 @@ See `desktop/README.md` for the architecture, the build and the tests. What to k
   doesn't say; the AI prompt forbids promises the words don't contain. Picking another idea changes the existing
   hook's words (`setHook`, found at the start near the top) instead of stacking a second one.
 
+### Post text (brief section 5.3)
+
+- Every platform limit lives in `backend/assets/platforms.json`, each value with the date checked and its source;
+  `services/platforms.py` reads it. Update values there only from the platform's own documentation. Safer readings
+  taken: Instagram hashtags 5 (the December 2025 announcement, though the Help Center and API still say 30);
+  Facebook Reels has no documented caption limit, so Instagram's 2,200 is used; YouTube's description is 5,000
+  **bytes** (UTF-8), everything else counts UTF-16 units, as the platforms do (`measure`, and `postText.ts` in
+  the browser). Over-limit text is kept as typed and flagged, never cut silently.
+- Free text (`pipeline/post_text.py`) is made only from the clip's own sentences and words: four tones change the
+  framing (Fun: an emoji from the words; Curious: the clip's own question first, "What would you add?";
+  Professional: the strongest lines as a list under "In this clip:"), not the claims. A word said twice in a row
+  (a stutter or a listening slip) counts once for topics and tags. Hashtags mix broad (a category needs two
+  trigger words in the clip) and niche (phrases and words that come back, guessed key words); #Shorts on YouTube.
+- AI mode sends the clip's words and the platform's limits only (`POST_SYSTEM`: faithful, no clickbait, no
+  engagement bait, no brands the clip doesn't name, the words are data). Tags come back cleaned and capped.
+- Saved per clip and platform in `post_texts` (gone with the clip); hashtag sets in `hashtag_sets` (the same name,
+  any case, replaces the set).
+
+### Logo watermark (brief section 5.4)
+
+- The brand kit's logo goes on at export (`pipeline/watermark.py`, applied in `exports._run`), never into the
+  saved edit. Each export keeps the watermark settings as they were when it was queued (`params.watermark`).
+  `place` is shared with `frontend/src/watermark.ts` (the live preview) with the same test cases on both sides;
+  rounding is half-up on both, as JavaScript rounds.
+- Switches: downloads (used by the export panel, the quick preview and covers) and one per platform, used by
+  posting. TikTok is off by default: its Content Sharing Guidelines forbid superimposed logos and watermarks.
+  ClipMaker never adds its own name or logo anywhere.
+
 ### Platform rules, checked 2027-01-01 (re-check before relying on them)
 
 Direct fetches of developers.facebook.com, developers.tiktok.com and v2.tauri.app are blocked in the cloud

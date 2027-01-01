@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Captions, Check, Copy, Download, MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
+import { Captions, Check, Copy, Download, MessageSquareText, MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
 import { api, toFriendly, type ClipOut, type ExportOut } from "../api/client";
 import { useExportChanges } from "../hooks/useExports";
 import { CATEGORY_LABELS, formatDuration } from "../format";
 import { AnchorButton, Button, ErrorPanel, IconButton, LinkButton, Menu, Spinner, toast, type MenuItem } from "../ui";
+import { PostTextDialog } from "./PostText";
 
 const PLAY_EVENT = "cm-play";
 
@@ -67,6 +68,7 @@ export default function ClipCard({
   }, [landed]);
   const [withSound, setWithSound] = useState(false);
   const [retrying, setRetrying] = useState(false);
+  const [postText, setPostText] = useState(false);
 
   useEffect(() => {
     const onOther = (e: Event) => {
@@ -123,6 +125,7 @@ export default function ClipCard({
   const title = clip.title || `Clip ${clip.rank}`;
 
   const more: MenuItem[] = [
+    { label: "Post text…", icon: MessageSquareText, onSelect: () => setPostText(true) },
     ...(clip.srt_url ? [{ label: "Download captions file", icon: Captions, onSelect: () => (window.location.href = clip.srt_url!) }] : []),
     {
       label: "Copy title",
@@ -251,6 +254,7 @@ export default function ClipCard({
           {failure}
           <div className="mt-6">{actions}</div>
         </div>
+        {postText && <PostTextDialog clipId={clip.id} open onClose={() => setPostText(false)} />}
       </article>
     );
   }
@@ -270,6 +274,7 @@ export default function ClipCard({
         {failure}
         <div className="mt-auto pt-3">{actions}</div>
       </div>
+      {postText && <PostTextDialog clipId={clip.id} open onClose={() => setPostText(false)} />}
     </article>
   );
 }

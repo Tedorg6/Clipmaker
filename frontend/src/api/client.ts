@@ -17,6 +17,13 @@ export type HealthItem = S["HealthItem"];
 export type SetupStatus = S["SetupStatus"];
 export type StorageOut = S["StorageOut"];
 export type ActionResult = S["ActionResult"];
+export type PlatformOut = S["PlatformOut"];
+export type PlatformsOut = S["PlatformsOut"];
+export type PostTextOut = S["PostTextOut"];
+export type PostTextIn = S["PostTextIn"];
+export type PostTag = S["PostTag-Output"];
+export type PostSuggestOut = S["SuggestOut"];
+export type HashtagSetOut = S["HashtagSetOut"];
 export type Transcript = S["Transcript"];
 export type Word = S["Word"];
 export type CaptionStyle = S["CaptionStyle"];
@@ -62,9 +69,11 @@ export type ExportFrameRate = NonNullable<S["ExportRequest"]["fps"]>;
 export type TemplateOut = S["TemplateOut"];
 export type TemplatePart = S["TemplateCreate"]["parts"][number];
 export type BrandKitOut = S["BrandKitOut"];
+export type WatermarkOut = S["WatermarkOut"];
+export type WatermarkSettings = S["Watermark"];
 export type BrandFontOut = S["BrandFontOut"];
 export type ProjectApplyOut = S["ProjectApplyOut"];
-export type ExportChoice = { preset: ExportPreset; quality: ExportQuality; fps: ExportFrameRate };
+export type ExportChoice = { preset: ExportPreset; quality: ExportQuality; fps: ExportFrameRate; watermark?: boolean };
 export type QueueItem = S["QueueItem"];
 export type QueueOut = S["QueueOut"];
 export type AddLinksOut = S["AddLinksOut"];
@@ -156,6 +165,15 @@ export const api = {
   words: (projectId: number, start: number, end: number) =>
     request<TranscriptWindow>("GET", `/api/projects/${projectId}/words?start=${Math.max(0, start).toFixed(2)}&end=${Math.max(0, end).toFixed(2)}`),
   deleteClip: (id: number) => request<ActionResult>("DELETE", `/api/clips/${id}`),
+  platforms: () => request<PlatformsOut>("GET", "/api/platforms"),
+  postText: (clipId: number, platform: PlatformOut["id"]) => request<PostTextOut>("GET", `/api/clips/${clipId}/post-text/${platform}`),
+  savePostText: (clipId: number, platform: PlatformOut["id"], patch: PostTextIn) =>
+    request<PostTextOut>("PUT", `/api/clips/${clipId}/post-text/${platform}`, patch),
+  suggestPostText: (clipId: number, platform: PlatformOut["id"], part: "title" | "caption" | "hashtags", tone: PostTextOut["tone"], free = false) =>
+    request<PostSuggestOut>("POST", `/api/clips/${clipId}/post-text/${platform}/suggest`, { part, tone, free }),
+  hashtagSets: () => request<HashtagSetOut[]>("GET", "/api/hashtag-sets"),
+  saveHashtagSet: (name: string, tags: string[]) => request<HashtagSetOut>("POST", "/api/hashtag-sets", { name, tags }),
+  deleteHashtagSet: (id: number) => request<ActionResult>("DELETE", `/api/hashtag-sets/${id}`),
   captionLayout: (id: number, body: S["CaptionLayoutRequest"]) => request<CaptionLayout>("POST", `/api/clips/${id}/caption-layout`, body),
   timeline: (id: number) => request<TimelineOut>("GET", `/api/clips/${id}/timeline`),
   saveTimeline: (id: number, version: number, document: S["TimelineDoc"]) =>
@@ -243,6 +261,8 @@ export const api = {
   brandKit: () => request<BrandKitOut>("GET", "/api/brand-kit"),
   saveBrandKit: (colors: string[], fonts: string[]) => request<BrandKitOut>("PUT", "/api/brand-kit", { colors, fonts }),
   removeBrandLogo: () => request<BrandKitOut>("DELETE", "/api/brand-kit/logo"),
+  watermark: () => request<WatermarkOut>("GET", "/api/watermark"),
+  saveWatermark: (w: WatermarkSettings) => request<WatermarkOut>("PUT", "/api/watermark", w),
   brandFile: async (what: "font" | "logo", file: File): Promise<BrandKitOut> => {
     const res = await fetch(`/api/brand-kit/${what}?filename=${encodeURIComponent(file.name)}`, {
       method: "POST",

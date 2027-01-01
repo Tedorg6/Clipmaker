@@ -2,10 +2,11 @@
 // out the way a video site's direct link would (with resumable downloads).
 import { createReadStream, statSync } from "node:fs";
 import { createServer, type Server } from "node:http";
+import { deflateSync } from "node:zlib";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page } from "@playwright/test";
+import { expect, type APIRequestContext, type Page } from "@playwright/test";
 
 export const MEDIA = join(process.env.CLIPMAKER_E2E_DATA ?? "", "e2e-media");
 
@@ -100,4 +101,58 @@ export async function exportClip(page: Page, timeout = 180_000): Promise<void> {
   await panel.getByRole("button", { name: "Export clip" }).click();
   await expect(panel).toBeHidden();
   await expect(page.getByText("Exported", { exact: true }).first()).toBeVisible({ timeout });
+}
+
+/** A small PNG made here: a gradient, or one solid colour. */
+export function png(w: number, h: number, solid?: [number, number, number]): Buffer {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (b: Buffer) => {
+    let c = 0xffffffff;
+    for (const x of b) c = crcTable[(c ^ x) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const len = Buffer.alloc(4);
+    len.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, "ascii"), data]);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(body));
+    return Buffer.concat([len, body, sum]);
+  };
+  const head = Buffer.alloc(13);
+  head.writeUInt32BE(w, 0);
+  head.writeUInt32BE(h, 4);
+  head[8] = 8; // bits per channel
+  head[9] = 2; // RGB
+  const rows = Buffer.alloc((w * 3 + 1) * h);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const o = y * (w * 3 + 1) + 1 + x * 3;
+      rows[o] = solid ? solid[0] : 240;
+      rows[o + 1] = solid ? solid[1] : Math.round(80 + (140 * x) / w);
+      rows[o + 2] = solid ? solid[2] : Math.round(40 + (120 * y) / h);
+    }
+  return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))]);
+}
+
+/** A stretch of the clip's own part of the video with plenty of words in it, for checks that need captions. The
+ * listening model can place words a little differently on another computer, which also changes which clip comes
+ * first, so no fixed stretch is sure to have any. */
+export async function wordyStretch(request: APIRequestContext, clipId: number, seconds = 6): Promise<{ from: number; to: number }> {
+  const clip = (await (await request.get(`/api/clips/${clipId}`)).json()) as { project_id: number; start: number; end: number };
+  const { words } = (await (await request.get(`/api/projects/${clip.project_id}/transcript`)).json()) as { words: { start: number }[] };
+  const last = clip.end - seconds;
+  let best = { from: clip.start, n: 0 };
+  for (const w of words) {
+    if (w.start < Math.max(1, clip.start + 0.3) || w.start > last) continue;
+    const n = words.filter((x) => x.start >= w.start && x.start < w.start + seconds - 1).length;
+    if (n > best.n) best = { from: w.start, n };
+  }
+  expect(best.n, "the clip has words to caption").toBeGreaterThan(5);
+  const from = Math.round((best.from - 0.3) * 100) / 100;
+  return { from, to: Math.round((from + seconds) * 100) / 100 };
 }
