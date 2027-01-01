@@ -35,6 +35,7 @@ webkit2gtk = "3.1" # the same one Tauri uses; to notice when the window's page s
 
 [target.'cfg(windows)'.dependencies]
 tauri-winrt-notification = "0.8"
+auto-launch = "0.6" # the library the autostart plugin uses, here to keep start at login per user (see login.rs)
 
 [profile.release]
 codegen-units = 1

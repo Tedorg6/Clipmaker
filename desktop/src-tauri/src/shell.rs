@@ -12,7 +12,6 @@ use tokio::sync::Notify;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tauri::{AppHandle, Manager};
-use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_dialog::DialogExt;
 
 use crate::log;
@@ -101,7 +100,7 @@ pub fn set_focused(app: &AppHandle, focused: bool) {
 }
 
 fn refresh_autostart(app: &AppHandle) {
-    let enabled = app.autolaunch().is_enabled().ok();
+    let enabled = crate::login::is_enabled(app).ok();
     changed(app, |s| s.autostart = enabled);
 }
 
@@ -218,10 +217,9 @@ fn run(app: &AppHandle, command: Value) {
     match kind {
         "set_autostart" => {
             let enable = command.get("enabled").and_then(|e| e.as_bool()).unwrap_or(false);
-            let result = if enable { app.autolaunch().enable() } else { app.autolaunch().disable() };
-            match result {
+            match crate::login::set(app, enable) {
                 Ok(()) => log!("start at login switched {}; the system now says {:?}", if enable { "on" } else { "off" },
-                               app.autolaunch().is_enabled()),
+                               crate::login::is_enabled(app)),
                 Err(e) => log!("couldn't change start at login: {e}"),
             }
             refresh_autostart(app);

@@ -157,15 +157,20 @@ def main() -> int:
         put(url + "api/desktop/autostart", {"enabled": True})
         try:
             entry = wait_for("the start-at-login entry", lambda: autostart_entry(home), timeout=30)
-        except Exception:
+        except SystemExit:
             print("the app says start at login is:", get(url + "api/desktop").get("autostart"))
             if sys.platform == "win32":
                 for key in (r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
-                            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"):
+                            r"HKLM\Software\Microsoft\Windows\CurrentVersion\Run"):
                     r = subprocess.run(["reg", "query", key], capture_output=True, text=True)
                     print(f"{key}:\n{r.stdout}{r.stderr}")
             raise
         assert "--autostart" in entry, entry
+        if sys.platform == "win32":
+            # For this user only, even though the test machine runs it as an administrator.
+            machine = subprocess.run(["reg", "query", r"HKLM\Software\Microsoft\Windows\CurrentVersion\Run", "/v", "ClipMaker"],
+                                     capture_output=True, text=True)
+            assert machine.returncode != 0, f"start at login was set for every user:\n{machine.stdout}"
         put(url + "api/desktop/autostart", {"enabled": False})
         wait_for("the start-at-login entry to go", lambda: autostart_entry(home) is None, timeout=15)
         print("start at login: switched on (runs it with --autostart) and off again")

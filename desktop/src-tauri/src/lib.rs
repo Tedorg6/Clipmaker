@@ -3,6 +3,7 @@
 
 mod backend;
 mod logfile;
+mod login;
 mod notify;
 mod shell;
 mod tray;
