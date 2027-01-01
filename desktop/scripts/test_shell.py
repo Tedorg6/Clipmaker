@@ -216,9 +216,16 @@ class Run:
         if not shutil.which("dunst"):
             print("notifications: skipped (no notification server here)")
             return
-        dunst = subprocess.Popen(["dunst"], env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        dunst_out = open(self.tmp / "dunst.log", "wb")
+        dunst = subprocess.Popen(["dunst"], env=self.env, stdout=dunst_out, stderr=subprocess.STDOUT)
         self.procs.append(dunst)
-        time.sleep(1)
+        owner = lambda: subprocess.run(
+            ["dbus-send", "--session", "--print-reply", "--dest=org.freedesktop.DBus", "/org/freedesktop/DBus",
+             "org.freedesktop.DBus.GetNameOwner", "string:org.freedesktop.Notifications"],
+            env=self.env, capture_output=True, text=True)
+        wait_for("dunst to take the notifications' name", lambda: owner().returncode == 0 or dunst.poll() is not None,
+                 timeout=10)
+        time.sleep(0.5)
         wid = self.main_window()
         # Send it to the background as clicking into another app would: move the pointer off it and the keyboard
         # focus away (there's no window manager here to do either), then hide it.
@@ -231,7 +238,21 @@ class Run:
             conn.execute("INSERT INTO notifications(kind, title, body, link, created_at) VALUES(?, ?, ?, ?, ?)",
                          ("test", "Your clips are ready", "2 clips from “sample talk”", f"/project/{self.sample}", time.time()))
         ctl = lambda *a: subprocess.run(["dunstctl", *a], env=self.env, capture_output=True, text=True).stdout.strip()
-        wait_for("the notification to appear", lambda: ctl("count", "displayed") not in ("", "0"), timeout=15)
+        try:
+            wait_for("the notification to appear", lambda: ctl("count", "displayed") not in ("", "0"), timeout=15)
+        except Failed:
+            dunst_out.flush()
+            found = owner()
+            who = found.stdout.split()[-1].strip('"') if found.returncode == 0 else found.stderr.strip()
+            pid = subprocess.run(["dbus-send", "--session", "--print-reply", "--dest=org.freedesktop.DBus",
+                                  "/org/freedesktop/DBus", "org.freedesktop.DBus.GetConnectionUnixProcessID",
+                                  f"string:{who}"], env=self.env, capture_output=True, text=True).stdout.split()
+            print(f"dunst: {'running' if dunst.poll() is None else f'stopped with {dunst.returncode}'} (pid {dunst.pid});"
+                  f" the notifications' name belongs to {who}, pid {pid[-1] if pid else '?'}")
+            print(f"dunstctl: displayed {ctl('count', 'displayed')!r}, waiting {ctl('count', 'waiting')!r},"
+                  f" history {ctl('count', 'history')!r}, paused {ctl('is-paused')!r}")
+            print("dunst's output:", (self.tmp / "dunst.log").read_text(errors="replace")[-2000:] or "(none)")
+            raise
         time.sleep(1)
         self.shot("3-notification")
         ctl("action", "0")  # what clicking it does

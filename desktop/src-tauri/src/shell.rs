@@ -198,9 +198,14 @@ fn handle(app: &AppHandle, poll: Poll) {
     if let Some(tray) = poll.tray {
         crate::tray::set_status(app, &tray.status);
     }
-    if !poll.notifications.is_empty() && !crate::window::is_focused(app) {
-        for n in poll.notifications {
-            crate::notify::show(app, &n.title, &n.body, &n.link);
+    if !poll.notifications.is_empty() {
+        if crate::window::is_focused(app) {
+            // The page shows these itself while it's in front.
+            crate::log!("{} notification(s) not shown: the window is in front", poll.notifications.len());
+        } else {
+            for n in poll.notifications {
+                crate::notify::show(app, &n.title, &n.body, &n.link);
+            }
         }
     }
     for command in poll.commands {
