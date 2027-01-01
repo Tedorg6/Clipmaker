@@ -1,6 +1,6 @@
 // The inspector for the captions: the style, its font, colors, outline, box and size, where they sit (drag
 // them on the preview), how many words show at once, key words in a second colour, emoji above them, looks
-// you saved, and fixing words.
+// you saved, fixing words, and a second language.
 import { useEffect, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { api, toFriendly, type CaptionLook, type EmojiSuggestion, type RegistryEntry, type WindowWord } from "../api/client";
@@ -14,6 +14,7 @@ import { fontAsset } from "./overlay-ops";
 import { BRAND_FONT, BrandFontGroup, copyBrandFile } from "./brand";
 import { peek, type EditorStore } from "./store";
 import { dollars, useAi } from "./ai";
+import TranslationSection from "./TranslationSection";
 
 const PRESETS = ["bold", "pop", "karaoke", "typewriter", "box", "clean", "minimal", "none"] as const;
 // The outline each preset draws (pixels at 1080), as captions.PRESETS has it: the slider starts there.
@@ -163,6 +164,7 @@ export default function CaptionsPanel({ store, doc, words, registry, projectId, 
         </>
       )}
       <FixWords store={store} heard={heard} edits={track.wordEdits} />
+      <TranslationSection store={store} doc={doc} heard={heard} clipId={clipId} />
     </div>
   );
 }

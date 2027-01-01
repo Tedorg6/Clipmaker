@@ -777,8 +777,19 @@ def _select_ai(pid, transcript, sig, options, settings, target, exclude, cancel)
     model = config.AI_MODELS.get(model_key, config.AI_MODELS[config.AI_DEFAULT_MODEL])["id"]
     from backend.pipeline import boundaries
 
+    from backend.services import budget
+
     lo, hi = boundaries.length_bounds(options)
     start, end = _range(options, transcript.duration)
+    if budget.paused():
+        _add_notice(pid, budget.pause_note())
+        return []
+    need, left = select_ai.estimate(end - start, model_key), budget.cap() - budget.spent()
+    if need > left:
+        _add_notice(pid, f"Picking this video with AI would cost about {budget.money(need)}, more than the "
+                         f"{budget.money(max(0.0, left))} left in this month's AI budget, so I used free mode. "
+                         "You can raise the budget in Settings.")
+        return []
     try:
         result = select_ai.select_ai(transcript, sig, lo, hi, target, model=model, api_key=key, start=start, end=end,
                                      cancel=cancel, exclude=exclude)
@@ -795,6 +806,10 @@ def _select_ai(pid, transcript, sig, options, settings, target, exclude, cancel)
     log.info("AI picking with %s cost about $%.4f", result.model, result.cost_usd)
     cost = f"${result.cost_usd:.2f}" if result.cost_usd >= 0.01 else "less than 1 cent"
     _add_notice(pid, f"Picked with AI. That cost about {cost} on your Anthropic account.")
+    st = budget.status()
+    if st["warn"] and not st["paused"]:
+        _add_notice(pid, f"{round(st['share'] * 100)}% of this month's AI budget is used "
+                         f"({budget.money(st['spent'])} of {budget.money(st['cap'])}).")
     if not result.candidates:
         _add_notice(pid, "The AI found no clear moments, so I used free mode for this video.")
     return result.candidates

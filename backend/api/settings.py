@@ -33,6 +33,7 @@ def _settings_out() -> SettingsOut:
                    for k, v in config.AI_MODELS.items()],
         ai_prices_checked=config.AI_PRICES_CHECKED,
         ai_cost_confirmed=bool(s.get("ai_cost_confirmed")),
+        ai_budget=round(float(s.get("ai_budget") if s.get("ai_budget") is not None else config.DEFAULT_SETTINGS["ai_budget"]), 2),
         has_api_key=secrets.has_api_key(),
         key_storage=secrets.storage_kind(),
         speech_quality=quality,
@@ -88,6 +89,8 @@ def put_settings(body: SettingsUpdate) -> SettingsOut:
         except OSError:
             raise fail("unexpected", message="I can't save files in that folder. Choose another one.")
         changes["projects_dir"] = str(path.resolve())
+    if "ai_budget" in changes:
+        changes["ai_budget"] = round(float(changes["ai_budget"]), 2)
     for key, value in changes.items():
         if key == "default_options":
             value = ClipOptions(**value).model_dump()

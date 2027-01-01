@@ -172,6 +172,7 @@ DEFAULT_SETTINGS: dict[str, object] = {
     "picking_mode": "free",  # free | ai
     "ai_model": AI_DEFAULT_MODEL,
     "ai_cost_confirmed": False,
+    "ai_budget": 5.0,  # dollars a month for everything that uses Claude; warned at 80%, paused at the cap
     "speech_quality": None,  # None = choose by hardware
     "language": "auto",
     "video_quality": "1080",  # 1080 | 2160

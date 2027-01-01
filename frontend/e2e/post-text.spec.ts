@@ -10,8 +10,10 @@ test.use({ viewport: { width: 1440, height: 900 }, permissions: ["clipboard-read
 type PostText = { title: string; caption: string; hashtags: { tag: string; kind: string }[]; tone: string };
 
 async function openPostText(page: Page) {
-  const title = (await page.locator("article h3, article h2").first().textContent())!.trim();
-  await page.getByRole("button", { name: `More for ${title}` }).click();
+  // The first clip card's own button: two clips can share a title (an earlier test may have made one).
+  const card = page.locator("article").filter({ has: page.locator("h3, h2") }).first();
+  const title = (await card.locator("h3, h2").first().textContent())!.trim();
+  await card.getByRole("button", { name: `More for ${title}` }).click();
   await page.getByRole("menuitem", { name: "Post text…" }).click();
   const dialog = page.getByRole("dialog", { name: "Post text" });
   await expect(dialog).toBeVisible();

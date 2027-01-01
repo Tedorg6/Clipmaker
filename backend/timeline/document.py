@@ -410,6 +410,31 @@ class OverlayTrack(TrackBase):
     items: list[OverlayItem] = Field(default_factory=list)
 
 
+class TranslatedLine(Doc):
+    """One caption group in a second language: it shows while transcript words `first` to `last` are heard."""
+
+    first: int = Field(ge=0)
+    last: int = Field(ge=0)
+    source: str = Field("", max_length=300)  # the words as they were when translated, to show next to it
+    text: str = Field("", max_length=300)  # empty: not shown
+
+    @model_validator(mode="after")
+    def _order(self) -> "TranslatedLine":
+        if self.last < self.first:
+            raise ValueError("a translated line ends before it starts")
+        return self
+
+
+class CaptionTranslation(Doc):
+    """A second caption language (brief section 5.5), on screen and as its own .srt file."""
+
+    lang: str = Field(pattern=r"^[a-z]{2,3}$")
+    source: Literal["ai", "offline", "typed"] = "typed"  # who made the first draft
+    on_screen: bool = True
+    position: Literal["top", "bottom"] = "top"
+    lines: list[TranslatedLine] = Field(default_factory=list, max_length=400)
+
+
 class CaptionsTrack(TrackBase):
     kind: Literal["captions"] = "captions"
     style: CaptionStyleDoc = Field(default_factory=CaptionStyleDoc)
@@ -421,6 +446,7 @@ class CaptionsTrack(TrackBase):
     joins: list[int] = Field(default_factory=list)  # words that never start one
     emoji: dict[str, str] = Field(default_factory=dict)  # word index -> emoji shown above its caption from that word on
     keywords: list[Annotated[int, Field(ge=0)]] = Field(default_factory=list)  # words shown in the keyword colour
+    translation: Optional[CaptionTranslation] = None
 
     @field_validator("word_edits", "word_times", "emoji")
     @classmethod

@@ -335,7 +335,7 @@ def suggest_ai(part: Part, *, pid: str, tone: Tone, words: str, clip_title: str,
         lines.append("The clip's title: " + select_ai._clean(clip_title)[:120])
     lines += ["The clip's words:", select_ai._clean(words)]
     client = select_ai._make_client(api_key)
-    got, cost = select_ai._request(client, model, POST_SYSTEM, "\n".join(lines), cancel, fmt=AiPiece, field=None)
+    got, cost = select_ai._request(client, model, POST_SYSTEM, "\n".join(lines), cancel, fmt=AiPiece, field=None, feature="post_text")
     if part == "hashtags":
         tags = clean_tags([t.model_dump() for t in got.hashtags], want_tags)
         if not tags:

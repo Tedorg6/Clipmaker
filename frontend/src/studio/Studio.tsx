@@ -9,7 +9,7 @@ import { useProject } from "../hooks/useProject";
 import { changedAt, Link } from "../router";
 import { AnchorButton, Button, Dialog, EmptyState, ErrorPanel, IconButton, LinkButton, Menu, Notice, ProgressBar, Segmented, Spinner, toast } from "../ui";
 import { clearUnsaved, readUnsaved, startAutosave, type Autosave } from "./autosave";
-import { asApi, audioTracks, captionsTrack, itemDuration, mainTrack, SHAPES, speaks, type AudioItem, type Doc, type VideoItem } from "./doc";
+import { asApi, audioTracks, captionsTrack, itemDuration, mainTrack, SHAPES, speaks, type AudioItem, type Doc, type OverlayTrack, type VideoItem } from "./doc";
 import { framingOf, layoutFor, mediaOf, needsServer, seedKey, usePlans } from "./framing";
 import History from "./History";
 import Inspector from "./Inspector";
@@ -230,6 +230,29 @@ function StudioBody({ clip, timeline, project, openedAt }: { clip: ClipOut; time
     };
   }, [captionKey, hasSpeech, clip.id, store]);
 
+  // The second caption language, as text layers the server makes exactly as the export adds them.
+  const [translation, setTranslation] = useState<OverlayTrack | null>(null);
+  const translationKey = useMemo(() => {
+    const tr = captionsTrack(shown)?.translation;
+    return tr && tr.onScreen && tr.lines.some((l) => l.text.trim()) ? JSON.stringify([tr, shown.canvas.width, shown.canvas.height, shown.duration, mainTrack(shown).items.map((i) => [i.start, i.sourceIn, i.sourceOut, i.speed, speaks(i)])]) : "";
+  }, [shown]);
+  useEffect(() => {
+    if (!translationKey || !hasSpeech) {
+      setTranslation(null);
+      return;
+    }
+    const ctl = new AbortController();
+    const timer = setTimeout(() => {
+      api.translationLayers(clip.id, shownDoc(store.getState()), ctl.signal)
+        .then((r) => setTranslation({ kind: "overlay", id: "translation-track", name: "Second language", hidden: false, locked: true, items: r.items as OverlayTrack["items"] }))
+        .catch(() => undefined);
+    }, 150);
+    return () => {
+      clearTimeout(timer);
+      ctl.abort();
+    };
+  }, [translationKey, hasSpeech, clip.id, store]);
+
   // --- music and sounds ---------------------------------------------------------------------------------------------
   const soundInfos = useSoundInfo(doc, wave, media.duration);
   const [builtins, setBuiltins] = useState<BuiltinSound[]>([]);
@@ -413,7 +436,7 @@ function StudioBody({ clip, timeline, project, openedAt }: { clip: ClipOut; time
   );
 
   const preview = (
-    <Preview store={store} clipId={clip.id} previewUrl={project.preview_url!} getPlan={plans.get} plansVersion={plans.version} captions={hasSpeech ? captions : null} env={env} onEngine={setEngine} />
+    <Preview store={store} clipId={clip.id} previewUrl={project.preview_url!} getPlan={plans.get} plansVersion={plans.version} captions={hasSpeech ? captions : null} env={env} onEngine={setEngine} translation={translation} />
   );
   const inspector = (
     <Inspector store={store} durationOf={durationOf} media={media} videos={lib.videos} words={words?.words ?? []} transitions={transitions} advanced={advanced} compact={!wide}

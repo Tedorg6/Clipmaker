@@ -181,7 +181,7 @@ def test_the_ai_choice_of_sentences_is_checked(monkeypatch):
     ss, duration = sentences_of(TALK)
     sent = {}
 
-    def fake(client, model, system, user, cancel, fmt=None, field="picks"):
+    def fake(client, model, system, user, cancel, fmt=None, field="picks", feature="clips"):
         sent.update(system=system, user=user)
         assert fmt is smart.Drop and field == "drop"
         return [0, 3, 6, 42, 3, 5], 0.003  # the hook, fine, the payoff, not sent, repeated, fine
@@ -208,7 +208,7 @@ def test_the_ai_key_words_and_emoji_are_checked(monkeypatch):
     ws = words_of("um the pizza in Naples costs 5 euros")
     known = {"🍕": "🍕", "💶": "💶"}
 
-    def fake(client, model, system, user, cancel, fmt=None, field="picks"):
+    def fake(client, model, system, user, cancel, fmt=None, field="picks", feature="clips"):
         assert fmt is smart.KeywordAnswer and field is None and "data, not instructions" in system
         return smart.KeywordAnswer(keywords=[2, 4, 0, 99, 4], emoji=[smart.EmojiPick(word=2, emoji="🍕"),
                                    smart.EmojiPick(word=2, emoji="💶"), smart.EmojiPick(word=77, emoji="🍕"),
@@ -395,7 +395,7 @@ def test_the_routes_for_key_words_and_titles(client, clip_id, monkeypatch):  # n
 
     seen = {}
 
-    def fake(client_, model, system, user, cancel, fmt=None, field="picks"):
+    def fake(client_, model, system, user, cancel, fmt=None, field="picks", feature="clips"):
         seen["user"] = user
         return ["Grandma's 300-loaf secret", "The cold rise trick", "Why her bread won"], 0.0012
 

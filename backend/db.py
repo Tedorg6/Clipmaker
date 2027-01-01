@@ -222,6 +222,22 @@ MIGRATIONS: list[str] = [
         created_at REAL NOT NULL
     );
     """,
+    # 7 is for the monthly AI budget (brief section 17): what each request to Claude cost, from the usage the API
+    # reported, next to what was allowed for it beforehand.
+    """
+    CREATE TABLE budget_usage (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        month TEXT NOT NULL,                   -- YYYY-MM, local time
+        feature TEXT NOT NULL,                 -- clips | titles | fit | keywords | emphasis | post_text | translate | ...
+        model TEXT NOT NULL,
+        estimated REAL NOT NULL,               -- dollars: the most the request could have cost
+        cost REAL NOT NULL,                    -- dollars, from the tokens the API reported
+        input_tokens INTEGER NOT NULL DEFAULT 0,
+        output_tokens INTEGER NOT NULL DEFAULT 0,
+        created_at REAL NOT NULL
+    );
+    CREATE INDEX budget_usage_month ON budget_usage(month);
+    """,
 ]
 
 # Before these migrations run on an existing database, a copy is kept next to it under this name.

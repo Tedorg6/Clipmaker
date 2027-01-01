@@ -261,6 +261,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/budget": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Budget */
+        get: operations["get_budget_api_budget_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/caption-looks": {
         parameters: {
             query?: never;
@@ -836,6 +853,64 @@ export interface paths {
         put?: never;
         /** Timeline Speech */
         post: operations["timeline_speech_api_clips__clip_id__timeline_speech_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/timeline-translation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Timeline Translation
+         * @description The second language of an unsaved edit as text layers, exactly as the export adds them.
+         */
+        post: operations["timeline_translation_api_clips__clip_id__timeline_translation_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/translate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Options */
+        get: operations["options_api_clips__clip_id__translate_get"];
+        put?: never;
+        /** Translate Clip */
+        post: operations["translate_clip_api_clips__clip_id__translate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/translation.srt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Translation Srt
+         * @description The saved edit's second language as an .srt file, on the clip's own time.
+         */
+        get: operations["translation_srt_api_clips__clip_id__translation_srt_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1997,6 +2072,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/translate/models/{src}/{dst}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Model State */
+        get: operations["model_state_api_translate_models__src___dst__get"];
+        put?: never;
+        /** Model Download */
+        post: operations["model_download_api_translate_models__src___dst__post"];
+        /** Model Remove */
+        delete: operations["model_remove_api_translate_models__src___dst__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/watch-folder": {
         parameters: {
             query?: never;
@@ -2411,6 +2505,27 @@ export interface components {
             folders: components["schemas"]["OldFolderOut"][];
             task: components["schemas"]["TaskOut"] | null;
         };
+        /** BudgetOut */
+        BudgetOut: {
+            /** By Feature */
+            by_feature: components["schemas"]["FeatureSpend"][];
+            /** Cap */
+            cap: number;
+            /** Month */
+            month: string;
+            /** Note */
+            note: string;
+            /** Paused */
+            paused: boolean;
+            /** Resets On */
+            resets_on: string;
+            /** Share */
+            share: number;
+            /** Spent */
+            spent: number;
+            /** Warn */
+            warn: boolean;
+        };
         /** BuiltinSound */
         BuiltinSound: {
             /** Description */
@@ -2743,6 +2858,33 @@ export interface components {
             /** Y */
             y?: number | null;
         };
+        /**
+         * CaptionTranslation
+         * @description A second caption language (brief section 5.5), on screen and as its own .srt file.
+         */
+        CaptionTranslation: {
+            /** Lang */
+            lang: string;
+            /** Lines */
+            lines?: components["schemas"]["TranslatedLine"][];
+            /**
+             * Onscreen
+             * @default true
+             */
+            onScreen?: boolean;
+            /**
+             * Position
+             * @default top
+             * @enum {string}
+             */
+            position?: "top" | "bottom";
+            /**
+             * Source
+             * @default typed
+             * @enum {string}
+             */
+            source?: "ai" | "offline" | "typed";
+        };
         /** CaptionsRequest */
         CaptionsRequest: {
             /** Document */
@@ -2785,6 +2927,7 @@ export interface components {
              */
             name?: string;
             style?: components["schemas"]["CaptionStyleDoc"];
+            translation?: components["schemas"]["CaptionTranslation"] | null;
             /** Wordedits */
             wordEdits?: {
                 [key: string]: string;
@@ -3357,6 +3500,17 @@ export interface components {
             /** Seconds */
             seconds: number;
         };
+        /** FeatureSpend */
+        FeatureSpend: {
+            /** Cost */
+            cost: number;
+            /** Feature */
+            feature: string;
+            /** Label */
+            label: string;
+            /** Requests */
+            requests: number;
+        };
         /** FillerOut */
         FillerOut: {
             /** After */
@@ -3688,6 +3842,33 @@ export interface components {
              */
             use_ai?: boolean;
         };
+        /** LanguageOut */
+        LanguageOut: {
+            /** Code */
+            code: string;
+            /**
+             * Download
+             * @default []
+             */
+            download: string[];
+            /**
+             * Models
+             * @default []
+             */
+            models: string[];
+            /** Name */
+            name: string;
+            /**
+             * Offline
+             * @enum {string}
+             */
+            offline: "ready" | "download" | "none";
+            /**
+             * Via English
+             * @default false
+             */
+            via_english: boolean;
+        };
         /**
          * Layout
          * @description How the picture fills the frame. "auto" lets the app choose per shot (crop to the speaker, both
@@ -3864,6 +4045,35 @@ export interface components {
             vfr: boolean;
             /** Width */
             width: number;
+        };
+        /** ModelOut */
+        ModelOut: {
+            /**
+             * Done
+             * @default 0
+             */
+            done: number;
+            /** Error */
+            error: string | null;
+            /**
+             * License
+             * @default
+             */
+            license: string;
+            /**
+             * License Name
+             * @default
+             */
+            license_name: string;
+            /** Pair */
+            pair: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "missing" | "running" | "done" | "failed";
+            /** Total */
+            total: number | null;
         };
         /** MoreRequest */
         MoreRequest: {
@@ -4518,6 +4728,8 @@ export interface components {
         };
         /** SettingsOut */
         SettingsOut: {
+            /** Ai Budget */
+            ai_budget: number;
             /** Ai Cost Confirmed */
             ai_cost_confirmed: boolean;
             /** Ai Model */
@@ -4568,6 +4780,8 @@ export interface components {
         };
         /** SettingsUpdate */
         SettingsUpdate: {
+            /** Ai Budget */
+            ai_budget?: number | null;
             /** Ai Cost Confirmed */
             ai_cost_confirmed?: boolean | null;
             /** Ai Model */
@@ -5169,6 +5383,88 @@ export interface components {
             duration: number;
             /** Id */
             id: string;
+        };
+        /** TranslateOptions */
+        TranslateOptions: {
+            /** Ai */
+            ai: boolean;
+            /**
+             * Ai Note
+             * @default
+             */
+            ai_note: string;
+            /** Languages */
+            languages: components["schemas"]["LanguageOut"][];
+            /**
+             * Native Note
+             * @default Machine translations can be wrong or sound odd. Before an important post, ask someone who speaks the language to check it.
+             */
+            native_note: string;
+            /** Offline About */
+            offline_about: string;
+            /** Source */
+            source: string;
+            /** Source Name */
+            source_name: string;
+        };
+        /** TranslateOut */
+        TranslateOut: {
+            /**
+             * Cost Usd
+             * @default 0
+             */
+            cost_usd: number;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "ai" | "offline" | "typed";
+            translation: components["schemas"]["CaptionTranslation"];
+        };
+        /** TranslateRequest */
+        TranslateRequest: {
+            /** Document */
+            document: {
+                [key: string]: unknown;
+            };
+            /**
+             * How
+             * @default ai
+             * @enum {string}
+             */
+            how?: "ai" | "offline" | "blank";
+            /** Lang */
+            lang: string;
+        };
+        /**
+         * TranslatedLine
+         * @description One caption group in a second language: it shows while transcript words `first` to `last` are heard.
+         */
+        TranslatedLine: {
+            /** First */
+            first: number;
+            /** Last */
+            last: number;
+            /**
+             * Source
+             * @default
+             */
+            source?: string;
+            /**
+             * Text
+             * @default
+             */
+            text?: string;
+        };
+        /** TranslationLayers */
+        TranslationLayers: {
+            /** Items */
+            items: components["schemas"]["TextItem"][];
         };
         /** UpdateOut */
         UpdateOut: {
@@ -5983,6 +6279,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_budget_api_budget_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetOut"];
                 };
             };
         };
@@ -7105,6 +7421,140 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpeechOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    timeline_translation_api_clips__clip_id__timeline_translation_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranslationLayers"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    options_api_clips__clip_id__translate_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranslateOptions"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    translate_clip_api_clips__clip_id__translate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TranslateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TranslateOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    translation_srt_api_clips__clip_id__translation_srt_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -9201,6 +9651,102 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ActionResult"];
+                };
+            };
+        };
+    };
+    model_state_api_translate_models__src___dst__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                src: string;
+                dst: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_download_api_translate_models__src___dst__post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                src: string;
+                dst: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    model_remove_api_translate_models__src___dst__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                src: string;
+                dst: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

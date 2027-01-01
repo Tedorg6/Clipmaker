@@ -14,6 +14,7 @@ import { useDesktop } from "../desktop";
 import { DataFolder, StartAtLogin, Updates } from "../components/DesktopSettings";
 import { BringOver, useBringOver } from "../components/BringOver";
 import WatchFolderSettings from "../components/WatchFolderSettings";
+import AiBudget from "../components/AiBudget";
 
 /** Bring-over in Settings: only while the desktop app has no projects of its own. */
 function SettingsBringOver() {
@@ -200,6 +201,7 @@ export default function Settings() {
                 {s.ai_models.map((m) => `${m.label} $${Number(m.input).toFixed(2)} in / $${Number(m.output).toFixed(2)} out`).join(", ")} per million tokens). After
                 each video, ClipMaker shows what it actually cost.
               </p>
+              <AiBudget settings={s} onSaved={setS} />
             </>
           )}
         </Group>
@@ -390,7 +392,7 @@ export default function Settings() {
         <Group title="Privacy">
           <p className="max-w-prose text-base">
             Everything stays on this computer. ClipMaker only connects to the internet to download the videos you paste, to download its tools and listening model the
-            first time, to update the downloader when you ask,{isDesktop && " to check GitHub for a new version of the app once a day,"} and, only in AI mode, to send the
+            first time (and the offline translation models you choose), to update the downloader when you ask,{isDesktop && " to check GitHub for a new version of the app once a day,"} and, only in AI mode, to send the
             video's transcript text (not the video) to Anthropic. There is no tracking or analytics.
           </p>
           <p className="text-sm text-muted">

@@ -38,6 +38,7 @@ class AIError(Exception):
         self.user_message = user_message
         self.detail = detail
         self.key_problem = key_problem  # the key itself is wrong: the fix is in Settings
+        self.budget = False  # the month's AI budget is used up: nothing was sent
 
 
 class Pick(BaseModel):
@@ -200,18 +201,30 @@ def _ask(client, model: str, system: str, user: str, cancel: proc.CancelToken, f
 
 
 def _request(client, model: str, system: str, user: str, cancel: proc.CancelToken, fmt=Picks,
-             field: Optional[str] = "picks") -> tuple[Any, float]:
+             field: Optional[str] = "picks", feature: str = "clips") -> tuple[Any, float]:
     """Ask, and return the answer's list (`field` of the `fmt` model; with no field, the whole answer) and what
-    it cost."""
+    it cost. Every request is checked against the month's AI budget first and recorded after."""
+    from backend.services import budget
+
     cost = 0.0
+    worst = budget.worst_case(model, len(system) + len(user))
     for attempt in range(2):
+        try:
+            budget.check(worst)
+        except budget.BudgetReached as exc:
+            err = AIError(str(exc), "budget")
+            err.budget = True
+            raise err from exc
         try:
             resp = _ask(client, model, system, user, cancel, fmt)
         except Cancelled:
             raise
         except Exception as exc:  # the SDK's errors, and a JSON error if the answer doesn't parse
             raise _translate(exc) from exc
-        cost += cost_of(resp.usage, getattr(resp, "model", model) or model)
+        used = getattr(resp, "model", model) or model
+        spent = cost_of(resp.usage, used)
+        budget.record(feature, used, resp.usage, spent, worst)
+        cost += spent
         reason = resp.stop_reason
         if reason == "schema_enforcement_failed" and attempt == 0:
             continue  # the answer didn't match the format; one more try can succeed

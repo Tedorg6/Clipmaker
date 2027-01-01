@@ -402,7 +402,7 @@ def fit_ai(sentences: list[ClipSentence], duration: float, target: Optional[floa
                 f"{max(0.0, duration - target):.1f} seconds must go.")
     user = f"{goal}\n\n{lines}"
     client = select_ai._make_client(api_key)
-    got, cost = select_ai._request(client, model, FIT_SYSTEM, user, cancel, fmt=Drop, field="drop")
+    got, cost = select_ai._request(client, model, FIT_SYSTEM, user, cancel, fmt=Drop, field="drop", feature="fit")
     allowed = {s.n for s in sentences if not s.fixed}
     chosen = {n for n in got if n in allowed}
     for s in sentences:
@@ -491,7 +491,7 @@ def keywords_ai(words: Sequence[ClipWord], *, model: str, api_key: str, known_em
     lines = "\n".join(f"{w.i} {select_ai._clean(w.text)}" for w in words)
     client = select_ai._make_client(api_key)
     ans, cost = select_ai._request(client, model, KEYWORD_SYSTEM.format(emoji=max(1, round(span / 8))), lines, cancel,
-                                   fmt=KeywordAnswer, field=None)
+                                   fmt=KeywordAnswer, field=None, feature="keywords")
     sent = {w.i for w in words}
     keys = sorted({i for i in ans.keywords if i in sent and bare(next(w.text for w in words if w.i == i)) not in FILLERS})
     picks: list[tuple[int, str]] = []
@@ -528,7 +528,7 @@ def titles_ai(text: str, *, model: str, api_key: str, cancel: proc.CancelToken =
     from backend.pipeline import select_ai
 
     client = select_ai._make_client(api_key)
-    got, cost = select_ai._request(client, model, TITLE_SYSTEM, select_ai._clean(text), cancel, fmt=Titles, field="titles")
+    got, cost = select_ai._request(client, model, TITLE_SYSTEM, select_ai._clean(text), cancel, fmt=Titles, field="titles", feature="titles")
     out: list[str] = []
     for t in got:
         c = clean_title(str(t))

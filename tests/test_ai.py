@@ -55,7 +55,8 @@ def _api_error(cls, status, message):
 
 
 @pytest.fixture()
-def fake(monkeypatch):
+def fake(monkeypatch, client):
+    """A fake Anthropic client. The app is started (client) so the database the AI budget reads exists."""
     holder = {"client": FakeClient()}
     monkeypatch.setattr(select_ai, "_make_client", lambda key: holder["client"])
     return holder

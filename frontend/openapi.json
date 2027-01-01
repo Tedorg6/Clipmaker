@@ -844,6 +844,62 @@
     "title": "BringOverOut",
     "type": "object"
    },
+   "BudgetOut": {
+    "properties": {
+     "by_feature": {
+      "items": {
+       "$ref": "#/components/schemas/FeatureSpend"
+      },
+      "title": "By Feature",
+      "type": "array"
+     },
+     "cap": {
+      "title": "Cap",
+      "type": "number"
+     },
+     "month": {
+      "title": "Month",
+      "type": "string"
+     },
+     "note": {
+      "title": "Note",
+      "type": "string"
+     },
+     "paused": {
+      "title": "Paused",
+      "type": "boolean"
+     },
+     "resets_on": {
+      "title": "Resets On",
+      "type": "string"
+     },
+     "share": {
+      "title": "Share",
+      "type": "number"
+     },
+     "spent": {
+      "title": "Spent",
+      "type": "number"
+     },
+     "warn": {
+      "title": "Warn",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "month",
+     "cap",
+     "spent",
+     "share",
+     "warn",
+     "paused",
+     "resets_on",
+     "note",
+     "by_feature"
+    ],
+    "title": "BudgetOut",
+    "type": "object"
+   },
    "BuiltinSound": {
     "properties": {
      "description": {
@@ -1581,6 +1637,54 @@
     "title": "CaptionStyleDoc",
     "type": "object"
    },
+   "CaptionTranslation": {
+    "additionalProperties": false,
+    "description": "A second caption language (brief section 5.5), on screen and as its own .srt file.",
+    "properties": {
+     "lang": {
+      "pattern": "^[a-z]{2,3}$",
+      "title": "Lang",
+      "type": "string"
+     },
+     "lines": {
+      "items": {
+       "$ref": "#/components/schemas/TranslatedLine"
+      },
+      "maxItems": 400,
+      "title": "Lines",
+      "type": "array"
+     },
+     "onScreen": {
+      "default": true,
+      "title": "Onscreen",
+      "type": "boolean"
+     },
+     "position": {
+      "default": "top",
+      "enum": [
+       "top",
+       "bottom"
+      ],
+      "title": "Position",
+      "type": "string"
+     },
+     "source": {
+      "default": "typed",
+      "enum": [
+       "ai",
+       "offline",
+       "typed"
+      ],
+      "title": "Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "lang"
+    ],
+    "title": "CaptionTranslation",
+    "type": "object"
+   },
    "CaptionsRequest": {
     "properties": {
      "document": {
@@ -1654,6 +1758,16 @@
      },
      "style": {
       "$ref": "#/components/schemas/CaptionStyleDoc"
+     },
+     "translation": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CaptionTranslation"
+       },
+       {
+        "type": "null"
+       }
+      ]
      },
      "wordEdits": {
       "additionalProperties": {
@@ -3166,6 +3280,34 @@
     "title": "ExportSpeed",
     "type": "object"
    },
+   "FeatureSpend": {
+    "properties": {
+     "cost": {
+      "title": "Cost",
+      "type": "number"
+     },
+     "feature": {
+      "title": "Feature",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "requests": {
+      "title": "Requests",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "feature",
+     "label",
+     "requests",
+     "cost"
+    ],
+    "title": "FeatureSpend",
+    "type": "object"
+   },
    "FillerOut": {
     "properties": {
      "after": {
@@ -3992,6 +4134,58 @@
     "title": "KeywordsRequest",
     "type": "object"
    },
+   "LanguageOut": {
+    "properties": {
+     "code": {
+      "title": "Code",
+      "type": "string"
+     },
+     "download": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Download",
+      "type": "array"
+     },
+     "models": {
+      "default": [],
+      "items": {
+       "type": "string"
+      },
+      "title": "Models",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "offline": {
+      "enum": [
+       "ready",
+       "download",
+       "none"
+      ],
+      "title": "Offline",
+      "type": "string"
+     },
+     "via_english": {
+      "default": false,
+      "title": "Via English",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "code",
+     "name",
+     "offline",
+     "via_english",
+     "download",
+     "models"
+    ],
+    "title": "LanguageOut",
+    "type": "object"
+   },
    "Layout": {
     "additionalProperties": false,
     "description": "How the picture fills the frame. \"auto\" lets the app choose per shot (crop to the speaker, both\npeople stacked, or the whole picture over a blurred copy), which is what clips get at first.\n\n\"split\" stacks two parts of the source, \"side\" puts them side by side. With `regions` (the first on top\nor on the left) those two parts are exactly where I put them, as in Facecam + gameplay; without, a split\nfollows the two people the face finder sees. `split` is the first part's share of the frame.",
@@ -4370,6 +4564,72 @@
      "size_bytes"
     ],
     "title": "MediaInfo",
+    "type": "object"
+   },
+   "ModelOut": {
+    "properties": {
+     "done": {
+      "default": 0,
+      "title": "Done",
+      "type": "integer"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "license": {
+      "default": "",
+      "title": "License",
+      "type": "string"
+     },
+     "license_name": {
+      "default": "",
+      "title": "License Name",
+      "type": "string"
+     },
+     "pair": {
+      "title": "Pair",
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "missing",
+       "running",
+       "done",
+       "failed"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "total": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Total"
+     }
+    },
+    "required": [
+     "pair",
+     "state",
+     "done",
+     "total",
+     "error",
+     "license",
+     "license_name"
+    ],
+    "title": "ModelOut",
     "type": "object"
    },
    "MoreRequest": {
@@ -6091,6 +6351,10 @@
    },
    "SettingsOut": {
     "properties": {
+     "ai_budget": {
+      "title": "Ai Budget",
+      "type": "number"
+     },
      "ai_cost_confirmed": {
       "title": "Ai Cost Confirmed",
       "type": "boolean"
@@ -6189,6 +6453,7 @@
      "ai_models",
      "ai_prices_checked",
      "ai_cost_confirmed",
+     "ai_budget",
      "has_api_key",
      "key_storage",
      "speech_quality",
@@ -6209,6 +6474,19 @@
    },
    "SettingsUpdate": {
     "properties": {
+     "ai_budget": {
+      "anyOf": [
+       {
+        "maximum": 1000.0,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Ai Budget"
+     },
      "ai_cost_confirmed": {
       "anyOf": [
        {
@@ -7606,6 +7884,168 @@
     "title": "Transition",
     "type": "object"
    },
+   "TranslateOptions": {
+    "properties": {
+     "ai": {
+      "title": "Ai",
+      "type": "boolean"
+     },
+     "ai_note": {
+      "default": "",
+      "title": "Ai Note",
+      "type": "string"
+     },
+     "languages": {
+      "items": {
+       "$ref": "#/components/schemas/LanguageOut"
+      },
+      "title": "Languages",
+      "type": "array"
+     },
+     "native_note": {
+      "default": "Machine translations can be wrong or sound odd. Before an important post, ask someone who speaks the language to check it.",
+      "title": "Native Note",
+      "type": "string"
+     },
+     "offline_about": {
+      "title": "Offline About",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "source_name": {
+      "title": "Source Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "source",
+     "source_name",
+     "ai",
+     "ai_note",
+     "languages",
+     "native_note",
+     "offline_about"
+    ],
+    "title": "TranslateOptions",
+    "type": "object"
+   },
+   "TranslateOut": {
+    "properties": {
+     "cost_usd": {
+      "default": 0.0,
+      "title": "Cost Usd",
+      "type": "number"
+     },
+     "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+     },
+     "source": {
+      "enum": [
+       "ai",
+       "offline",
+       "typed"
+      ],
+      "title": "Source",
+      "type": "string"
+     },
+     "translation": {
+      "$ref": "#/components/schemas/CaptionTranslation"
+     }
+    },
+    "required": [
+     "translation",
+     "source",
+     "cost_usd",
+     "note"
+    ],
+    "title": "TranslateOut",
+    "type": "object"
+   },
+   "TranslateRequest": {
+    "properties": {
+     "document": {
+      "additionalProperties": true,
+      "title": "Document",
+      "type": "object"
+     },
+     "how": {
+      "default": "ai",
+      "enum": [
+       "ai",
+       "offline",
+       "blank"
+      ],
+      "title": "How",
+      "type": "string"
+     },
+     "lang": {
+      "pattern": "^[a-z]{2,3}$",
+      "title": "Lang",
+      "type": "string"
+     }
+    },
+    "required": [
+     "document",
+     "lang"
+    ],
+    "title": "TranslateRequest",
+    "type": "object"
+   },
+   "TranslatedLine": {
+    "additionalProperties": false,
+    "description": "One caption group in a second language: it shows while transcript words `first` to `last` are heard.",
+    "properties": {
+     "first": {
+      "minimum": 0.0,
+      "title": "First",
+      "type": "integer"
+     },
+     "last": {
+      "minimum": 0.0,
+      "title": "Last",
+      "type": "integer"
+     },
+     "source": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Source",
+      "type": "string"
+     },
+     "text": {
+      "default": "",
+      "maxLength": 300,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "first",
+     "last"
+    ],
+    "title": "TranslatedLine",
+    "type": "object"
+   },
+   "TranslationLayers": {
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/TextItem"
+      },
+      "title": "Items",
+      "type": "array"
+     }
+    },
+    "required": [
+     "items"
+    ],
+    "title": "TranslationLayers",
+    "type": "object"
+   },
    "UpdateOut": {
     "properties": {
      "error": {
@@ -8997,6 +9437,27 @@
     "summary": "Use Brand File",
     "tags": [
      "templates"
+    ]
+   }
+  },
+  "/api/budget": {
+   "get": {
+    "operationId": "get_budget_api_budget_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BudgetOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Budget",
+    "tags": [
+     "budget"
     ]
    }
   },
@@ -10710,6 +11171,194 @@
     "summary": "Timeline Speech",
     "tags": [
      "timeline"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/timeline-translation": {
+   "post": {
+    "description": "The second language of an unsaved edit as text layers, exactly as the export adds them.",
+    "operationId": "timeline_translation_api_clips__clip_id__timeline_translation_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "additionalProperties": true,
+        "title": "Body",
+        "type": "object"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TranslationLayers"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Timeline Translation",
+    "tags": [
+     "translations"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/translate": {
+   "get": {
+    "operationId": "options_api_clips__clip_id__translate_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TranslateOptions"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Options",
+    "tags": [
+     "translations"
+    ]
+   },
+   "post": {
+    "operationId": "translate_clip_api_clips__clip_id__translate_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TranslateRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TranslateOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Translate Clip",
+    "tags": [
+     "translations"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/translation.srt": {
+   "get": {
+    "description": "The saved edit's second language as an .srt file, on the clip's own time.",
+    "operationId": "translation_srt_api_clips__clip_id__translation_srt_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Translation Srt",
+    "tags": [
+     "translations"
     ]
    }
   },
@@ -13482,6 +14131,161 @@
     "summary": "Update Downloader",
     "tags": [
      "settings"
+    ]
+   }
+  },
+  "/api/translate/models/{src}/{dst}": {
+   "delete": {
+    "operationId": "model_remove_api_translate_models__src___dst__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "src",
+      "required": true,
+      "schema": {
+       "pattern": "^[a-z]{2,3}$",
+       "title": "Src",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "dst",
+      "required": true,
+      "schema": {
+       "pattern": "^[a-z]{2,3}$",
+       "title": "Dst",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ActionResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Model Remove",
+    "tags": [
+     "translations"
+    ]
+   },
+   "get": {
+    "operationId": "model_state_api_translate_models__src___dst__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "src",
+      "required": true,
+      "schema": {
+       "pattern": "^[a-z]{2,3}$",
+       "title": "Src",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "dst",
+      "required": true,
+      "schema": {
+       "pattern": "^[a-z]{2,3}$",
+       "title": "Dst",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Model State",
+    "tags": [
+     "translations"
+    ]
+   },
+   "post": {
+    "operationId": "model_download_api_translate_models__src___dst__post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "src",
+      "required": true,
+      "schema": {
+       "pattern": "^[a-z]{2,3}$",
+       "title": "Src",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "dst",
+      "required": true,
+      "schema": {
+       "pattern": "^[a-z]{2,3}$",
+       "title": "Dst",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ModelOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Model Download",
+    "tags": [
+     "translations"
     ]
    }
   },

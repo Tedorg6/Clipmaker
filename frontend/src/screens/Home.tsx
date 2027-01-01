@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useRef, useState, type DragEvent, type FormEvent } from "react";
-import { api, toFriendly, uploadFile, type ClipOptions, type FriendlyError, type ProjectSummary, type VideoInfo } from "../api/client";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type FormEvent } from "react";
+import { api, toFriendly, uploadFile, type ClipOptions, type FriendlyError, type ProjectSummary, type SettingsUpdate, type VideoInfo } from "../api/client";
+import { serialLatest } from "../api/serial";
 import OptionsRow, { DEFAULT_OPTIONS, clipLengthOf } from "../components/OptionsRow";
 import QueuePanel from "../components/QueuePanel";
 import { cancelUpload, onUploadDone, queueUploads, useUploads } from "../uploadQueue";
@@ -61,11 +62,13 @@ export default function Home() {
     api.projects().then((p) => setRecent(p.slice(0, 6))).catch(() => setRecent([]));
   }, []);
 
+  // In order, newest last: a turning wheel changes the choice many times a second.
+  const saveDefaults = useMemo(() => serialLatest((default_options: SettingsUpdate["default_options"]) => api.saveSettings({ default_options })), []);
   const changeOptions = (o: ClipOptions) => {
     touched.current = true;
     setOptions(o);
     const { length, clip_length, count, shape, caption_style } = o;
-    api.saveSettings({ default_options: { length, clip_length, count, shape, caption_style } }).catch(() => undefined);
+    void saveDefaults({ length, clip_length, count, shape, caption_style });
   };
 
   // One request per link: the check while typing and the check when pressing Make clips share it.

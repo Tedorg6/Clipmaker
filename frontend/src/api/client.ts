@@ -70,6 +70,11 @@ export type TemplateOut = S["TemplateOut"];
 export type TemplatePart = S["TemplateCreate"]["parts"][number];
 export type BrandKitOut = S["BrandKitOut"];
 export type WatermarkOut = S["WatermarkOut"];
+export type BudgetOut = S["BudgetOut"];
+export type TranslateOptions = S["TranslateOptions"];
+export type TranslateOut = S["TranslateOut"];
+export type CaptionTranslation = S["CaptionTranslation"];
+export type TranslationModel = S["ModelOut"];
 export type WatermarkSettings = S["Watermark"];
 export type BrandFontOut = S["BrandFontOut"];
 export type ProjectApplyOut = S["ProjectApplyOut"];
@@ -174,6 +179,15 @@ export const api = {
   hashtagSets: () => request<HashtagSetOut[]>("GET", "/api/hashtag-sets"),
   saveHashtagSet: (name: string, tags: string[]) => request<HashtagSetOut>("POST", "/api/hashtag-sets", { name, tags }),
   deleteHashtagSet: (id: number) => request<ActionResult>("DELETE", `/api/hashtag-sets/${id}`),
+  budget: () => request<BudgetOut>("GET", "/api/budget"),
+  translateOptions: (clipId: number) => request<TranslateOptions>("GET", `/api/clips/${clipId}/translate`),
+  translate: (clipId: number, document: S["TimelineDoc"], lang: string, how: "ai" | "offline" | "blank") =>
+    request<TranslateOut>("POST", `/api/clips/${clipId}/translate`, { document, lang, how }),
+  translationLayers: (clipId: number, document: S["TimelineDoc"], signal?: AbortSignal) =>
+    request<S["TranslationLayers"]>("POST", `/api/clips/${clipId}/timeline-translation`, { document }, signal),
+  translationModel: (pair: string) => request<TranslationModel>("GET", `/api/translate/models/${pair.replace("_", "/")}`),
+  downloadTranslationModel: (pair: string) => request<TranslationModel>("POST", `/api/translate/models/${pair.replace("_", "/")}`),
+  removeTranslationModel: (pair: string) => request<ActionResult>("DELETE", `/api/translate/models/${pair.replace("_", "/")}`),
   captionLayout: (id: number, body: S["CaptionLayoutRequest"]) => request<CaptionLayout>("POST", `/api/clips/${id}/caption-layout`, body),
   timeline: (id: number) => request<TimelineOut>("GET", `/api/clips/${id}/timeline`),
   saveTimeline: (id: number, version: number, document: S["TimelineDoc"]) =>

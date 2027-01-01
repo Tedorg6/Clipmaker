@@ -513,6 +513,7 @@ class SettingsOut(Out):
     ai_models: list[dict]
     ai_prices_checked: str
     ai_cost_confirmed: bool
+    ai_budget: float
     has_api_key: bool
     key_storage: str
     speech_quality: str
@@ -533,6 +534,7 @@ class SettingsUpdate(BaseModel):
     picking_mode: Optional[Literal["free", "ai"]] = None
     ai_model: Optional[str] = None
     ai_cost_confirmed: Optional[bool] = None
+    ai_budget: Optional[float] = Field(None, ge=0, le=1000)
     speech_quality: Optional[Literal["fast", "balanced", "best"]] = None
     language: Optional[str] = None
     video_quality: Optional[Literal["1080", "2160"]] = None

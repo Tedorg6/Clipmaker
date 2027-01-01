@@ -9,7 +9,7 @@ import { beginMove, clipPoint, dragMove, hitLayer, insetAt, LayerChrome, Overlay
 import { clamp, formatClock, frameAt } from "./geometry";
 import Meter from "./Meter";
 import { IconButton, Spinner } from "../ui";
-import { captionsTrack, mainTrack, shapeOf, type Doc, type VideoItem } from "./doc";
+import { captionsTrack, mainTrack, shapeOf, type Doc, type OverlayTrack, type VideoItem } from "./doc";
 import { isLayer } from "./overlay-ops";
 import { isInset } from "./motion-ops";
 import { framingOf, layoutFor, libraryIdOf } from "./framing";
@@ -56,6 +56,7 @@ export default function Preview({
   captions,
   env,
   onEngine,
+  translation,
 }: {
   store: EditorStore;
   clipId: number;
@@ -65,6 +66,8 @@ export default function Preview({
   captions: CaptionLayout | null;
   env: Env;
   onEngine: (e: PreviewEngine | null) => void;
+  /** The second caption language, as the export adds it. */
+  translation?: OverlayTrack | null;
 }) {
   const shown = useEditor(store, shownDoc);
   const box = useRef<HTMLDivElement>(null);
@@ -282,7 +285,7 @@ export default function Preview({
         data-preview-frame
       >
         <canvas ref={canvas} className="block h-full w-full" aria-label="Preview of the clip" role="img" />
-        {engine && <OverlayCanvases store={store} engine={engine} env={env} width={frameW} height={frameH} captions={style.preset !== "none" ? captions : null} />}
+        {engine && <OverlayCanvases store={store} engine={engine} env={env} width={frameW} height={frameH} captions={style.preset !== "none" ? captions : null} extra={translation} />}
         {engine && captions && style.preset !== "none" && (
           <CaptionOverlay layout={captions} style={style} width={frameW} clock={engine} layoutStart={0} clipStart={0} clipEnd={shown.duration}
             fontUrl={captionFontUrl(captions, captions.font_asset ? shown.assets[captions.font_asset]?.libraryId : null)} />

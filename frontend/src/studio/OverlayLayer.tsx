@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointerEvent } from "react";
 import type { CaptionLayout } from "../api/client";
 import { bank } from "./assets";
-import { itemDuration, type Doc, type OverlayItem, type TextItem, type VideoItem } from "./doc";
+import { itemDuration, type Doc, type OverlayItem, type OverlayTrack, type TextItem, type VideoItem } from "./doc";
 import { channelAt, findVideo, insetItems, setChannel, type Placed } from "./motion-ops";
 import { boxOf, drawCaptionEmoji, drawOverlays, insetBoxOf, inside, itemsInOrder, type Box, type Env } from "./overlay-draw";
 import { findLayer, updateLayer } from "./overlay-ops";
@@ -22,8 +22,10 @@ type Drag =
   | { kind: "turn"; id: string; a0: number; r0: number; cx: number; cy: number; group: string };
 
 /** The two drawing canvases. */
-export function OverlayCanvases({ store, engine, env, width, height, captions }: {
+export function OverlayCanvases({ store, engine, env, width, height, captions, extra }: {
   store: EditorStore; engine: PreviewEngine; env: Env; width: number; height: number; captions: CaptionLayout | null;
+  /** Layers the server adds at export (the second caption language), drawn on top; not part of the edit. */
+  extra?: OverlayTrack | null;
 }) {
   const under = useRef<HTMLCanvasElement>(null);
   const over = useRef<HTMLCanvasElement>(null);
@@ -31,12 +33,15 @@ export function OverlayCanvases({ store, engine, env, width, height, captions }:
   capRef.current = captions;
   const envRef = useRef(env);
   envRef.current = env;
+  const extraRef = useRef(extra);
+  extraRef.current = extra;
 
   const draw = useCallback((t: number) => {
     const a = under.current;
     const b = over.current;
     if (!a || !b) return;
-    const doc = shownDoc(store.getState());
+    const edited = shownDoc(store.getState());
+    const doc = extraRef.current ? { ...edited, tracks: [...edited.tracks, extraRef.current] } : edited;
     const k = a.width / doc.canvas.width;
     drawOverlays(a.getContext("2d")!, doc, t, { ...envRef.current, video: (id) => engine.insetVideo(id) }, k);
     drawCaptionEmoji(b.getContext("2d")!, doc, capRef.current, t, envRef.current, k);
@@ -54,11 +59,11 @@ export function OverlayCanvases({ store, engine, env, width, height, captions }:
 
   useEffect(() => engine.onFrame(draw), [engine, draw]);
   useEffect(() => bank.onChange(() => draw(engine.time)), [engine, draw]);
-  useEffect(() => draw(engine.time), [captions, env, engine, draw]);
+  useEffect(() => draw(engine.time), [captions, env, engine, draw, extra]);
 
   return (
     <>
-      <canvas ref={under} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
+      <canvas ref={under} aria-hidden data-layer="overlays" className="pointer-events-none absolute inset-0 h-full w-full" />
       <OverCaptions canvas={over} />
     </>
   );

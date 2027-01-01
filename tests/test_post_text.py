@@ -159,7 +159,7 @@ def test_the_ai_writes_one_piece_held_to_the_limits(client, monkeypatch):
     client.get(f"/api/clips/{clip}/post-text/instagram")
     sent = []
 
-    def fake(client_, model, system, user, cancel, fmt=None, field=None):
+    def fake(client_, model, system, user, cancel, fmt=None, field=None, feature="clips"):
         sent.append((system, user))
         if "Part: hashtags" in user:
             tags = [SimpleNamespace(model_dump=lambda t=t: {"tag": t, "kind": k}) for t, k in

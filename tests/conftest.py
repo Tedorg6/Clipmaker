@@ -35,7 +35,7 @@ def client():
 @pytest.fixture(autouse=True)
 def no_leftover_jobs():
     """Tests share one database; jobs an earlier test queued but never ran must not be picked up by the next, and
-    settings a test changed (AI mode, say) go back to how they were."""
+    settings a test changed (AI mode, say) go back to how they were, and AI spending starts at nothing."""
     from backend import db
 
     before = None
@@ -50,6 +50,7 @@ def no_leftover_jobs():
         with db.db() as conn:
             conn.execute("DELETE FROM settings")
             conn.executemany("INSERT INTO settings(key, value) VALUES(?, ?)", before)
+            conn.execute("DELETE FROM budget_usage")  # each test starts the month with nothing spent
 
 
 def pytest_sessionfinish(session, exitstatus):

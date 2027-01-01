@@ -18,13 +18,14 @@ import logging
 import shutil
 import time
 import traceback
+from glob import escape as glob_escape
 from pathlib import Path
 from typing import Callable, Optional
 
 from backend import config, db
 from backend.errors import Cancelled, ClipMakerError, friendly
 from backend.services import ffmpeg, notify, proc, storage
-from backend.timeline import compiler
+from backend.timeline import compiler, translation
 from backend.timeline.document import OverlayTrack, Shadow, Stroke, TextItem, TextStyle, TimelineDoc, Transform
 
 log = logging.getLogger(__name__)
@@ -246,7 +247,10 @@ def remove_files(row: dict) -> None:
         if row.get(key):
             Path(row[key]).unlink(missing_ok=True)
     if row.get("path") and str(row["path"]).endswith(".mp4"):
-        Path(row["path"]).with_suffix(".jpg").unlink(missing_ok=True)
+        video = Path(row["path"])
+        video.with_suffix(".jpg").unlink(missing_ok=True)
+        for second in video.parent.glob(f"{glob_escape(video.stem)}.*.srt"):  # a second caption language
+            second.unlink(missing_ok=True)
 
 
 class _Progress:
@@ -353,6 +357,9 @@ def _run(row: dict, cancel: proc.CancelToken) -> None:
         raise ClipMakerError("source_missing", "project analysis files are missing")
     params = db.loads(row["params"], {})
     doc = shaped(TimelineDoc.model_validate_json(row["document"]), row["preset"], row["fps"], media)
+    second = translation.of(doc)
+    second_srt = translation.srt(doc, transcript) if second and second.lines else ""
+    doc = translation.apply(doc, transcript)  # the second caption language, when it's shown on screen
     if params.get("watermark"):
         from backend.pipeline import watermark
 
@@ -404,6 +411,8 @@ def _run(row: dict, cancel: proc.CancelToken) -> None:
         shutil.move(str(done.path), final)
         srt = final.with_suffix(".srt")
         srt.write_text(prep.srt, encoding="utf-8", newline="\n")
+        if second_srt:
+            final.with_name(f"{final.stem}.{second.lang}.srt").write_text(second_srt, encoding="utf-8", newline="\n")
         render.poster(final, final.with_suffix(".jpg"))
         total = time.monotonic() - t0
         timings = {"prepare": round(t_prep, 2), "loudness": round(done.measure_seconds, 2),

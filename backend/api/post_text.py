@@ -211,6 +211,10 @@ def suggest_post_text(clip_id: int, platform: Platform, body: SuggestIn) -> Sugg
                                                clip_title=clip.title, room=room, count=count, want_tags=want,
                                                model=ai[0], api_key=ai[1])
         except select_ai.AIError as exc:
+            if exc.budget:
+                from backend.services import budget
+
+                raise fail("unexpected", status=409, message=budget.pause_note() + " Use the free version for now.")
             raise fail("unexpected", status=502, message=f"The AI didn't answer ({exc.user_message}). Try again, or use the free version.")
         source = "ai"
     else:

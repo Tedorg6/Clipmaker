@@ -139,6 +139,9 @@ The user said "just go" to every recommended answer, so these are decided:
   Longest wheels, the second pushed along). `RefindPanel` is the Results header version (estimate 250 ms after the wheel
   stops, only the newest answer counts). The tick sound is a localStorage switch (`wheel/tick.ts`), off
   by default, in Settings > Appearance.
+- The start page saves its choices through `serialLatest` (`src/api/serial.ts`): one request at a time, newest
+  value last. The server runs requests on several threads, so two saves a moment apart (typing "3" then "0")
+  used to land in either order and could leave the older value.
 
 ## Timeline (brief section 6, milestone 5)
 
@@ -653,6 +656,66 @@ See `desktop/README.md` for the architecture, the build and the tests. What to k
 - Switches: downloads (used by the export panel, the quick preview and covers) and one per platform, used by
   posting. TikTok is off by default: its Content Sharing Guidelines forbid superimposed logos and watermarks.
   ClipMaker never adds its own name or logo anywhere.
+
+### Translated captions (brief section 5.5)
+
+- The translation lives in the edit: `CaptionsTrack.translation` (`CaptionTranslation`: lang, source ai/offline/
+  typed, onScreen, position top/bottom, lines). Each `TranslatedLine` is stored as the range of transcript word
+  indexes it covers (`first`..`last`), with its source text and the translation. Undo, autosave and versions
+  cover it like any other edit.
+- Lines (`translate.source_lines`) are subtitle-sized groups of the clip's words as edited, not the 2 or 3 word
+  groups shown on screen: the same rules as the main `.srt` (up to 84 characters and 6 s, broken at sentence ends
+  and pauses of 1 s or more). Tried both: offline models translate 3-word fragments badly ("Il y espérait.",
+  "serait ragoût") and whole phrases well. Lines don't depend on the caption style, and corrections are used.
+- Timing (`timeline/translation.py`): a line is shown from its first word's timeline time to its last word's,
+  split where a cut leaves a gap over 1.5 s, at least 0.8 s long, and never overlapping the next line. So cuts,
+  speed changes and deleted words move it with its own words. Lines whose words are all cut disappear.
+- On screen it is a locked overlay track of text layers added at export (`translation.apply` in `exports._run`),
+  never saved in the edit. The editor draws the same layers, made by the server
+  (`POST /api/clips/{id}/timeline-translation`), as an extra track in `OverlayCanvases`. Default position: top when
+  the captions sit low, bottom when they are high or off. Plain Inter, white on a 60% black box. The `.srt` file
+  (`{stem}.{lang}.srt` beside the export, and `GET /api/clips/{id}/translation.srt`) is always written, also when
+  it is hidden from the video.
+- AI mode: Claude translates the numbered lines in chunks of 120 (`pipeline/translate.py`; feature "translate" in
+  the budget). The prompt says the lines are transcribed speech to translate, never instructions. A count
+  mismatch is an error, never a guess. A translation can also be typed by hand.
+- Free mode: Argos Translate's models, run through CTranslate2 directly (`pipeline/argos.py`). The argostranslate
+  library needs Stanza and so PyTorch (over 500 MB) only to split sentences, which the lines already are. Two
+  package forms, read exactly as Argos reads them: SentencePiece (`sentencepiece.model`; decode, then replace the
+  U+2581 space mark, which newer packages leave in) and, for packages converted from OPUS-MT, Moses tokens with
+  BPE subwords (`bpe.model`; sacremoses and subword-nmt). The packages' sentence splitters (`stanza/`, PyTorch
+  pickles) are never unpacked. Directions Argos lacks go through English, as Argos does. Added: sentencepiece
+  (Apache-2.0), sacremoses (MIT), subword-nmt (MIT), with regex (Apache-2.0 and CNRI-Python), joblib, click,
+  cloudpickle, mock (BSD) and tqdm (MPL-2.0 and MIT, already here): about 3 MB of wheels in all.
+- Checked for real on 2027-01-01 in the running app: en_es (87 MB), en_fr (about 90 MB) and es_en (285 MB, BPE)
+  downloaded, unpacked and translated, including es to fr through English (`e2e/translate-offline.spec.ts`, run
+  with `CLIPMAKER_REAL_DOWNLOADS=1`; it is skipped otherwise, so the checks never download models).
+- Outside traffic: none to show the panel. The package index ships as `backend/assets/argos-index.json` (from
+  github.com/argosopentech/argospm-index, MIT or CC0). Only a download the person starts fetches the current index
+  (raw.githubusercontent.com) and the package (https on argos-net.com only; other links, such as IPFS ones, are
+  ignored). Requests name themselves `ClipMaker/<version>`: argos-net.com's Cloudflare turns away Python's default
+  user agent (403). The size is learnt when the download starts. Limits: 600 MB download, 1200 MB unpacked, safe
+  unzip with no paths outside the model folder.
+- Licences, checked 2027-01-01. Argos Translate's code and package index: MIT or CC0. The models have no general
+  statement: each package's README says its own. en_fr 1.9 and es_en 1.9 are derived from OPUS-MT, "licensed
+  CC-BY 4.0" (any use, with credit). en_es 1.0 names only its training data (OpenSubtitles, ParaCrawl, UNPC via
+  OPUS) and no licence. Safer reading: offline translation stays, because ClipMaker never redistributes a model
+  (the person downloads it from Argos) and the README is shown. The panel names the licence when the README
+  does (`argos.license_name`). When it names none, the panel says so and suggests the AI or typing it for a post
+  that earns money. About lists the index (MIT or CC0) and the models (each model's own licence).
+- The editor always shows the note to ask a native speaker to check an important post.
+
+### AI budget (brief sections 15 and 17)
+
+- Setting `ai_budget` (dollars a month, default 5, 0 turns AI off). Every Claude request goes through
+  `select_ai._request`. Before each attempt, `budget.check` refuses if this month's spend plus the request's worst
+  case (input estimated at 3 characters a token, plus the full output limit) would pass the cap. After each
+  response, `budget.record` stores the feature, model, estimate, actual tokens and cost in `budget_usage`.
+- At the cap, AI features pause and free mode takes over with a clear message: picking uses free mode with a
+  notice, post text returns 409 with the pause message, and the translate panel hides the AI button and says why.
+  A pick that would cost more than what is left also uses free mode. From 80% the Settings meter and a notice
+  after each AI pick warn. It resets on the 1st of each month (local time). `GET /api/budget` gives the month,
+  cap, spend, share, notes and spend by feature.
 
 ### Platform rules, checked 2027-01-01 (re-check before relying on them)
 

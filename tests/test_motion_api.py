@@ -170,7 +170,7 @@ def test_the_ai_choice_is_checked_before_it_is_offered(client, clip_id, monkeypa
     _ready(clip_id)
     sent: list[tuple[str, str]] = []
 
-    def fake_request(client_, model, system, user, cancel, fmt=None, field="picks"):
+    def fake_request(client_, model, system, user, cancel, fmt=None, field="picks", feature="clips"):
         sent.append((system, user))
         assert fmt.__name__ == "Emphasis" and field == "words"
         return [4, 999, 5, 4, 20, -3], 0.0021  # not sent, too close to word 4, repeated, fine, invalid

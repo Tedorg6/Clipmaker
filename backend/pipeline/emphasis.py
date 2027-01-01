@@ -104,7 +104,7 @@ def ask_ai(spots: list[Spot], duration: float, *, model: str, api_key: str, canc
     want = max(1, round(duration / EVERY))
     lines = "\n".join(f"{s.i} [{s.t:.1f}s] {select_ai._clean(s.text)}" for s in spots)
     client = select_ai._make_client(api_key)
-    got, cost = select_ai._request(client, model, SYSTEM.format(n=want), lines, cancel, fmt=Emphasis, field="words")
+    got, cost = select_ai._request(client, model, SYSTEM.format(n=want), lines, cancel, fmt=Emphasis, field="words", feature="emphasis")
     by_i = {s.i: s for s in spots}
     ranked = [by_i[i] for i in dict.fromkeys(got) if i in by_i]
     return spread(ranked, duration), cost
