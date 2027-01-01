@@ -248,7 +248,7 @@ def layered():
 
 
 def test_text_shapes_stickers_pictures_and_caption_emoji():
-    root = str(Path(__file__).resolve().parent.parent)
+    root = Path(__file__).resolve().parent.parent.as_posix()
     c = ctx({"v1": plan(still())}, files={"src": Path("talk.mp4"), "logo": Path("logo.png")}, image_sizes={"logo": (600, 300)})
     cmd = compile_export(layered(), c, ENC, measured=MEASURED)
     cmd.args = [a.replace(root, "{ROOT}") for a in cmd.args]

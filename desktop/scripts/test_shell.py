@@ -238,8 +238,16 @@ class Run:
             conn.execute("INSERT INTO notifications(kind, title, body, link, created_at) VALUES(?, ?, ?, ?, ?)",
                          ("test", "Your clips are ready", "2 clips from “sample talk”", f"/project/{self.sample}", time.time()))
         ctl = lambda *a: subprocess.run(["dunstctl", *a], env=self.env, capture_output=True, text=True).stdout.strip()
+        def shown() -> bool:
+            n = ctl("count", "displayed")
+            if n.isdigit():
+                return n != "0"
+            # dunst before 1.9 (Ubuntu 22.04's) can't count them: look for the window it shows them in instead.
+            return bool(subprocess.run(["xdotool", "search", "--onlyvisible", "--class", "Dunst"], env=self.env,
+                                       capture_output=True, text=True).stdout.strip())
+
         try:
-            wait_for("the notification to appear", lambda: ctl("count", "displayed") not in ("", "0"), timeout=15)
+            wait_for("the notification to appear", shown, timeout=15)
         except Failed:
             dunst_out.flush()
             found = owner()

@@ -52,13 +52,21 @@ test("music, sound effects, fades, quieter under speech, clean voice and detach"
   // The piece: Clean up voice, and a sample to hear before and after.
   await page.getByRole("button", { name: /^Piece 1,/ }).click();
   await page.getByRole("switch", { name: "Clean up voice" }).click();
+  // Read the sample on its way to the page: a browser doesn't always keep a body the page has already taken.
+  let sampleBody: Buffer | null = null;
+  await page.route(`**/api/clips/${clipId}/voice-sample`, async (route) => {
+    const response = await route.fetch();
+    sampleBody = await response.body();
+    await route.fulfill({ response, body: sampleBody });
+  });
   const [sample] = await Promise.all([
     page.waitForResponse((r) => r.url().includes(`/api/clips/${clipId}/voice-sample`)),
     page.getByRole("button", { name: "Hear a sample" }).click(),
   ]);
   expect(sample.status()).toBe(200);
   expect(sample.headers()["content-type"]).toBe("audio/wav");
-  expect((await sample.body()).length).toBeGreaterThan(48_000 * 2 * 8); // two stretches of four seconds
+  await expect.poll(() => sampleBody?.length ?? 0).toBeGreaterThan(48_000 * 2 * 8); // two stretches of four seconds
+  await page.unroute(`**/api/clips/${clipId}/voice-sample`);
 
   // Detach audio: the sound gets its own item, the piece goes quiet; undo puts it back.
   await page.getByRole("button", { name: "Detach audio" }).click();

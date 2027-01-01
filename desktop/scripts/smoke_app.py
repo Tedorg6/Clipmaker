@@ -115,9 +115,11 @@ def autostart_entry(home: Path) -> str | None:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(errors="replace")  # a log line the console can't show mustn't hide the real failure
     installer = Path(sys.argv[1]).resolve()
     version = re.search(r"_(\d+\.\d+\.\d+)_", installer.name).group(1)
-    tmp = Path(tempfile.mkdtemp(prefix="clipmaker-smoke-"))
+    # resolve(): Windows gives the temporary folder by its short name (RUNNER~1), the app reports the long one.
+    tmp = Path(tempfile.mkdtemp(prefix="clipmaker-smoke-")).resolve()
     home = tmp / "home"
     home.mkdir()
     started = time.monotonic()
@@ -178,7 +180,7 @@ def main() -> int:
                     pass
         if not ok:
             print("--- desktop.log ---")
-            for f in [f for root in log_roots for f in root.rglob("*.log")]:
+            for f in [f for root in log_roots for f in root.rglob("*.log") if "EBWebView" not in f.parts]:
                 print(f"== {f}\n{f.read_text(errors='replace')[-3000:]}")
             print((tmp / "shell-stderr.log").read_text(errors="replace")[-3000:])
         if autostart_entry(home) is not None and sys.platform == "win32":

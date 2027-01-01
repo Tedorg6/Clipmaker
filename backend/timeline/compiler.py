@@ -512,13 +512,14 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
         nonlocal n_in
         if asset not in ctx.files:
             raise CompileError(f"the file for {asset!r} is missing")
-        inputs.extend(["-ss", _t(start), "-t", _t(length), "-i", str(ctx.files[asset])])
+        inputs.extend(["-ss", _t(start), "-t", _t(length), "-i", Path(ctx.files[asset]).as_posix()])
         n_in += 1
         return n_in - 1
 
     def add_picture(path: Path | str, length: float) -> int:
         nonlocal n_in
-        inputs.extend(["-loop", "1", "-framerate", f"{fps:.6g}", "-t", _t(length), "-i", str(path)])
+        # Forward slashes everywhere: ffmpeg on Windows reads them too, and the command is the same on every system.
+        inputs.extend(["-loop", "1", "-framerate", f"{fps:.6g}", "-t", _t(length), "-i", Path(path).as_posix()])
         n_in += 1
         return n_in - 1
 
@@ -611,7 +612,7 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
                 grain_in = None
                 if grade.has_grain(it.adjust):
                     pattern = grade.grain_files(it.adjust, W, H, tag, files)
-                    inputs.extend(["-loop", "1", "-framerate", f"{fps:.6g}", "-t", _t(length), "-i", pattern])
+                    inputs.extend(["-loop", "1", "-framerate", f"{fps:.6g}", "-t", _t(length), "-i", Path(pattern).as_posix()])
                     n_in += 1
                     grain_in = f"[{n_in - 1}:v:0]"
                 chains.append(f"{done}format=gbrp[gi{tag}]")
