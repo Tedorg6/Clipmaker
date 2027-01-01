@@ -276,6 +276,12 @@ The user said "just go" to every recommended answer, so these are decided:
   runs to the end of the piece). Changing values (blur, flash) go through `sendcmd` files with one value
   per frame, so the export uses the exact numbers the preview does. `enabled: false` keeps an effect's
   settings but skips it. Sizes are given for a 1080-wide picture and scaled.
+- **ffmpeg 7.0:** its `setpts` marks the frame rate as unknown (7.1 and 8.0 don't; the macOS build of
+  `static-ffmpeg` is 7.0, so the Mac app ships it). Then the output falls back to 25 frames a second and xfade
+  refuses to start. `compiler.forgets_rate` spots it and `Context.restore_rate` names the canvas rate again
+  before each xfade and at the end, and rounds `-t` up to whole frames (7.0 keeps round(length x rate) frames).
+  Other versions get the same graph as before. To try a version here: `micromamba create -p <dir> -c conda-forge
+  ffmpeg=7.0` (micromamba is a package on conda.anaconda.org), then `CLIPMAKER_FFMPEG`/`CLIPMAKER_FFPROBE`.
 - **This computer's ffmpeg:** `config.REQUIRED_FILTERS` includes every filter the editor's export uses, so
   an ffmpeg without them is passed over for the bundled static one. xfade's transitions are read from
   `ffmpeg -h filter=xfade` (`Tools.transitions`), and the registry hides a transition that ffmpeg lacks.

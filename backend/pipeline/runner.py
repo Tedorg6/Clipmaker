@@ -807,7 +807,7 @@ def prepare(doc, project_id: int, pdir: Path, media: MediaInfo, transcript: Tran
         )
         progress((n + 1) / len(items), n + 1 < len(items))
     ctx = compiler.Context(files=files, media=medias, plans=plans, transcript=transcript,
-                           ffmpeg_major=compiler.ffmpeg_major(ffmpeg.tools().version), tonemap=probe.tonemap_filter(),
+                           **compiler.ffmpeg_facts(ffmpeg.tools().version), tonemap=probe.tonemap_filter(),
                            has_eq=ffmpeg.has_filter("eq"), fonts=found.fonts, image_sizes=found.sizes,
                            noise_floor=noise_floor_of(src, doc, cancel), fonts_dir=temp / "fonts")
     # Plain subtitles of what is heard, on the clip's own time (also across cuts).

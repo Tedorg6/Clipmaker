@@ -116,6 +116,30 @@ def test_cuts_speed_a_transition_and_music():
     check("multi_measure", compile_export(d, c, ENC, measure=True), c)
 
 
+def test_ffmpeg_7_0_gets_its_frame_rate_back():
+    """ffmpeg 7.0's setpts forgets the frame rate: the rate is named again before each transition and at the end,
+    and the length given is that of the frames kept. Every other ffmpeg gets the same graph as before."""
+    assert [compiler.forgets_rate(v) for v in ("7.0", "7.0.2", "n7.0.2-6-g7e69129d2f-20240831", "7.1", "7.1.1", "n8.0.1",
+                                               "6.1.1-3ubuntu5", "70.0", "")] == [True] * 3 + [False] * 6
+    assert compiler.ffmpeg_facts("7.0") == {"ffmpeg_major": 7, "restore_rate": True}
+    p = plan(still())
+    d = multi()
+    plain = compile_export(d, ctx({"v1": p, "v2": p, "v3": p}, ffmpeg_major=7), ENC, measured=MEASURED)
+    fixed = compile_export(d, ctx({"v1": p, "v2": p, "v3": p}, ffmpeg_major=7, restore_rate=True), ENC, measured=MEASURED)
+    assert "fps=30:eof_action=pass" not in plain.graph
+    assert "[v0]fps=30:eof_action=pass[xa1];\n[v1]fps=30:eof_action=pass[xb1];\n[xa1][xb1]xfade=" in fixed.graph
+    assert fixed.graph.rstrip().endswith("format=yuv420p,fps=30:eof_action=pass[vout]")
+    assert plain.graph.replace(",fps=30:eof_action=pass[vout]", "[vout]") != fixed.graph  # the joins changed too
+    t = lambda c: c.args[c.args.index("-t", len(c.args) - 12) + 1]
+    assert d.duration == 16.5 and t(plain) == t(fixed) == "16.500"  # whole frames already
+    raw = upgrade.dump(d)
+    raw["tracks"][0]["items"][-1]["sourceOut"] -= 0.01  # at a quarter speed: 16.46 s, 493.8 frames, so 494 kept
+    d = upgrade.load(raw)
+    assert d.duration == pytest.approx(16.46)
+    assert (t(compile_export(d, ctx({"v1": p, "v2": p, "v3": p}), ENC, measured=MEASURED)),
+            t(compile_export(d, ctx({"v1": p, "v2": p, "v3": p}, restore_rate=True), ENC, measured=MEASURED))) == ("16.460", "16.467")
+
+
 def test_sound_fades_ducking_loops_effects_and_a_cleaner_voice():
     """Milestone 9: the pieces fade in and out, the voice is cleaned up, a looping song gets quieter under speech,
     a built-in sound plays at 2 s, and the second piece's sound was moved to its own track (Detach audio)."""

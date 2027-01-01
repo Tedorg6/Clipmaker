@@ -58,7 +58,15 @@ def install(installer: Path, tmp: Path) -> tuple[Path, callable]:
             subprocess.run(["ditto", str(mount / "ClipMaker.app"), str(apps / "ClipMaker.app")], check=True, timeout=600)
         finally:
             subprocess.run(["hdiutil", "detach", str(mount)], capture_output=True, timeout=120)
-        return apps / "ClipMaker.app" / "Contents" / "MacOS" / "clipmaker", lambda: None
+        contents = apps / "ClipMaker.app" / "Contents"
+        backend = contents / "Resources" / "backend" / "clipmaker-backend"
+        listing = sorted(p.name for p in (contents / "Resources").iterdir())
+        print(f"app bundle: Resources holds {listing[:12]}; the back end program is "
+              f"{'there' if backend.is_file() else 'MISSING'}"
+              f"{' and may run' if backend.is_file() and os.access(backend, os.X_OK) else ''}")
+        if not backend.is_file() and (contents / "Resources" / "backend").is_dir():
+            print("  backend/ holds", sorted(p.name for p in (contents / "Resources" / "backend").iterdir())[:12])
+        return contents / "MacOS" / "clipmaker", lambda: None
     if name.endswith(".deb"):
         subprocess.run(["sudo", "dpkg", "-i", str(installer)], check=True, capture_output=True, timeout=600)
         return Path("/usr/bin/clipmaker"), lambda: subprocess.run(["sudo", "dpkg", "-r", "clip-maker"], capture_output=True)

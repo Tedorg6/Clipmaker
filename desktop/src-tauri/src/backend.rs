@@ -102,7 +102,7 @@ pub fn start(app: &AppHandle) {
     let mut child = match cmd.spawn() {
         Ok(c) => c,
         Err(e) => {
-            log!("couldn't start the back end: {e}");
+            log!("couldn't start the back end {:?}: {e}", cmd.get_program());
             b.error = Some("missing".into());
             drop(b);
             crate::window::show_problem(app, "missing");

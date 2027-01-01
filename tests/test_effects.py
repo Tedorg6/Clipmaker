@@ -127,7 +127,8 @@ def test_a_real_export_with_every_effect(tmp_path):
     plans = {i: CropPlan(src_w=640, src_h=360, crop_w=202, crop_h=360,
                          segments=[CropSegment(start=0, end=99, layout="track", keys=[CropKey(t=0, x=320, y=180)])])
              for i in ("v1", "v2")}
-    c = compiler.Context(files={"src": src}, media={"src": media}, plans=plans, transcript=None, fonts_dir=tmp_path / "fonts")
+    c = compiler.Context(files={"src": src}, media={"src": media}, plans=plans, transcript=None, fonts_dir=tmp_path / "fonts",
+                         **compiler.ffmpeg_facts(ffmpeg.tools().version))
     out = render.render_timeline(doc, c, tmp_path, encoder=["-c:v", "libx264", "-preset", "ultrafast"])
     r = subprocess.run([ffmpeg.tools().ffprobe, "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
                         "stream=nb_read_frames,width,height", "-of", "csv=p=0", str(out)], capture_output=True, text=True, check=True)

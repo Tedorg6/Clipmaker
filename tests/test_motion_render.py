@@ -49,7 +49,7 @@ def _render(media, tmp: Path, items: list, tracks: list = (), canvas: dict | Non
                    "pic": {"kind": "image", "source": "library", "libraryId": 6}},
         "tracks": [{"id": "t-main", "kind": "video", "main": True, "items": items}, *tracks]})
     ctx = compiler.Context(files={k: media[k] for k in ("src", "cam", "pic")}, media=media["info"], plans=plans,
-                           transcript=make_transcript(20), ffmpeg_major=compiler.ffmpeg_major(ffmpeg.tools().version),
+                           transcript=make_transcript(20), **compiler.ffmpeg_facts(ffmpeg.tools().version),
                            tonemap=probe.tonemap_filter(), image_sizes={"pic": (400, 300)})
     out = render.render_timeline(doc, ctx, tmp, encoder=ENC)
     s = {x["codec_type"]: x for x in ffmpeg.probe_json(out)["streams"]}

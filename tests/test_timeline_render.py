@@ -67,8 +67,14 @@ def _plans(media):
     }
 
 
-def test_old_clips_look_the_same_through_the_timeline(source, tmp_path):
+def test_old_clips_look_the_same_through_the_timeline(source, tmp_path, monkeypatch):
     d, src, media, transcript = source
+    if compiler.forgets_rate(ffmpeg.tools().version):
+        # ffmpeg 7.0's setpts forgets the frame rate, so the old renderer's clips with several shots came out at 25
+        # frames a second there, dropping frames. Compare with what it made everywhere else: its frames at 30.
+        build = legacy_render.build_video_graph
+        monkeypatch.setattr(legacy_render, "build_video_graph", lambda *a, **k: build(*a, **k).replace(
+            "format=yuv420p[vout]", "format=yuv420p,fps=30:eof_action=pass[vout]"))
     start, end = 6.0, 14.0
     scores = {}
     for name, (plan, framing, preset) in _plans(media).items():
@@ -86,7 +92,7 @@ def test_old_clips_look_the_same_through_the_timeline(source, tmp_path):
         new = tmp_path / f"new-{name}"
         new.mkdir()
         ctx = compiler.Context(files={"src": src}, media={"src": media}, plans={"v1": plan}, transcript=transcript,
-                               ffmpeg_major=compiler.ffmpeg_major(ffmpeg.tools().version), tonemap=probe.tonemap_filter())
+                               **compiler.ffmpeg_facts(ffmpeg.tools().version), tonemap=probe.tonemap_filter())
         out = render.render_timeline(doc, ctx, new, encoder=ENC)
         a, b = ffmpeg.probe_json(out), ffmpeg.probe_json(old / "clip.mp4")
         assert float(a["format"]["duration"]) == pytest.approx(float(b["format"]["duration"]), abs=0.03)
@@ -119,7 +125,7 @@ def test_a_timeline_with_cuts_speed_a_transition_and_music(source, tmp_path):
     fit = CropPlan(src_w=media.width, src_h=media.height, crop_w=cw, crop_h=ch, segments=[CropSegment(start=0, end=6, layout="fit")])
     ctx = compiler.Context(files={"src": src, "song": music}, media={"src": media, "song": probe.probe(music)},
                            plans={"v1": plan, "v2": fit, "v3": plan}, transcript=transcript,
-                           ffmpeg_major=compiler.ffmpeg_major(ffmpeg.tools().version), tonemap=probe.tonemap_filter())
+                           **compiler.ffmpeg_facts(ffmpeg.tools().version), tonemap=probe.tonemap_filter())
     out = render.render_timeline(doc, ctx, tmp_path, encoder=ENC)
     info = ffmpeg.probe_json(out)
     v = next(s for s in info["streams"] if s["codec_type"] == "video")

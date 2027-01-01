@@ -68,6 +68,8 @@ class Context:
     caption_asset: str = "src"
     fonts_dir: Path = config.FONTS_DIR
     ffmpeg_major: int = 6
+    # ffmpeg 7.0's setpts forgets the frame rate (7.1 stopped that): the rate is then set again where it's needed.
+    restore_rate: bool = False
     tonemap: Optional[str] = None  # the HDR-to-SDR filter chain, if this ffmpeg has one
     has_eq: bool = True
     fonts: dict[str, fontlib.FontChoice] = field(default_factory=dict)  # font asset id -> the imported font
@@ -122,6 +124,17 @@ def filter_path(path: Path) -> str:
 def ffmpeg_major(version: str) -> int:
     m = re.match(r"n?(\d+)", version or "")
     return int(m.group(1)) if m else 6
+
+
+def forgets_rate(version: str) -> bool:
+    """True for ffmpeg 7.0, whose setpts marks the frame rate as unknown. Then the output falls back to 25 frames
+    a second (dropping frames to get there) and xfade refuses to start."""
+    return re.match(r"n?7\.0(\D|$)", version or "") is not None
+
+
+def ffmpeg_facts(version: str) -> dict:
+    """The Context fields that depend on which ffmpeg is used."""
+    return {"ffmpeg_major": ffmpeg_major(version), "restore_rate": forgets_rate(version)}
 
 
 def source_fps(media: MediaInfo) -> float:
@@ -653,7 +666,11 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
                 entry = registry.get(prev.transition_out.id, "transition")
                 d = prev.transition_out.duration
                 if kind == "v":
-                    chains.append(f"{cur}{labels[n]}xfade=transition={entry.xfade}:duration={d:.6g}:offset={items[n].start:.6f}{out}")
+                    a, b = cur, labels[n]
+                    if ctx.restore_rate:  # both sides are on the canvas's frames already; this only names the rate
+                        a, b = f"[xa{n}]", f"[xb{n}]"
+                        chains.extend([f"{cur}fps={fps:.6g}:eof_action=pass{a}", f"{labels[n]}fps={fps:.6g}:eof_action=pass{b}"])
+                    chains.append(f"{a}{b}xfade=transition={entry.xfade}:duration={d:.6g}:offset={items[n].start:.6f}{out}")
                 else:
                     chains.append(f"{cur}{labels[n]}acrossfade=d={d:.6g}:c1=tri:c2=tri{out}")
             else:
@@ -791,7 +808,8 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
         chains.append(f"{video}{scale}format=yuvj420p[vout]")
         chains.append("[aout]anullsink")  # the sound is worked out but goes nowhere (ffmpeg wants every output used)
     else:
-        chains.append(f"{video}{scale}format=yuv420p[vout]")
+        rate = f",fps={fps:.6g}:eof_action=pass" if ctx.restore_rate else ""
+        chains.append(f"{video}{scale}format=yuv420p{rate}[vout]")
 
     graph = ";\n".join(chains)
     files["graph.txt"] = graph + "\n"
@@ -805,9 +823,14 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
         return Command(args=args, graph=graph, files=files, duration=length or 1 / fps, fonts=font_files)
     hdr = any(ctx.media[i.asset_id].is_hdr for i in items)
     color = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"] if hdr else []
+    until = length
+    if ctx.restore_rate:
+        # ffmpeg 7.0 keeps round(length x rate) frames, not every frame that starts before the end: so it would drop
+        # the last frame of 110.4. Give it the length of the frames kept (the sound already ends at `length`).
+        until = max(length, math.ceil(length * fps - 1e-6) / fps)
     args = [*inputs, *_graph_arg(ctx), "-map", "[vout]", "-map", "[aout]", *encoder.video,
             "-c:a", "aac", "-b:a", encoder.audio_bitrate, "-ar", "48000", "-ac", "2",
-            "-pix_fmt", "yuv420p", *color, *seek, "-t", _t(length), "-map_metadata", "-1", "-movflags", "+faststart", output]
+            "-pix_fmt", "yuv420p", *color, *seek, "-t", _t(until), "-map_metadata", "-1", "-movflags", "+faststart", output]
     return Command(args=args, graph=graph, files=files, duration=length, fonts=font_files)
 
 
