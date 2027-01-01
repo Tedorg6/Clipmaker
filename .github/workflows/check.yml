@@ -53,8 +53,15 @@ jobs:
   browser:
     # The real app in a real browser: paste a link, upload, edit and save, cancel, error messages.
     # Downloads the small listening model and a few sample recordings (about 150 MB) on each run.
+    # Split over three machines: one after another the files take longer than the time limit. The two slowest groups
+    # (preview against export) get a machine each; every other file, new ones included, runs on the third.
+    name: browser (${{ matrix.group }})
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [parity, motion, everything else]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -68,8 +75,18 @@ jobs:
       - name: Find or download ffmpeg
         run: uv run python -c "from backend.services import ffmpeg; t = ffmpeg.find_tools(download_static=True); assert t is not None; print(t.source, t.version)"
       - name: Interface unit tests and type check
+        if: matrix.group == 'everything else'
         working-directory: frontend
         run: npm test && npx tsc -b
       - name: Browser tests
         working-directory: frontend
-        run: npm run test:e2e
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          case "$GROUP" in
+            parity) files="e2e/parity.spec.ts e2e/tools.spec.ts e2e/library.spec.ts" ;;
+            motion) files="e2e/motion.spec.ts e2e/motion-ui.spec.ts e2e/smart.spec.ts" ;;
+            *) files=$(ls e2e/*.spec.ts | grep -vE '/(parity|tools|library|motion|motion-ui|smart)\.spec\.ts$') ;;
+          esac
+          echo "Running:" $files
+          npx playwright test --trace off $files
