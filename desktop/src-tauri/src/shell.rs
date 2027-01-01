@@ -219,8 +219,10 @@ fn run(app: &AppHandle, command: Value) {
         "set_autostart" => {
             let enable = command.get("enabled").and_then(|e| e.as_bool()).unwrap_or(false);
             let result = if enable { app.autolaunch().enable() } else { app.autolaunch().disable() };
-            if let Err(e) = result {
-                log!("couldn't change start at login: {e}");
+            match result {
+                Ok(()) => log!("start at login switched {}; the system now says {:?}", if enable { "on" } else { "off" },
+                               app.autolaunch().is_enabled()),
+                Err(e) => log!("couldn't change start at login: {e}"),
             }
             refresh_autostart(app);
         }

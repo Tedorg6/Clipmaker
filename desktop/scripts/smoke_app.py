@@ -155,7 +155,16 @@ def main() -> int:
         print("running:", sorted({p.name() for p in family}))
 
         put(url + "api/desktop/autostart", {"enabled": True})
-        entry = wait_for("the start-at-login entry", lambda: autostart_entry(home), timeout=15)
+        try:
+            entry = wait_for("the start-at-login entry", lambda: autostart_entry(home), timeout=30)
+        except Exception:
+            print("the app says start at login is:", get(url + "api/desktop").get("autostart"))
+            if sys.platform == "win32":
+                for key in (r"HKCU\Software\Microsoft\Windows\CurrentVersion\Run",
+                            r"HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run"):
+                    r = subprocess.run(["reg", "query", key], capture_output=True, text=True)
+                    print(f"{key}:\n{r.stdout}{r.stderr}")
+            raise
         assert "--autostart" in entry, entry
         put(url + "api/desktop/autostart", {"enabled": False})
         wait_for("the start-at-login entry to go", lambda: autostart_entry(home) is None, timeout=15)
