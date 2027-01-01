@@ -537,3 +537,85 @@ The user said "just go" to every recommended answer, so these are decided:
 - Write text files with `newline="\n"` so they are the same on every system.
 - CI (`.github/workflows/check.yml`, started by hand) runs the tests on Windows, Mac and Linux, starts the
   app with each start file, and runs the browser tests; the Mac job can wait long for a free machine.
+
+## Update 3: desktop app, posting, Autopilot, trends (brief in progress)
+
+Milestone 1 survey (2027-01-01): all 347 Python tests, 271 unit tests and tsc pass; before screenshots in
+`docs/screenshots/before-u3/` (desktop 1440x900 and phone 390x844, both themes; axe found nothing). The
+`/styleguide` page exists only in development mode (`npm run dev`), by design. Decisions that wait for the
+user's answers to the brief's section 1 questions are marked "(pending)".
+
+### Platform rules, checked 2027-01-01 (re-check before relying on them)
+
+Direct fetches of developers.facebook.com, developers.tiktok.com and v2.tauri.app are blocked in the cloud
+session, so Meta and TikTok facts come from web searches of those official pages; Google's pages were read
+directly; Tauri's from the tauri-apps/tauri-docs repository. Where the docs disagree, take the safer reading.
+
+- **YouTube.** Since 2026-11-02, uploads from unverified API projects are no longer locked to private (revision
+  history; quota guide: "you don't need an audit to upload public or unlisted videos within your default quota").
+  Some uploads can still default to private from the creator's account settings: read `status.privacyStatus`
+  back after upload and report what YouTube says. Default quota: 100 `search.list`, 100 `videos.insert`, 10,000
+  units for everything else per day; more needs the audit. `status.publishAt` (private, never-published video)
+  lets YouTube publish on time while the computer is off. Disclosures: `status.selfDeclaredMadeForKids`,
+  `status.containsSyntheticMedia`, `paidProductPlacementDetails.hasPaidProductPlacement` (no longer defaults to
+  false: send false explicitly). Shorts custom thumbnails via `thumbnails.set` after processing (2026-11-03).
+  Analytics: `engagedViews` = views past the first frame or a tap to play (not "past the first seconds"),
+  `views`, `averageViewDuration`, `averageViewPercentage`. `chart=mostPopular` has reflected only the Music,
+  Movies and Gaming charts since 2025-07-21: not a niche trend source. Google OAuth: a consent screen in
+  "Testing" gets refresh tokens that expire in 7 days; tell the user to switch it to "In production" (the
+  "unverified app" warning is expected). Desktop sign-in: loopback `127.0.0.1` redirect + PKCE (S256, base64url).
+- **Instagram.** Professional account. Standard Access, no App Review, when the app serves only accounts the
+  developer owns or manages (App Review table). Permission `instagram_business_content_publish` (the review page
+  spells it `..._publishing`: check the dashboard). Publish cap: guide says 100 per rolling 24 h (carousel = 1),
+  reference pages still say 50: read `quota_total` and usage from `content_publishing_limit` before every post;
+  error 9 / 2207042 at the cap. Containers expire after 24 h (`status_code` EXPIRED/ERROR/FINISHED/IN_PROGRESS/
+  PUBLISHED); 400 containers per rolling 24 h: create the container just before posting. Local files: container
+  with `media_type=REELS&upload_type=resumable`, then POST the bytes to
+  `rupload.facebook.com/ig-api-upload/<version>/<container-id>` with `Authorization: OAuth <token>`, `offset: 0`,
+  `file_size`. Reels length/size limits differ between pages (60 s/100 MB vs up to 15 min resumable): keep both
+  in the limits file with the date. Tokens: short-lived 1 h; long-lived 60 days; refresh at
+  `graph.instagram.com/refresh_access_token` once at least 24 h old and before expiry. The code exchange needs the
+  app secret (kept in the keychain on the user's machine). Whether a `http://127.0.0.1` redirect is accepted is
+  unconfirmed: support pasting a token generated in the App Dashboard as the fallback. Insights: use `views`
+  (`plays`, `impressions`, `clips_replays_count` are gone for new media), `reels_skip_rate` (estimated),
+  `ig_reels_avg_watch_time`. Hashtag Search needs App Review (Public Content Access): never used. No
+  Instagram-side scheduling: the app must be awake at posting time.
+- **Facebook Reels (optional).** `POST /{page_id}/video_reels`; `pages_show_list`, `pages_read_engagement`,
+  `pages_manage_posts`; 30 reels per Page per rolling 24 h; 3 to 90 s; native scheduling 10 min to 29 days ahead.
+- **TikTok.** Unaudited Direct Post: `SELF_ONLY` only, 5 users per 24 h, accounts must be private. The Content
+  Sharing Guidelines list "a utility tool to help upload contents to the account(s) you or your team manages" as
+  unacceptable and want clients "intended for a wide audience, not limited to internal groups/private use", and
+  forbid superimposed brand names, logos, watermarks or promotional branding. Draft upload
+  (`/v2/post/publish/inbox/video/init/`) needs the app to be approved for `video.upload`; 6 requests/min per
+  token; at most 5 unposted drafts per user per 24 h. Sandbox (up to 10 target users) is for testing. So a
+  personal ClipMaker cannot expect approval: the default route is the Manual post helper (pending). Desktop login:
+  `localhost`/`127.0.0.1` with a port, wildcard port allowed, http allowed, PKCE S256 with a hex-encoded SHA-256
+  challenge (non-standard). Token lifetimes conflict between pages (24 h/365 d vs 2 h/180 d): use `expires_in`
+  and `refresh_expires_in` from each response and store the rotated refresh token. Display API `video.list`:
+  view, like, comment, share counts. No trend API; never scrape TikTok or its Creative Center.
+- **Claude web search.** `web_search_20250305` / `web_search_20260209` / `web_search_20260318`; $10 per 1,000
+  searches plus tokens (results count as input tokens); `max_uses` caps searches per request; citations carry
+  url, title and `page_age`.
+- **Tauri 2.** Desktop notifications have no buttons or click callbacks (the Actions API is mobile-only), so
+  approvals happen in the app's "needs you" list or on the phone page. The updater requires a signature; losing the
+  private key means installed apps can never update again; `TAURI_SIGNING_PRIVATE_KEY` is a CI secret, never in
+  the repository (which is public). Sidecar binaries need a `-<target-triple>` suffix under `src-tauri/`.
+- **Google Trends API**: alpha, by application only. Optional connector.
+
+### Safety rules for posting (brief section 17, always on)
+
+- Official APIs only, with the user's own developer credentials. No browser automation, unofficial or private
+  APIs, scraping, or tricks around limits or reviews. No liking, following, commenting or messaging. Never post
+  to accounts the user doesn't own.
+- Autopilot posts only clips from projects marked "mine or licensed"; never the same or a near-duplicate clip to
+  the same platform twice (file hash, frame hash, transcript similarity); pre-flight must pass; blocked words need
+  manual approval; daily caps stay below the platform's live limit; Pause everything acts at once.
+- Before calling a platform, save the post as `publishing` with an idempotency key; after a crash or unclear
+  error, check `recent_posts()`/`status()` before any retry; never auto-retry an error that might mean it posted.
+- Disclosures (paid partnership, branded, altered or synthetic, made for kids) are never guessed: default no,
+  confirmed by the user on first use.
+- Secrets and tokens live only in the system keychain: never in logs, the database, screenshots, error reports,
+  the browser or prompts to Claude. Claude gets transcript text and niche keywords only.
+- The normal test run never contacts a real platform. Real uploads happen only in the sandbox script the user runs.
+- Phone access is opt-in, home network only, PIN-protected, sessions expire after 7 days (the one exception to
+  listening on 127.0.0.1). The AI budget cap is enforced by the app.

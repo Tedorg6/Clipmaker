@@ -1,6 +1,6 @@
 {
   "about": "Written by frontend/e2e/parity.spec.ts: for each entry, the lowest SSIM (of the brightness) and the largest colour difference (CIELAB chroma, 99th percentile; tests/parity_compare.py) between the editor's preview and the export.",
-  "measured_on": "2026-12-28",
+  "measured_on": "2027-01-01",
   "entries": {
     "animation:fade": {
       "ssim": 0.9421,
