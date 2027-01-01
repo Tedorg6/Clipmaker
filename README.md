@@ -72,6 +72,31 @@ the same file; it starts in seconds.
 
 Press **Edit** on a clip to change anything about it. The editor is described next.
 
+### More ways to work
+
+- **Several videos at once.** Paste several links (one per line) or drop several files. They wait in a
+  queue on the start page, one after another, and the queue survives a restart. Move, pause or remove
+  them there. **Watch folder** in Settings makes clips of every video you put in a folder.
+- **Hook titles.** Turn on **Start every new clip with a hook title** in Settings, or press **Suggest 3
+  hook titles** in the editor's Smart tools for ideas taken from what is said in the clip (AI or free
+  templates).
+- **Post text.** **Post text…** in each clip's menu writes a caption, title and hashtags for YouTube Shorts,
+  Instagram Reels, Facebook Reels and TikTok, within each one's limits, in the tone you pick. Save
+  hashtag sets, edit everything, then **Copy**.
+- **Your logo on every clip.** **Logo watermark** in Settings uses the brand kit's logo: corner, size,
+  opacity, safe margin, and which platforms get it. ClipMaker never adds its own logo.
+- **A second caption language.** In the editor's Captions tool, **Second language** translates the
+  captions with the AI, offline with a free model you download once, or as you type it. Show it on the
+  video, or download it as a second .srt.
+- **Monthly AI budget.** Settings sets what the AI may cost each month (5 dollars to start). ClipMaker
+  warns you at 80% and switches to free mode at the budget.
+- **Use it from your phone.** **Use it from your phone** in Settings (off to start) shows a QR code and
+  a 6-digit PIN. Your phone opens ClipMaker in its browser over your home Wi-Fi: make clips, see results
+  and do simple edits. Settings and deleting stay on the computer. Each phone stays signed in for 7 days,
+  and you can sign any of them out. ClipMaker is never reachable from outside your home network.
+
+![Use it from your phone, in Settings: a QR code, the address, the PIN and the phones signed in](docs/screenshots/wish-list/phone-access-settings.webp)
+
 ## The editor
 
 ![The editor: tools on the left, the preview in the middle, settings on the right, and the timeline below](docs/screenshots/after/editor-text-desktop-dark.webp)

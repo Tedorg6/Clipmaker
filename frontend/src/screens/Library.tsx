@@ -4,6 +4,7 @@ import { api, toFriendly, type FriendlyError, type ProjectSummary, type StorageO
 import { Button, Dialog, EmptyState, ErrorPanel, Input, LinkButton, Select, Skeleton, Thumb, toast } from "../ui";
 import { formatBytes, formatDate, formatDuration } from "../format";
 import { Link } from "../router";
+import { onPhone } from "../phone/mode";
 import { statusWord } from "./Home";
 
 export default function Library() {
@@ -187,9 +188,11 @@ export default function Library() {
                       >
                         Rename
                       </Button>
-                      <Button size="sm" variant="quiet" aria-label={`Delete “${name}”`} onClick={() => setDeleting(p)}>
-                        Delete
-                      </Button>
+                      {!onPhone() && (
+                        <Button size="sm" variant="quiet" aria-label={`Delete “${name}”`} onClick={() => setDeleting(p)}>
+                          Delete
+                        </Button>
+                      )}
                     </div>
                   </div>
                   {p.clip_posters.length > 0 && (

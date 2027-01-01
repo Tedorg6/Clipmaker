@@ -59,7 +59,7 @@ binaries = [(str(p), "bin") for p in sorted(TOOLS.iterdir()) if p.is_file()]
 
 hiddenimports = collect_submodules("backend") + collect_submodules("uvicorn") + collect_submodules("keyring.backends")
 # Offline translation imports these only when a model is used (backend/pipeline/argos.py).
-hiddenimports += ["sentencepiece", "sacremoses", "subword_nmt.apply_bpe"]
+hiddenimports += ["sentencepiece", "sacremoses", "subword_nmt.apply_bpe", "segno"]
 
 a = Analysis(
     [str(ROOT / "backend" / "launch.py")],

@@ -83,6 +83,9 @@ export type QueueItem = S["QueueItem"];
 export type QueueOut = S["QueueOut"];
 export type AddLinksOut = S["AddLinksOut"];
 export type WatchFolderOut = S["WatchFolderOut"];
+export type PhoneOut = S["PhoneOut"];
+export type PhoneDevice = S["DeviceOut"];
+export type PhoneMe = S["MeOut"];
 
 export class ApiError extends Error {
   friendly: FriendlyError;
@@ -133,8 +136,10 @@ async function request<T>(method: string, url: string, body?: unknown, signal?: 
     } catch {
       /* not JSON */
     }
+    if (res.status === 401 && friendly.code === "phone_pair") window.dispatchEvent(new Event("clipmaker:phone-signed-out"));
     throw new ApiError(friendly, res.status);
   }
+  if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
 }
 
@@ -180,6 +185,13 @@ export const api = {
   saveHashtagSet: (name: string, tags: string[]) => request<HashtagSetOut>("POST", "/api/hashtag-sets", { name, tags }),
   deleteHashtagSet: (id: number) => request<ActionResult>("DELETE", `/api/hashtag-sets/${id}`),
   budget: () => request<BudgetOut>("GET", "/api/budget"),
+  phone: () => request<PhoneOut>("GET", "/api/phone"),
+  setPhone: (on: boolean) => request<PhoneOut>("PUT", "/api/phone", { on }),
+  newPhonePin: () => request<PhoneOut>("POST", "/api/phone/pin"),
+  signOutDevice: (id: number) => request<void>("DELETE", `/api/phone/devices/${id}`),
+  phoneMe: () => request<PhoneMe>("GET", "/api/phone/me"),
+  pairPhone: (pin: string, name: string) => request<PhoneMe>("POST", "/api/phone/pair", { pin, name }),
+  signOutPhone: () => request<void>("POST", "/api/phone/signout"),
   translateOptions: (clipId: number) => request<TranslateOptions>("GET", `/api/clips/${clipId}/translate`),
   translate: (clipId: number, document: S["TimelineDoc"], lang: string, how: "ai" | "offline" | "blank") =>
     request<TranslateOut>("POST", `/api/clips/${clipId}/translate`, { document, lang, how }),

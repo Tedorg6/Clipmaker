@@ -156,6 +156,16 @@ CATALOGUE: dict[str, tuple[str, str, str, str]] = {
         "This shouldn't happen. The details below help find the cause.",
         "retry", "Try again",
     ),
+    "phone_pair": (
+        "Pair this phone first.",
+        "Type the 6-digit PIN that ClipMaker shows on your computer, in Settings.",
+        "none", "",
+    ),
+    "phone_refused": (
+        "That isn't available from a phone.",
+        "Use ClipMaker on your computer for it.",
+        "back", "OK",
+    ),
     "not_now": (
         "That can't be done right now.",
         "Something needs to change first.",

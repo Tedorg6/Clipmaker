@@ -9,6 +9,7 @@ import { AnchorButton, Button, Panel, Dialog, EmptyState, ErrorPanel, LinkButton
 import { formatDuration, formatEta } from "../format";
 import { useProject } from "../hooks/useProject";
 import { navigate } from "../router";
+import { onPhone } from "../phone/mode";
 import { useIsDesktop } from "../desktop";
 
 const STEPS = ["Getting the video", "Listening to it", "Finding the best moments", "Framing the shots", "Making your clips"];
@@ -222,6 +223,7 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
   const [sort, setSort] = useState<"best" | "time">("best");
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [toDelete, setToDelete] = useState<number[] | null>(null);
+  const phone = onPhone(); // nothing is deleted from a phone (brief section 5.6)
   const confirmDelete = toDelete !== null;
   const [busy, setBusy] = useState(false);
   const [exportAll, setExportAll] = useState(false);
@@ -363,7 +365,7 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
 
       {best && (
         <section aria-label="Best clip" className="mt-8 rounded-lg bg-panel p-4 sm:p-6">
-          <ClipCard feature clip={best} selected={selected.has(best.id)} onSelect={(on) => select(best, on)} onDelete={() => askDelete(best)} />
+          <ClipCard feature clip={best} selected={selected.has(best.id)} onSelect={(on) => select(best, on)} onDelete={phone ? undefined : () => askDelete(best)} />
         </section>
       )}
 
@@ -380,9 +382,11 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
                   <AnchorButton href={api.zipUrl(project.id, [...selected])} size="sm" variant="primary">
                     Download
                   </AnchorButton>
-                  <Button size="sm" variant="quiet" onClick={() => setToDelete([...selected])}>
-                    Delete
-                  </Button>
+                  {!phone && (
+                    <Button size="sm" variant="quiet" onClick={() => setToDelete([...selected])}>
+                      Delete
+                    </Button>
+                  )}
                   <Button size="sm" variant="quiet" onClick={() => setSelected(new Set())}>
                     Clear
                   </Button>
@@ -402,7 +406,7 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
           </div>
           <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {rest.map((c) => (
-              <ClipCard key={c.id} clip={c} selected={selected.has(c.id)} onSelect={(on) => select(c, on)} onDelete={() => askDelete(c)} />
+              <ClipCard key={c.id} clip={c} selected={selected.has(c.id)} onSelect={(on) => select(c, on)} onDelete={phone ? undefined : () => askDelete(c)} />
             ))}
           </div>
         </section>

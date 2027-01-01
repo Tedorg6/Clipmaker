@@ -172,6 +172,8 @@ DEFAULT_SETTINGS: dict[str, object] = {
     "picking_mode": "free",  # free | ai
     "ai_model": AI_DEFAULT_MODEL,
     "ai_cost_confirmed": False,
+    "phone_access": False,  # brief section 5.6: off until turned on in Settings
+    "phone_port": 0,  # chosen the first time, then kept so the phone's bookmark keeps working
     "ai_budget": 5.0,  # dollars a month for everything that uses Claude; warned at 80%, paused at the cap
     "speech_quality": None,  # None = choose by hardware
     "language": "auto",

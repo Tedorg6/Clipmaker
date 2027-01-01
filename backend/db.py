@@ -238,6 +238,17 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX budget_usage_month ON budget_usage(month);
     """,
+    # 8 is for phones on the home network (brief section 5.6): each paired phone, by a hash of its session token.
+    """
+    CREATE TABLE phone_devices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        token_hash TEXT NOT NULL UNIQUE,       -- sha256 of the cookie, never the token itself
+        name TEXT NOT NULL,
+        created_at REAL NOT NULL,
+        last_seen REAL NOT NULL,
+        expires_at REAL NOT NULL               -- 7 days after pairing
+    );
+    """,
 ]
 
 # Before these migrations run on an existing database, a copy is kept next to it under this name.

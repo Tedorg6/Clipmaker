@@ -1,6 +1,7 @@
 // The editor's state: the timeline document (undoable, 200 steps) and everything around it that isn't
 // part of the clip (selection, playhead, zoom, mode, saving). One store per opened clip.
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { onPhone } from "../phone/mode";
 import { useStore } from "zustand";
 import { immer } from "zustand/middleware/immer";
 import { temporal, type TemporalState } from "zundo";
@@ -73,7 +74,7 @@ export function createEditorStore(clipId: number, doc: Doc, version: number, tit
         playhead: 0,
         playing: false,
         zoom: 40,
-        mode: savedMode(),
+        mode: onPhone() ? "simple" : savedMode(), // a phone gets Simple mode editing (brief section 5.6)
         save: "saved" as SaveState,
         snapLine: null,
         beats: [],

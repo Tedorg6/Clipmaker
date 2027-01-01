@@ -5,6 +5,7 @@ import { IconButton, ProgressBar, Thumb, toast } from "../ui";
 import { formatEta, shortLink } from "../format";
 import { Link } from "../router";
 import type { PendingUpload } from "../uploadQueue";
+import { onPhone } from "../phone/mode";
 
 
 /**
@@ -126,7 +127,9 @@ export default function QueuePanel({ uploads, refreshKey, onCancelUpload }: { up
                 ) : (
                   <IconButton label={`Pause ${title}`} icon={Pause} size="sm" disabled={busy !== null} onClick={() => void act(it.project_id, () => api.pauseQueued(it.project_id))} />
                 )}
-                <IconButton label={`Remove ${title} from the queue`} icon={X} size="sm" disabled={busy !== null} onClick={() => void remove(it)} />
+                {!onPhone() && (
+                  <IconButton label={`Remove ${title} from the queue`} icon={X} size="sm" disabled={busy !== null} onClick={() => void remove(it)} />
+                )}
               </div>
             </li>
           );

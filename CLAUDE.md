@@ -619,6 +619,9 @@ See `desktop/README.md` for the architecture, the build and the tests. What to k
   until a file's size and time have been still for `STILL_FOR` seconds (copying finished), checks it like an
   upload and adds it to the queue. Files already there when watching starts are left alone (`there_before`). A
   folder inside ClipMaker's data folder is refused. Its "into the posting plan" part waits for the plan (M7).
+- Not built yet: **Watch my YouTube channel** (5.1) needs a connected YouTube account, so it comes with the
+  Accounts milestone. It will read only the person's own authorized channel's uploads playlist, about once an
+  hour (1 quota unit each).
 
 ### Hook titles (brief section 5.2)
 
@@ -716,6 +719,47 @@ See `desktop/README.md` for the architecture, the build and the tests. What to k
   A pick that would cost more than what is left also uses free mode. From 80% the Settings meter and a notice
   after each AI pick warn. It resets on the 1st of each month (local time). `GET /api/budget` gives the month,
   cap, spend, share, notes and spend by feature.
+
+### Phone access (brief section 5.6)
+
+- Off by default (setting `phone_access`). Turned on (`PUT /api/phone`), `services/phone.start` runs a second
+  uvicorn server in a thread, bound only to this computer's home network IPv4 (10/8, 172.16/12, 192.168/16, found
+  with a UDP socket's `getsockname`, which sends nothing). Never `0.0.0.0`, never a public address, no UPnP or
+  port forwarding. The port is kept in `phone_port`, so the phone's bookmark keeps working. If the setting was on,
+  it starts again at launch. `phone.stop` sets `should_exit` and `force_exit` and joins the thread: the server and
+  its open connections close at once. The main 127.0.0.1 server is unchanged.
+- Both servers run the same app. The middleware tells them apart by `request.scope["server"]` (the socket the
+  request arrived on, which headers can't fake) and sends phone requests through `phone.gate`:
+  - the Host must be exactly `ip:port` and any Origin must match;
+  - the client must have a private or link-local IPv4 address;
+  - non-GET requests must be `sec-fetch-site` same-origin (or none);
+  - `/openapi.json` is hidden;
+  - without a session, only the page, its files, `/api/ping`, `/api/phone/me` and `/api/phone/pair` answer
+    (401 `phone_pair`);
+  - with one, only `PHONE_ROUTES` (the simple parts: projects, results, downloads, the timeline for Simple mode
+    editing, post text, exports, queue pause/resume/order, uploads and links). Everything else is 403
+    `phone_refused`: settings and the API key, the desktop app, folders, storage clean-up, setup, brand kit
+    uploads, phone management, and every DELETE.
+  Add Plan, approvals and Insights to `PHONE_ROUTES` when they exist.
+- Pairing: a 6-digit PIN from `secrets`, shown only on the computer and compared in constant time. One PIN pairs
+  one phone, then a new one is made. After 5 wrong tries, pairing pauses until New PIN is pressed on the computer.
+  The QR code (`segno`, BSD, pure Python, 76 KB) holds only `http://ip:port/pair`, never the PIN.
+- Sessions: a 32-byte random token in an HttpOnly, SameSite=Strict cookie (`clipmaker_phone`, 7 days). Only its
+  sha256 is stored, in `phone_devices` (migration 8), with a name from the user agent. Sessions expire after 7
+  days. Settings lists the phones with Sign out. A phone can sign itself out.
+- The connection is plain HTTP inside the home network. A self-signed certificate would only teach the person to
+  click through warnings. Settings says so, says to turn it on only at home, and explains the firewall prompt.
+- Front end: `phone/mode.ts` holds whether this page came from the phone server (from `/api/phone/me`, asked
+  before anything renders). A phone gets `PairScreen` until paired. Once paired it has New, Library and Sign out;
+  no Settings (the route shows "Settings are on your computer."), no Delete buttons, no queue Remove, and the
+  editor forced to Simple mode without the switch. A 401 `phone_pair` from any request brings back the pairing
+  page. `useIsDesktop` never asks from a phone.
+- Tests: `tests/test_phone.py` uses TestClient with a `client` address and the phone host, plus one real server on
+  127.0.0.1. `e2e/phone.spec.ts` binds the phone server to 127.0.0.2 with `CLIPMAKER_PHONE_ADDRESS`, which accepts
+  only loopback addresses, so it can't widen anything. The spec runs on Linux only (macOS has no 127.0.0.2 by
+  default).
+- Turning it off cuts a phone's open live-update streams. `_QuietStop` keeps that expected cancellation out of the
+  error log.
 
 ### Platform rules, checked 2027-01-01 (re-check before relying on them)
 

@@ -2632,6 +2632,39 @@
     "title": "DesktopOut",
     "type": "object"
    },
+   "DeviceOut": {
+    "properties": {
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "expires_at": {
+      "title": "Expires At",
+      "type": "number"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "last_seen": {
+      "title": "Last Seen",
+      "type": "number"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "created_at",
+     "last_seen",
+     "expires_at"
+    ],
+    "title": "DeviceOut",
+    "type": "object"
+   },
    "DocRequest": {
     "properties": {
      "document": {
@@ -4455,6 +4488,42 @@
     "title": "Marker",
     "type": "object"
    },
+   "MeOut": {
+    "properties": {
+     "expires_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Expires At"
+     },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     },
+     "paired": {
+      "title": "Paired",
+      "type": "boolean"
+     },
+     "phone": {
+      "title": "Phone",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "phone",
+     "paired",
+     "name",
+     "expires_at"
+    ],
+    "title": "MeOut",
+    "type": "object"
+   },
    "MediaInfo": {
     "description": "What ffprobe tells us about a video file.",
     "properties": {
@@ -4784,6 +4853,26 @@
     "title": "OverlayTrack",
     "type": "object"
    },
+   "PairRequest": {
+    "properties": {
+     "name": {
+      "default": "",
+      "maxLength": 40,
+      "title": "Name",
+      "type": "string"
+     },
+     "pin": {
+      "maxLength": 12,
+      "title": "Pin",
+      "type": "string"
+     }
+    },
+    "required": [
+     "pin"
+    ],
+    "title": "PairRequest",
+    "type": "object"
+   },
    "PauseOut": {
     "properties": {
      "after": {
@@ -4885,6 +4974,70 @@
      "document"
     ],
     "title": "PausesRequest",
+    "type": "object"
+   },
+   "PhoneOut": {
+    "properties": {
+     "about": {
+      "title": "About",
+      "type": "string"
+     },
+     "devices": {
+      "items": {
+       "$ref": "#/components/schemas/DeviceOut"
+      },
+      "title": "Devices",
+      "type": "array"
+     },
+     "error": {
+      "title": "Error",
+      "type": "string"
+     },
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     },
+     "pairing_paused": {
+      "title": "Pairing Paused",
+      "type": "boolean"
+     },
+     "pin": {
+      "title": "Pin",
+      "type": "string"
+     },
+     "running": {
+      "title": "Running",
+      "type": "boolean"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "on",
+     "running",
+     "url",
+     "pin",
+     "pairing_paused",
+     "error",
+     "about",
+     "devices"
+    ],
+    "title": "PhoneOut",
+    "type": "object"
+   },
+   "PhoneUpdate": {
+    "properties": {
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "on"
+    ],
+    "title": "PhoneUpdate",
     "type": "object"
    },
    "PickIn": {
@@ -12355,6 +12508,218 @@
     "summary": "Media",
     "tags": [
      "media"
+    ]
+   }
+  },
+  "/api/phone": {
+   "get": {
+    "operationId": "get_phone_api_phone_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PhoneOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Phone",
+    "tags": [
+     "phone"
+    ]
+   },
+   "put": {
+    "operationId": "set_phone_api_phone_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PhoneUpdate"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PhoneOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Phone",
+    "tags": [
+     "phone"
+    ]
+   }
+  },
+  "/api/phone/devices/{device_id}": {
+   "delete": {
+    "operationId": "sign_out_device_api_phone_devices__device_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "device_id",
+      "required": true,
+      "schema": {
+       "title": "Device Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Sign Out Device",
+    "tags": [
+     "phone"
+    ]
+   }
+  },
+  "/api/phone/me": {
+   "get": {
+    "operationId": "me_api_phone_me_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MeOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Me",
+    "tags": [
+     "phone"
+    ]
+   }
+  },
+  "/api/phone/pair": {
+   "post": {
+    "operationId": "pair_api_phone_pair_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PairRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/MeOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pair",
+    "tags": [
+     "phone"
+    ]
+   }
+  },
+  "/api/phone/pin": {
+   "post": {
+    "operationId": "new_pin_api_phone_pin_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PhoneOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "New Pin",
+    "tags": [
+     "phone"
+    ]
+   }
+  },
+  "/api/phone/qr.svg": {
+   "get": {
+    "description": "The phone's address as a QR code (the PIN is typed on the phone, never put in the code).",
+    "operationId": "qr_api_phone_qr_svg_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Qr",
+    "tags": [
+     "phone"
+    ]
+   }
+  },
+  "/api/phone/signout": {
+   "post": {
+    "operationId": "sign_out_self_api_phone_signout_post",
+    "responses": {
+     "204": {
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Sign Out Self",
+    "tags": [
+     "phone"
     ]
    }
   },

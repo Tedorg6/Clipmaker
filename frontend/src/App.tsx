@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { api, type SetupStatus } from "./api/client";
-import { Link, usePath } from "./router";
+import { api, type PhoneMe, type SetupStatus } from "./api/client";
+import { Link, navigate, usePath } from "./router";
 import { EmptyState, LinkButton, ScreenErrorBoundary, Spinner, Toasts } from "./ui";
 import Home from "./screens/Home";
 import Library from "./screens/Library";
@@ -11,6 +11,8 @@ import FirstRun from "./screens/FirstRun";
 import ProjectScreen from "./screens/Project";
 import Studio from "./studio/Studio";
 import { ExportQueue, ExportToasts } from "./components/ExportQueue";
+import PairScreen from "./phone/PairScreen";
+import { onPhone, setPhoneMode } from "./phone/mode";
 
 // Development only: the build drops this (import.meta.env.DEV is false there), so users never get it.
 const Styleguide = import.meta.env.DEV ? lazy(() => import("./screens/Styleguide")) : null;
@@ -42,16 +44,25 @@ function ConnectionBanner() {
   if (!down) return null;
   return (
     <div role="alert" className="sticky top-14 z-20 border-b border-danger/50 bg-panel px-4 py-3 text-center text-base">
-      <span className="font-semibold">ClipMaker isn't running.</span> Your work is saved. Start ClipMaker again with its start file to carry on.
+      {onPhone() ? (
+        <>
+          <span className="font-semibold">Can't reach ClipMaker.</span> Check that the computer is on, ClipMaker is running and phone access is still turned on.
+        </>
+      ) : (
+        <>
+          <span className="font-semibold">ClipMaker isn't running.</span> Your work is saved. Start ClipMaker again with its start file to carry on.
+        </>
+      )}
     </div>
   );
 }
 
-function TopBar({ path }: { path: string }) {
+function TopBar({ path, onSignOut }: { path: string; onSignOut: () => void }) {
+  const phone = onPhone();
   const links = [
     { href: "/", label: "New", active: path === "/" },
     { href: "/library", label: "Library", active: path.startsWith("/library") || path.startsWith("/project") },
-    { href: "/settings", label: "Settings", active: path.startsWith("/settings") },
+    ...(phone ? [] : [{ href: "/settings", label: "Settings", active: path.startsWith("/settings") }]),
   ];
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bay">
@@ -74,6 +85,11 @@ function TopBar({ path }: { path: string }) {
             {l.active && <span aria-hidden className="absolute inset-x-2.5 bottom-0 h-0.5 rounded-full bg-amber sm:inset-x-3" />}
           </Link>
         ))}
+        {phone && (
+          <button type="button" onClick={onSignOut} className="inline-flex h-14 shrink-0 items-center whitespace-nowrap px-2.5 text-sm font-semibold text-muted hover:text-paper sm:px-3">
+            Sign out
+          </button>
+        )}
       </nav>
     </header>
   );
@@ -83,6 +99,14 @@ function Routes({ path }: { path: string }) {
   let m: RegExpMatchArray | null;
   if (path === "/") return <Home />;
   if (path === "/library") return <Library />;
+  if (path.startsWith("/settings") && onPhone())
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <EmptyState page title="Settings are on your computer." action={<LinkButton href="/">Go to the start page</LinkButton>}>
+          From a phone you can make clips, see results and do simple edits. Change settings in ClipMaker on your computer.
+        </EmptyState>
+      </div>
+    );
   if (path === "/settings") return <Settings />;
   if (path === "/settings/check") return <SetupCheck />;
   if (path === "/settings/about") return <About />;
@@ -107,14 +131,58 @@ export default function App() {
   const [setup, setSetup] = useState<SetupStatus | null>(null);
   const [setupError, setSetupError] = useState(false);
   const [skipped, setSkipped] = useState(false);
-
+  // On a phone (brief section 5.6) the server says so first; until it's paired, only the pairing page shows.
+  const [me, setMe] = useState<PhoneMe | null>(null);
+  const [signedOut, setSignedOut] = useState(false);
   useEffect(() => {
+    api
+      .phoneMe()
+      .catch((): PhoneMe => ({ phone: false, paired: false, name: "", expires_at: null }))
+      .then((m) => {
+        setPhoneMode(m.phone);
+        setMe(m);
+      });
+    const out = () => {
+      setSignedOut(true);
+      setMe((m) => (m && m.phone ? { ...m, paired: false } : m));
+    };
+    window.addEventListener("clipmaker:phone-signed-out", out);
+    return () => window.removeEventListener("clipmaker:phone-signed-out", out);
+  }, []);
+  const ready = me !== null && (!me.phone || me.paired);
+  useEffect(() => {
+    if (ready && path === "/pair") navigate("/", true); // the QR code's address, once the phone is paired
+  }, [ready, path]);
+  useEffect(() => {
+    if (!ready) return;
     api
       .setup()
       .then(setSetup)
       .catch(() => setSetupError(true));
-  }, []);
+  }, [ready]);
 
+  const signOut = () => {
+    void api
+      .signOutPhone()
+      .catch(() => undefined)
+      .then(() => {
+        setSignedOut(false);
+        setMe((m) => (m ? { ...m, paired: false } : m));
+        navigate("/");
+      });
+  };
+
+  if (me && me.phone && !me.paired) {
+    return (
+      <PairScreen
+        signedOut={signedOut}
+        onPaired={(m) => {
+          setSignedOut(false);
+          setMe(m);
+        }}
+      />
+    );
+  }
   if (!setup && !setupError) {
     return (
       <div className="flex min-h-screen items-center justify-center">
@@ -122,7 +190,7 @@ export default function App() {
       </div>
     );
   }
-  const needsSetup = setup && !setup.ready && !skipped && path !== "/settings/check";
+  const needsSetup = setup && !setup.ready && !skipped && path !== "/settings/check" && !onPhone();
   const clip = path.match(/^\/clip\/(\d+)$/);
   if (clip && !needsSetup) {
     // The editor takes the whole window and has its own top bar.
@@ -147,7 +215,7 @@ export default function App() {
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-amber-fill focus:px-4 focus:py-2 focus:text-amber-ink">
         Skip to content
       </a>
-      <TopBar path={path} />
+      <TopBar path={path} onSignOut={signOut} />
       <ConnectionBanner />
       <main id="main" className="pb-24">
         <ScreenErrorBoundary resetKey={path}>

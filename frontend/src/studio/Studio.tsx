@@ -23,6 +23,7 @@ import Preview from "./Preview";
 import type { PreviewEngine } from "./preview/engine";
 import { builtinSounds, useSoundInfo, useStrip, useWave, useWords, wordEdges } from "./sources";
 import { createEditorStore, redo, rememberMode, shownDoc, undo, useEditor, useHistory, type EditorStore } from "./store";
+import { onPhone } from "../phone/mode";
 import Timeline, { TIMELINE_MIN } from "./Timeline";
 import { stickerIndex } from "./assets";
 import { duplicateLayer, isLayer } from "./overlay-ops";
@@ -482,7 +483,7 @@ function StudioBody({ clip, timeline, project, openedAt }: { clip: ClipOut; time
     },
     exportClip: openExport,
     quickPreview: () => document.querySelector<HTMLButtonElement>('button[aria-label^="Quick preview"]')?.click(),
-    setAdvanced: wide ? (on) => {
+    setAdvanced: wide && !onPhone() ? (on) => {
       store.getState().set({ mode: on ? "advanced" : "simple" });
       rememberMode(on ? "advanced" : "simple");
     } : null,
@@ -724,7 +725,7 @@ function StudioBar({
             { label: "Show the tour", onSelect: () => onHelp("tour") },
           ]}
         />
-        {!compact && (
+        {!compact && !onPhone() && (
           <div className="mx-2">
             <Segmented
               label="Editor mode"

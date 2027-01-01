@@ -35,7 +35,8 @@ export default defineConfig({
     command: `uv run python -m tests.e2e_serve "${process.env.CLIPMAKER_E2E_DATA}"`,
     cwd: ROOT,
     url: `http://127.0.0.1:${PORT}/api/setup`,
-    env: { CLIPMAKER_PORT: String(PORT), HF_HUB_DISABLE_XET: "1" },
+    // Phone access binds this second loopback address in the tests (a real phone needs a home network address).
+    env: { CLIPMAKER_PORT: String(PORT), HF_HUB_DISABLE_XET: "1", CLIPMAKER_PHONE_ADDRESS: "127.0.0.2" },
     timeout: 600_000,
     reuseExistingServer: false,
     stdout: "ignore",

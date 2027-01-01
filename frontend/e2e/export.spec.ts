@@ -17,6 +17,8 @@ test("export panel, queue, versions, quick preview, templates, Apply to all and 
   await page.getByRole("link", { name: "Edit" }).first().click();
   await expect(page).toHaveURL(/\/clip\/\d+$/);
   const clipId = Number(page.url().split("/").pop());
+  // Ready: the preview can play (checking only that "Loading the preview" is gone can pass before it first shows).
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeEnabled({ timeout: 60_000 });
   await expect(page.getByText("Loading the preview")).toBeHidden({ timeout: 30_000 });
   const before = await (await request.get(`/api/clips/${clipId}`)).json();
 

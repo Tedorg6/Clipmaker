@@ -15,6 +15,7 @@ import { DataFolder, StartAtLogin, Updates } from "../components/DesktopSettings
 import { BringOver, useBringOver } from "../components/BringOver";
 import WatchFolderSettings from "../components/WatchFolderSettings";
 import AiBudget from "../components/AiBudget";
+import PhoneSettings from "../components/PhoneSettings";
 
 /** Bring-over in Settings: only while the desktop app has no projects of its own. */
 function SettingsBringOver() {
@@ -247,6 +248,14 @@ export default function Settings() {
           <WatchFolderSettings />
         </Group>
 
+        <Group
+          id="phone"
+          title="Use it from your phone"
+          description="Open ClipMaker in your phone's browser at home: see results, make clips from a link, and do simple edits. Settings stay on this computer."
+        >
+          <PhoneSettings />
+        </Group>
+
         <Group title="Brand kit" description="Your colors, fonts and logo. The editor offers them first in every color and font list, and templates, covers and Apply to all use them.">
           <BrandKitSettings />
         </Group>
@@ -393,7 +402,8 @@ export default function Settings() {
           <p className="max-w-prose text-base">
             Everything stays on this computer. ClipMaker only connects to the internet to download the videos you paste, to download its tools and listening model the
             first time (and the offline translation models you choose), to update the downloader when you ask,{isDesktop && " to check GitHub for a new version of the app once a day,"} and, only in AI mode, to send the
-            video's transcript text (not the video) to Anthropic. There is no tracking or analytics.
+            video's transcript text (not the video) to Anthropic. There is no tracking or analytics. If you turn on phone access, your phone reaches ClipMaker over your home network
+            only; ClipMaker is never made reachable from outside your home.
           </p>
           <p className="text-sm text-muted">
             Your data folder: <span className="break-all">{s.data_dir}</span>

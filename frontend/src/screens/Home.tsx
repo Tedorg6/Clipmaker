@@ -8,6 +8,7 @@ import LengthPicker from "../wheel/LengthPicker";
 import { Button, ErrorPanel, Field, Input, Notice, ProgressBar, Skeleton, Spinner, Thumb, toast } from "../ui";
 import { aiEstimate, formatDuration, formatLongDuration, formatMoney, linksIn, looksLikeLink, parseTime } from "../format";
 import { Link, navigate } from "../router";
+import { onPhone } from "../phone/mode";
 
 const LONG_VIDEO = 3 * 3600;
 const VIDEO_EXTENSIONS = ["mp4", "mov", "mkv", "webm", "m4v"];
@@ -68,7 +69,7 @@ export default function Home() {
     touched.current = true;
     setOptions(o);
     const { length, clip_length, count, shape, caption_style } = o;
-    void saveDefaults({ length, clip_length, count, shape, caption_style });
+    if (!onPhone()) void saveDefaults({ length, clip_length, count, shape, caption_style }); // a phone can't change settings
   };
 
   // One request per link: the check while typing and the check when pressing Make clips share it.

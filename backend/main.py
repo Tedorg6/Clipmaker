@@ -25,11 +25,12 @@ from backend.api import assets as assets_api, clips, media, projects, settings, 
 from backend.api import desktop as desktop_api
 from backend.api import exports as exports_api
 from backend.api import post_text as post_text_api
-from backend.api import watermark as watermark_api, translate as translate_api, budget as budget_api
+from backend.api import watermark as watermark_api, translate as translate_api, budget as budget_api, phone as phone_api
 from backend.api import queue as queue_api
 from backend.api import smart as smart_api
 from backend.api import templates as templates_api
-from backend.services import proc, storage
+from backend.services import phone, proc, storage
+from backend.errors import ClipMakerError
 
 log = logging.getLogger("clipmaker")
 
@@ -44,6 +45,15 @@ def create_app(port: Optional[int] = None, extra_hosts: tuple[str, ...] = ()) ->
     @app.middleware("http")
     async def only_this_computer(request: Request, call_next):
         """Refuse requests from other websites (DNS rebinding and cross-site requests)."""
+        if phone.is_phone_listener(request.scope):  # a phone on the home network: its own, stricter rules
+            refused = phone.gate(request)
+            if refused is not None:
+                return refused
+            response = await call_next(request)
+            response.headers["X-Content-Type-Options"] = "nosniff"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["X-Frame-Options"] = "DENY"
+            return response
         if not _host_allowed(request, app):
             return JSONResponse({"detail": "Forbidden host"}, status_code=403)
         origin = request.headers.get("origin")
@@ -76,6 +86,7 @@ def create_app(port: Optional[int] = None, extra_hosts: tuple[str, ...] = ()) ->
     app.include_router(watermark_api.router)
     app.include_router(translate_api.router)
     app.include_router(budget_api.router)
+    app.include_router(phone_api.router)
 
     if config.FONTS_DIR.exists():
         app.mount("/fonts", StaticFiles(directory=config.FONTS_DIR), name="fonts")
@@ -262,11 +273,17 @@ def run() -> None:
         print("  Keep this window open while you use it. Close it to stop ClipMaker.")
         print()
         _when_ready(url, _open_browser)
+    if db.get_setting("phone_access"):  # left on last time (brief section 5.6)
+        try:
+            phone.start(app)
+        except ClipMakerError as exc:
+            log.warning("phone access couldn't start: %s", exc.friendly.message)
     try:
         server.run()
     except KeyboardInterrupt:
         pass  # Ctrl+C: the server already stopped cleanly and passed the key press on; no error to show
     finally:
+        phone.stop()
         try:
             if worker.stdin:
                 worker.stdin.close()  # tells the worker to stop and clean up

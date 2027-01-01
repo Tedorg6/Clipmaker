@@ -2,12 +2,14 @@
 // the back end (/api/desktop), which passes requests on. In the browser version, `desktop` is false.
 import { useEffect, useState } from "react";
 import { api, type DesktopOut } from "./api/client";
+import { onPhone } from "./phone/mode";
 
 let first: Promise<DesktopOut | null> | null = null;
 
 /** Once per page load: enough to know whether this is the desktop app. */
 export function desktopInfo(): Promise<DesktopOut | null> {
-  first ??= api.desktop().catch(() => null);
+  // A phone (brief section 5.6) is never the desktop app, and isn't told about it.
+  first ??= onPhone() ? Promise.resolve(null) : api.desktop().catch(() => null);
   return first;
 }
 
