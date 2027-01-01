@@ -6,9 +6,11 @@ yt-dlp always runs as a separate program so that it can be cancelled, and so tha
 
 from __future__ import annotations
 
+import hashlib
 import ipaddress
 import json
 import os
+import platform
 import re
 import shutil
 import socket
@@ -48,15 +50,55 @@ def _overlay_version() -> str:
 
 def _bundled_version() -> str:
     try:
-        from importlib.metadata import version
+        from yt_dlp.version import __version__
 
-        return version("yt-dlp")
+        return __version__
     except Exception:
         return ""
 
 
+# In the desktop app, "Update downloader" fetches yt-dlp's official standalone program from its GitHub releases
+# (the packaged app has no Python installer to update itself with).
+STANDALONE_DIR = config.TOOLS_DIR / "yt-dlp-app"
+STANDALONE_RELEASE = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/"
+STANDALONE_MAX_BYTES = 300 * 1024**2
+
+
+def standalone_path() -> Path:
+    return STANDALONE_DIR / ("yt-dlp.exe" if os.name == "nt" else "yt-dlp")
+
+
+def _standalone_version() -> str:
+    try:
+        return (STANDALONE_DIR / "version.txt").read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def standalone_active() -> bool:
+    """True in the desktop app when "Update downloader" fetched a copy newer than the one the app came with."""
+    if not config.FROZEN or not standalone_path().is_file():
+        return False
+    return _version_tuple(_standalone_version()) > _version_tuple(_bundled_version())
+
+
+def standalone_asset() -> Optional[str]:
+    """The name of yt-dlp's official download for this computer, if it makes one."""
+    machine = platform.machine().lower()
+    arm = machine in ("arm64", "aarch64")
+    if sys.platform == "win32":
+        return "yt-dlp_arm64.exe" if arm else "yt-dlp.exe"
+    if sys.platform == "darwin":
+        return "yt-dlp_macos"
+    if sys.platform.startswith("linux"):
+        return "yt-dlp_linux_aarch64" if arm else ("yt-dlp_linux" if machine in ("x86_64", "amd64") else None)
+    return None
+
+
 def overlay_active() -> bool:
     """True when "Update downloader" installed a copy newer than the one ClipMaker came with."""
+    if config.FROZEN:
+        return standalone_active()
     if not (config.YTDLP_OVERLAY_DIR / "yt_dlp" / "__init__.py").exists():
         return False
     return _version_tuple(_overlay_version()) > _version_tuple(_bundled_version())
@@ -64,7 +106,9 @@ def overlay_active() -> bool:
 
 def deno_path() -> Optional[str]:
     candidates = []
-    if overlay_active():
+    if config.FROZEN:
+        candidates.append(config.BUNDLED_BIN / _exe("deno"))
+    elif overlay_active():
         candidates.append(config.YTDLP_OVERLAY_DIR / "bin" / _exe("deno"))
     candidates.append(Path(sysconfig.get_path("scripts")) / _exe("deno"))
     candidates.append(Path(sys.executable).parent / _exe("deno"))
@@ -78,7 +122,9 @@ def deno_path() -> Optional[str]:
 def ytdlp_env() -> dict:
     env = dict(os.environ)
     paths = []
-    if overlay_active():
+    if config.FROZEN:
+        paths.append(str(config.BUNDLED_BIN))
+    elif overlay_active():
         env["PYTHONPATH"] = str(config.YTDLP_OVERLAY_DIR) + os.pathsep + env.get("PYTHONPATH", "")
         paths.append(str(config.YTDLP_OVERLAY_DIR / "bin"))
     paths.append(str(Path(sys.executable).parent))
@@ -96,8 +142,12 @@ def ytdlp_env() -> dict:
     return env
 
 
+def _ytdlp_program() -> list[str]:
+    return [str(standalone_path())] if standalone_active() else config.self_command("yt-dlp")
+
+
 def ytdlp_base() -> list[str]:
-    cmd = [sys.executable, "-m", "yt_dlp", "--ignore-config", "--no-warnings", "--no-playlist"]
+    cmd = [*_ytdlp_program(), "--ignore-config", "--no-warnings", "--no-playlist"]
     deno = deno_path()
     if deno:
         cmd += ["--js-runtimes", f"deno:{deno}"]
@@ -106,7 +156,7 @@ def ytdlp_base() -> list[str]:
 
 def ytdlp_version() -> Optional[str]:
     try:
-        res = proc.run([sys.executable, "-m", "yt_dlp", "--version"], env=ytdlp_env(), timeout=60)
+        res = proc.run([*_ytdlp_program(), "--version"], env=ytdlp_env(), timeout=60)
     except (OSError, TimeoutError):
         return None
     return res.stdout.strip() if res.returncode == 0 else None
@@ -138,7 +188,9 @@ def uv_executable() -> Optional[str]:
 
 
 def update_downloader() -> tuple[bool, str]:
-    """Install the newest yt-dlp into data/tools/yt-dlp. Returns (ok, message)."""
+    """Install the newest yt-dlp into data/tools. Returns (ok, message)."""
+    if config.FROZEN:
+        return _update_standalone()
     uv = uv_executable()
     if not uv:
         return False, "The installer (uv) wasn't found. Restart ClipMaker with its start file and try again."
@@ -159,6 +211,56 @@ def update_downloader() -> tuple[bool, str]:
     if not overlay_active():  # nothing newer than the copy ClipMaker came with: don't keep a duplicate
         shutil.rmtree(target, ignore_errors=True)
     version = ytdlp_version() or "unknown"
+    return True, f"The downloader is up to date (version {version})."
+
+
+def _update_standalone() -> tuple[bool, str]:
+    """Fetch yt-dlp's latest official program, check it against the release's published checksums, and keep it
+    if it's newer than the copy that came with the app."""
+    import httpx
+
+    asset = standalone_asset()
+    if not asset:
+        return False, "yt-dlp doesn't make a ready-made download for this kind of computer."
+    staging = STANDALONE_DIR.with_name("yt-dlp-app.new")
+    shutil.rmtree(staging, ignore_errors=True)
+    staging.mkdir(parents=True)
+    target = staging / standalone_path().name
+    try:
+        with httpx.Client(follow_redirects=True, timeout=httpx.Timeout(30.0, read=120.0)) as client:
+            sums = client.get(STANDALONE_RELEASE + "SHA2-256SUMS")
+            sums.raise_for_status()
+            expected = next((line.split()[0].lower() for line in sums.text.splitlines()
+                             if len(line.split()) == 2 and line.split()[1] == asset), None)
+            if not expected or not re.fullmatch(r"[0-9a-f]{64}", expected):
+                raise ValueError("the release doesn't list a checksum for this computer's download")
+            digest, size = hashlib.sha256(), 0
+            with client.stream("GET", STANDALONE_RELEASE + asset) as resp, open(target, "wb") as out:
+                resp.raise_for_status()
+                for chunk in resp.iter_bytes(1 << 20):
+                    size += len(chunk)
+                    if size > STANDALONE_MAX_BYTES:
+                        raise ValueError("the download was far bigger than expected")
+                    digest.update(chunk)
+                    out.write(chunk)
+        if digest.hexdigest() != expected:
+            raise ValueError("the download didn't match yt-dlp's published checksum")
+        target.chmod(0o755)
+        res = proc.run([str(target), "--version"], timeout=120)
+        version = res.stdout.strip() if res.returncode == 0 else ""
+        if not re.fullmatch(r"\d{4}\.\d{1,2}\.\d{1,2}(\.\d+)?", version):
+            raise ValueError("the new downloader didn't start")
+    except (OSError, TimeoutError, ValueError, httpx.HTTPError) as exc:
+        shutil.rmtree(staging, ignore_errors=True)
+        reason = str(exc) if isinstance(exc, ValueError) else "check your internet connection"
+        return False, f"The update didn't finish: {reason}."
+    if _version_tuple(version) <= _version_tuple(_bundled_version()):
+        shutil.rmtree(staging, ignore_errors=True)
+        shutil.rmtree(STANDALONE_DIR, ignore_errors=True)
+        return True, f"The downloader is up to date (version {_bundled_version()})."
+    (staging / "version.txt").write_text(version, encoding="utf-8")
+    shutil.rmtree(STANDALONE_DIR, ignore_errors=True)
+    staging.rename(STANDALONE_DIR)
     return True, f"The downloader is up to date (version {version})."
 
 

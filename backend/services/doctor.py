@@ -49,7 +49,8 @@ def _ffmpeg() -> list[HealthItem]:
             message="No copy of ffmpeg that can add captions was found.",
             fix="ffmpeg", fix_label="Download video tools",
         )]
-    where = {"system": "installed on this computer", "static": "downloaded by ClipMaker", "env": "chosen in settings"}[found.source]
+    where = {"system": "installed on this computer", "static": "downloaded by ClipMaker", "env": "chosen in settings",
+             "bundled": "came with ClipMaker"}[found.source]
     items = [HealthItem(id="ffmpeg", label="Video tools (ffmpeg)", ok=True, message=f"Version {found.version}, {where}")]
     hdr_ok = "zscale" in found.filters and "tonemap" in found.filters
     items.append(HealthItem(

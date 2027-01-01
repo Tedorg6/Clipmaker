@@ -1,0 +1,2402 @@
+[
+ {
+  "name": "adler2",
+  "version": "2.0.1",
+  "license": "0BSD OR MIT OR Apache-2.0",
+  "text": "7158042c314cb2c6"
+ },
+ {
+  "name": "adler32furious",
+  "version": "0.1.3",
+  "license": "MIT OR Apache-2.0",
+  "text": "99aa7c6930a87ba9"
+ },
+ {
+  "name": "aho-corasick",
+  "version": "1.1.5",
+  "license": "Unlicense OR MIT",
+  "text": "071389e778aa8b87"
+ },
+ {
+  "name": "alloc-no-stdlib",
+  "version": "3.0.0",
+  "license": "BSD-3-Clause",
+  "text": "127f64173c949bd9"
+ },
+ {
+  "name": "alloc-stdlib",
+  "version": "0.3.0",
+  "license": "BSD-3-Clause",
+  "text": null
+ },
+ {
+  "name": "anyhow",
+  "version": "1.0.105",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "async-broadcast",
+  "version": "0.7.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "bf1a59436b7aad56"
+ },
+ {
+  "name": "async-channel",
+  "version": "2.5.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "async-executor",
+  "version": "1.14.1",
+  "license": "Apache-2.0 OR MIT",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "async-io",
+  "version": "2.7.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "async-lock",
+  "version": "3.5.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "async-process",
+  "version": "2.6.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "async-recursion",
+  "version": "1.2.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "async-signal",
+  "version": "0.2.15",
+  "license": "Apache-2.0 OR MIT",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "async-task",
+  "version": "4.8.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "async-trait",
+  "version": "0.1.96",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "atk",
+  "version": "0.19.0",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "atk-sys",
+  "version": "0.19.0",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "atomic-waker",
+  "version": "1.1.2",
+  "license": "Apache-2.0 OR MIT",
+  "text": "2c3139f836fd66c1"
+ },
+ {
+  "name": "auto-launch",
+  "version": "0.6.1",
+  "license": "MIT",
+  "text": "9b95bc20716645b4"
+ },
+ {
+  "name": "base64",
+  "version": "0.21.7",
+  "license": "MIT OR Apache-2.0",
+  "text": "2c01800f75d2dc2d"
+ },
+ {
+  "name": "base64",
+  "version": "0.23.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "7fa08c94d0c19be4"
+ },
+ {
+  "name": "bit-set",
+  "version": "0.11.1",
+  "license": "Apache-2.0 OR MIT",
+  "text": "1cf97593659e7baf"
+ },
+ {
+  "name": "bit-vec",
+  "version": "0.10.2",
+  "license": "Apache-2.0 OR MIT",
+  "text": "1cf97593659e7baf"
+ },
+ {
+  "name": "bitflags",
+  "version": "2.13.4",
+  "license": "MIT OR Apache-2.0",
+  "text": "0af5b2cd1c8b711d"
+ },
+ {
+  "name": "block-buffer",
+  "version": "0.12.3",
+  "license": "MIT OR Apache-2.0",
+  "text": "5f585a53d9718146"
+ },
+ {
+  "name": "block2",
+  "version": "0.6.2",
+  "license": "MIT",
+  "text": null
+ },
+ {
+  "name": "blocking",
+  "version": "1.7.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "brotli",
+  "version": "9.1.6",
+  "license": "BSD-3-Clause AND MIT",
+  "text": "dcdca93a20fad0e7"
+ },
+ {
+  "name": "brotli-decompressor",
+  "version": "6.4.2",
+  "license": "BSD-3-Clause/MIT",
+  "text": "127f64173c949bd9"
+ },
+ {
+  "name": "bytemuck",
+  "version": "1.25.2",
+  "license": "Zlib OR Apache-2.0 OR MIT",
+  "text": "647ff49fdaf6637e"
+ },
+ {
+  "name": "byteorder",
+  "version": "1.5.1",
+  "license": "Unlicense OR MIT",
+  "text": "071389e778aa8b87"
+ },
+ {
+  "name": "byteorder-lite",
+  "version": "0.1.0",
+  "license": "Unlicense OR MIT",
+  "text": "62f922d62e068851"
+ },
+ {
+  "name": "bytes",
+  "version": "1.12.2",
+  "license": "MIT",
+  "text": "819999e392ce17d3"
+ },
+ {
+  "name": "cairo-rs",
+  "version": "0.22.11",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "cairo-sys-rs",
+  "version": "0.22.9",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "camino",
+  "version": "1.2.6",
+  "license": "MIT OR Apache-2.0",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "cargo-platform",
+  "version": "0.3.5",
+  "license": "MIT OR Apache-2.0",
+  "text": "bc0505dbd6fa429b"
+ },
+ {
+  "name": "cargo_metadata",
+  "version": "0.23.1",
+  "license": "MIT",
+  "text": "e74f5350cf3efbcc"
+ },
+ {
+  "name": "cfb",
+  "version": "0.14.0",
+  "license": "MIT",
+  "text": "bae385608d3209e2"
+ },
+ {
+  "name": "cfg-if",
+  "version": "1.0.5",
+  "license": "MIT OR Apache-2.0",
+  "text": "e3000273e7ca85ff"
+ },
+ {
+  "name": "concurrent-queue",
+  "version": "2.5.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "const-oid",
+  "version": "0.10.3",
+  "license": "Apache-2.0 OR MIT",
+  "text": "7c9f7522e42c091b"
+ },
+ {
+  "name": "constant_time_eq",
+  "version": "0.6.2",
+  "license": "CC0-1.0 OR MIT-0 OR Apache-2.0",
+  "text": "4331c9b7c2424a96"
+ },
+ {
+  "name": "cookie",
+  "version": "0.18.4",
+  "license": "MIT OR Apache-2.0",
+  "text": "11e0d8e98f5e6882"
+ },
+ {
+  "name": "core-foundation",
+  "version": "0.10.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "c8776212f1854fb6"
+ },
+ {
+  "name": "core-foundation-sys",
+  "version": "0.8.7",
+  "license": "MIT OR Apache-2.0",
+  "text": "c8776212f1854fb6"
+ },
+ {
+  "name": "cpufeatures",
+  "version": "0.3.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "7c9f7522e42c091b"
+ },
+ {
+  "name": "crc32fast",
+  "version": "1.5.6",
+  "license": "MIT OR Apache-2.0",
+  "text": "a7936cdf668a5a15"
+ },
+ {
+  "name": "crossbeam-channel",
+  "version": "0.5.17",
+  "license": "MIT OR Apache-2.0",
+  "text": "44905fb910e060ef"
+ },
+ {
+  "name": "crossbeam-utils",
+  "version": "0.8.23",
+  "license": "MIT OR Apache-2.0",
+  "text": "a0eef2e231374eca"
+ },
+ {
+  "name": "crypto-common",
+  "version": "0.2.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "da15f2b33d0fc823"
+ },
+ {
+  "name": "cssparser",
+  "version": "0.38.0",
+  "license": "MPL-2.0",
+  "text": "b1b716f5de17a18a"
+ },
+ {
+  "name": "cssparser-macros",
+  "version": "0.7.1",
+  "license": "MPL-2.0",
+  "text": "b1b716f5de17a18a"
+ },
+ {
+  "name": "ctor",
+  "version": "1.0.15",
+  "license": "Apache-2.0 OR MIT",
+  "text": "4506024fa1fbc08d"
+ },
+ {
+  "name": "darling",
+  "version": "0.24.1",
+  "license": "MIT",
+  "text": "36bec25a19a9d7f5"
+ },
+ {
+  "name": "darling_core",
+  "version": "0.24.1",
+  "license": "MIT",
+  "text": "36bec25a19a9d7f5"
+ },
+ {
+  "name": "darling_macro",
+  "version": "0.24.1",
+  "license": "MIT",
+  "text": "36bec25a19a9d7f5"
+ },
+ {
+  "name": "dbus",
+  "version": "0.9.12",
+  "license": "Apache-2.0/MIT",
+  "text": "8446539f83243be3"
+ },
+ {
+  "name": "deranged",
+  "version": "0.5.9",
+  "license": "MIT OR Apache-2.0",
+  "text": "95161d900bc821ef"
+ },
+ {
+  "name": "derive_more",
+  "version": "2.1.1",
+  "license": "MIT",
+  "text": "93624aa7bc2f5dbe"
+ },
+ {
+  "name": "derive_more-impl",
+  "version": "2.1.1",
+  "license": "MIT",
+  "text": "93624aa7bc2f5dbe"
+ },
+ {
+  "name": "digest",
+  "version": "0.11.3",
+  "license": "MIT OR Apache-2.0",
+  "text": "32de76048df64f94"
+ },
+ {
+  "name": "dirs",
+  "version": "6.0.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "8c7f6689f4c8355d"
+ },
+ {
+  "name": "dirs",
+  "version": "7.0.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "8c7f6689f4c8355d"
+ },
+ {
+  "name": "dirs-sys",
+  "version": "0.5.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "8c7f6689f4c8355d"
+ },
+ {
+  "name": "dispatch2",
+  "version": "0.3.1",
+  "license": "Zlib OR Apache-2.0 OR MIT",
+  "text": null
+ },
+ {
+  "name": "displaydoc",
+  "version": "0.2.7",
+  "license": "MIT OR Apache-2.0",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "dlopen2",
+  "version": "0.8.2",
+  "license": "MIT",
+  "text": null
+ },
+ {
+  "name": "dlopen2_derive",
+  "version": "0.4.3",
+  "license": "MIT",
+  "text": null
+ },
+ {
+  "name": "dom_query",
+  "version": "0.30.1",
+  "license": "MIT",
+  "text": "ecc12e5cb4c4388e"
+ },
+ {
+  "name": "dpi",
+  "version": "0.1.2",
+  "license": "Apache-2.0 AND MIT",
+  "text": "2ef33159233bc62e"
+ },
+ {
+  "name": "dtoa",
+  "version": "1.0.11",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "dtoa-short",
+  "version": "0.3.5",
+  "license": "MPL-2.0",
+  "text": "12a5f50d8d529279"
+ },
+ {
+  "name": "dunce",
+  "version": "1.0.5",
+  "license": "CC0-1.0 OR MIT-0 OR Apache-2.0",
+  "text": "b8ec51dbb619e1bc"
+ },
+ {
+  "name": "dyn-clone",
+  "version": "1.0.20",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "embed_plist",
+  "version": "1.2.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "cccf5bf74a1cb291"
+ },
+ {
+  "name": "endi",
+  "version": "1.1.1",
+  "license": "MIT",
+  "text": "e74f5350cf3efbcc"
+ },
+ {
+  "name": "enumflags2",
+  "version": "0.7.12",
+  "license": "MIT OR Apache-2.0",
+  "text": "f6464996b7db7cf4"
+ },
+ {
+  "name": "enumflags2_derive",
+  "version": "0.7.12",
+  "license": "MIT OR Apache-2.0",
+  "text": "d87bb6df524da47e"
+ },
+ {
+  "name": "equivalent",
+  "version": "1.0.3",
+  "license": "Apache-2.0 OR MIT",
+  "text": "6232ca6ec82cf8a4"
+ },
+ {
+  "name": "erased-serde",
+  "version": "0.4.12",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "errno",
+  "version": "0.3.15",
+  "license": "MIT OR Apache-2.0",
+  "text": "318089c43764ea49"
+ },
+ {
+  "name": "event-listener",
+  "version": "5.4.2",
+  "license": "Apache-2.0 OR MIT",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "event-listener-strategy",
+  "version": "0.5.4",
+  "license": "Apache-2.0 OR MIT",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "fastrand",
+  "version": "2.5.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "fdeflate",
+  "version": "0.3.7",
+  "license": "MIT OR Apache-2.0",
+  "text": "a55c7dfa8e06e2aa"
+ },
+ {
+  "name": "field-offset",
+  "version": "0.3.8",
+  "license": "MIT OR Apache-2.0",
+  "text": "2448d93be4ee30d2"
+ },
+ {
+  "name": "filetime",
+  "version": "0.2.30",
+  "license": "MIT/Apache-2.0",
+  "text": "e3000273e7ca85ff"
+ },
+ {
+  "name": "flate2",
+  "version": "1.2.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "bc6a06afe1417b47"
+ },
+ {
+  "name": "fnv",
+  "version": "1.0.7",
+  "license": "Apache-2.0 / MIT",
+  "text": "e0c4697726700b33"
+ },
+ {
+  "name": "foldhash",
+  "version": "0.2.0",
+  "license": "Zlib",
+  "text": "612dd8e7e099635c"
+ },
+ {
+  "name": "form_urlencoded",
+  "version": "1.2.3",
+  "license": "MIT OR Apache-2.0",
+  "text": "e91ca504dc51a7c1"
+ },
+ {
+  "name": "futures-channel",
+  "version": "0.3.34",
+  "license": "MIT OR Apache-2.0",
+  "text": "20275cce31473bf3"
+ },
+ {
+  "name": "futures-core",
+  "version": "0.3.34",
+  "license": "MIT OR Apache-2.0",
+  "text": "20275cce31473bf3"
+ },
+ {
+  "name": "futures-executor",
+  "version": "0.3.34",
+  "license": "MIT OR Apache-2.0",
+  "text": "20275cce31473bf3"
+ },
+ {
+  "name": "futures-io",
+  "version": "0.3.34",
+  "license": "MIT OR Apache-2.0",
+  "text": "20275cce31473bf3"
+ },
+ {
+  "name": "futures-lite",
+  "version": "2.7.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "2c3139f836fd66c1"
+ },
+ {
+  "name": "futures-macro",
+  "version": "0.3.34",
+  "license": "MIT OR Apache-2.0",
+  "text": "20275cce31473bf3"
+ },
+ {
+  "name": "futures-sink",
+  "version": "0.3.34",
+  "license": "MIT OR Apache-2.0",
+  "text": "20275cce31473bf3"
+ },
+ {
+  "name": "futures-task",
+  "version": "0.3.34",
+  "license": "MIT OR Apache-2.0",
+  "text": "20275cce31473bf3"
+ },
+ {
+  "name": "futures-util",
+  "version": "0.3.34",
+  "license": "MIT OR Apache-2.0",
+  "text": "20275cce31473bf3"
+ },
+ {
+  "name": "gdk",
+  "version": "0.19.0",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "gdk-pixbuf",
+  "version": "0.22.11",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "gdk-pixbuf-sys",
+  "version": "0.22.9",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "gdk-sys",
+  "version": "0.19.0",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "gdkwayland-sys",
+  "version": "0.19.0",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "gdkx11",
+  "version": "0.19.0",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "gdkx11-sys",
+  "version": "0.19.0",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "getrandom",
+  "version": "0.2.17",
+  "license": "MIT OR Apache-2.0",
+  "text": "13c589d4d93628ba"
+ },
+ {
+  "name": "getrandom",
+  "version": "0.3.4",
+  "license": "MIT OR Apache-2.0",
+  "text": "48285305ecdddff3"
+ },
+ {
+  "name": "getrandom",
+  "version": "0.4.4",
+  "license": "MIT OR Apache-2.0",
+  "text": "268263244c0e9460"
+ },
+ {
+  "name": "gio",
+  "version": "0.22.11",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "gio-sys",
+  "version": "0.22.11",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "glib",
+  "version": "0.22.11",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "glib-macros",
+  "version": "0.22.11",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "glib-sys",
+  "version": "0.22.11",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "glob",
+  "version": "0.3.4",
+  "license": "MIT OR Apache-2.0",
+  "text": "0af5b2cd1c8b711d"
+ },
+ {
+  "name": "gobject-sys",
+  "version": "0.22.9",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "gtk",
+  "version": "0.19.0",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "gtk-sys",
+  "version": "0.19.0",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "gtk3-macros",
+  "version": "0.19.0",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "hashbrown",
+  "version": "0.12.3",
+  "license": "MIT OR Apache-2.0",
+  "text": "2462ced6f37ac6b5"
+ },
+ {
+  "name": "hashbrown",
+  "version": "0.17.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "2462ced6f37ac6b5"
+ },
+ {
+  "name": "heck",
+  "version": "0.5.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "cef81f7475249e69"
+ },
+ {
+  "name": "hex",
+  "version": "0.4.3",
+  "license": "MIT OR Apache-2.0",
+  "text": "0946fd9a66324fcf"
+ },
+ {
+  "name": "html5ever",
+  "version": "0.40.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "27ed7b7053cedb91"
+ },
+ {
+  "name": "http",
+  "version": "1.6.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "a58cec7fa0e028ea"
+ },
+ {
+  "name": "http-body",
+  "version": "1.1.0",
+  "license": "MIT",
+  "text": "14a1da7105ad67d2"
+ },
+ {
+  "name": "http-body-util",
+  "version": "0.1.5",
+  "license": "MIT",
+  "text": "14a1da7105ad67d2"
+ },
+ {
+  "name": "httparse",
+  "version": "1.10.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "d44873603ec4a01c"
+ },
+ {
+  "name": "hybrid-array",
+  "version": "0.4.16",
+  "license": "MIT OR Apache-2.0",
+  "text": "7b31ca3ef2e13b5b"
+ },
+ {
+  "name": "hyper",
+  "version": "1.13.1",
+  "license": "MIT",
+  "text": "b8985073bc12f4ad"
+ },
+ {
+  "name": "hyper-rustls",
+  "version": "0.27.11",
+  "license": "Apache-2.0 OR ISC OR MIT",
+  "text": "48757c15589622c1"
+ },
+ {
+  "name": "hyper-util",
+  "version": "0.1.23",
+  "license": "MIT",
+  "text": "e3a997e37b27d27f"
+ },
+ {
+  "name": "ico",
+  "version": "0.6.0",
+  "license": "MIT",
+  "text": "d2143529f4700ccd"
+ },
+ {
+  "name": "icu_collections",
+  "version": "2.4.0",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "icu_locale_core",
+  "version": "2.4.0",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "icu_normalizer",
+  "version": "2.4.0",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "icu_normalizer_data",
+  "version": "2.4.0",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "icu_properties",
+  "version": "2.4.0",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "icu_properties_data",
+  "version": "2.4.0",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "icu_provider",
+  "version": "2.4.0",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "ident_case",
+  "version": "1.0.1",
+  "license": "MIT/Apache-2.0",
+  "text": "4a3c7f6df771b23d"
+ },
+ {
+  "name": "idna",
+  "version": "1.1.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "37fd94e35250738d"
+ },
+ {
+  "name": "idna_adapter",
+  "version": "1.2.2",
+  "license": "Apache-2.0 OR MIT",
+  "text": "ecd31eb0cea8127b"
+ },
+ {
+  "name": "image",
+  "version": "0.25.10",
+  "license": "MIT OR Apache-2.0",
+  "text": "a55c7dfa8e06e2aa"
+ },
+ {
+  "name": "indexmap",
+  "version": "1.9.3",
+  "license": "Apache-2.0 OR MIT",
+  "text": "51e0c98ebb9c2274"
+ },
+ {
+  "name": "indexmap",
+  "version": "2.15.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "51e0c98ebb9c2274"
+ },
+ {
+  "name": "infer",
+  "version": "0.22.0",
+  "license": "MIT",
+  "text": "238e7b78a3231302"
+ },
+ {
+  "name": "ipnet",
+  "version": "2.12.3",
+  "license": "MIT OR Apache-2.0",
+  "text": "cc8ddd245a40becc"
+ },
+ {
+  "name": "is-docker",
+  "version": "0.2.0",
+  "license": "MIT",
+  "text": "5a74450d135a59b5"
+ },
+ {
+  "name": "is-wsl",
+  "version": "0.4.0",
+  "license": "MIT",
+  "text": "5a74450d135a59b5"
+ },
+ {
+  "name": "itoa",
+  "version": "1.0.19",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "javascriptcore-rs",
+  "version": "2.1.0",
+  "license": "MIT",
+  "text": "ad6f02a5e7b5362e"
+ },
+ {
+  "name": "javascriptcore-rs-sys",
+  "version": "2.1.0",
+  "license": "MIT",
+  "text": "0b2871ecf0c6db13"
+ },
+ {
+  "name": "json-patch",
+  "version": "5.0.0",
+  "license": "MIT/Apache-2.0",
+  "text": "6bb7ea06afeaadc7"
+ },
+ {
+  "name": "jsonptr",
+  "version": "0.8.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "fc1ad5bf00fa6616"
+ },
+ {
+  "name": "keyboard-types",
+  "version": "0.8.3",
+  "license": "MIT OR Apache-2.0",
+  "text": "1b19faca4e91b632"
+ },
+ {
+  "name": "libappindicator",
+  "version": "0.10.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "fd0f95d6111c744c"
+ },
+ {
+  "name": "libappindicator-sys",
+  "version": "0.10.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": null
+ },
+ {
+  "name": "libc",
+  "version": "0.2.192",
+  "license": "MIT OR Apache-2.0",
+  "text": "4bb6d28766b60166"
+ },
+ {
+  "name": "libdbus-sys",
+  "version": "0.2.7",
+  "license": "Apache-2.0/MIT",
+  "text": "8446539f83243be3"
+ },
+ {
+  "name": "libloading",
+  "version": "0.9.1",
+  "license": "ISC",
+  "text": "606cfee593531861"
+ },
+ {
+  "name": "linux-raw-sys",
+  "version": "0.12.1",
+  "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
+  "text": "c30a8cfab3923289"
+ },
+ {
+  "name": "litemap",
+  "version": "0.8.3",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "lock_api",
+  "version": "0.4.14",
+  "license": "MIT OR Apache-2.0",
+  "text": "7efb2ce56bec862d"
+ },
+ {
+  "name": "log",
+  "version": "0.4.35",
+  "license": "MIT OR Apache-2.0",
+  "text": "0af5b2cd1c8b711d"
+ },
+ {
+  "name": "mac-notification-sys",
+  "version": "0.6.16",
+  "license": "MIT/Apache-2.0",
+  "text": null
+ },
+ {
+  "name": "markup5ever",
+  "version": "0.40.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "27ed7b7053cedb91"
+ },
+ {
+  "name": "memchr",
+  "version": "2.8.4",
+  "license": "Unlicense OR MIT",
+  "text": "071389e778aa8b87"
+ },
+ {
+  "name": "memoffset",
+  "version": "0.9.1",
+  "license": "MIT",
+  "text": "59e6d4c209dd269d"
+ },
+ {
+  "name": "mime",
+  "version": "0.3.18",
+  "license": "MIT OR Apache-2.0",
+  "text": "d75b3b680c6189c3"
+ },
+ {
+  "name": "minisign-verify",
+  "version": "0.3.2",
+  "license": "MIT",
+  "text": "9b9e22859e8fecf8"
+ },
+ {
+  "name": "miniz_oxide",
+  "version": "0.8.9",
+  "license": "MIT OR Zlib OR Apache-2.0",
+  "text": "8c25fbbb305415f1"
+ },
+ {
+  "name": "miniz_oxide",
+  "version": "0.9.1",
+  "license": "MIT OR Zlib OR Apache-2.0",
+  "text": "8c25fbbb305415f1"
+ },
+ {
+  "name": "mio",
+  "version": "1.2.6",
+  "license": "MIT",
+  "text": "07abc3fb91144356"
+ },
+ {
+  "name": "moxcms",
+  "version": "0.8.2",
+  "license": "BSD-3-Clause OR Apache-2.0",
+  "text": "23987d9aa7deb875"
+ },
+ {
+  "name": "muda",
+  "version": "0.22.3",
+  "license": "Apache-2.0 OR MIT",
+  "text": "57d96f748964860b"
+ },
+ {
+  "name": "new_debug_unreachable",
+  "version": "1.0.6",
+  "license": "MIT",
+  "text": "3a924774deaf57ef"
+ },
+ {
+  "name": "nix",
+  "version": "0.31.4",
+  "license": "MIT",
+  "text": "e14ad4162b34581c"
+ },
+ {
+  "name": "notify-rust",
+  "version": "4.19.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "1dd7f4b78762d35d"
+ },
+ {
+  "name": "num-conv",
+  "version": "0.2.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "d7f996c5a6e0d581"
+ },
+ {
+  "name": "num-traits",
+  "version": "0.2.19",
+  "license": "MIT OR Apache-2.0",
+  "text": "0af5b2cd1c8b711d"
+ },
+ {
+  "name": "objc2",
+  "version": "0.6.5",
+  "license": "MIT",
+  "text": null
+ },
+ {
+  "name": "objc2-app-kit",
+  "version": "0.3.2",
+  "license": "Zlib OR Apache-2.0 OR MIT",
+  "text": null
+ },
+ {
+  "name": "objc2-core-foundation",
+  "version": "0.3.2",
+  "license": "Zlib OR Apache-2.0 OR MIT",
+  "text": null
+ },
+ {
+  "name": "objc2-core-graphics",
+  "version": "0.3.2",
+  "license": "Zlib OR Apache-2.0 OR MIT",
+  "text": null
+ },
+ {
+  "name": "objc2-core-video",
+  "version": "0.3.2",
+  "license": "Zlib OR Apache-2.0 OR MIT",
+  "text": null
+ },
+ {
+  "name": "objc2-encode",
+  "version": "4.1.0",
+  "license": "MIT",
+  "text": null
+ },
+ {
+  "name": "objc2-exception-helper",
+  "version": "0.1.1",
+  "license": "Zlib OR Apache-2.0 OR MIT",
+  "text": null
+ },
+ {
+  "name": "objc2-foundation",
+  "version": "0.3.2",
+  "license": "MIT",
+  "text": null
+ },
+ {
+  "name": "objc2-io-surface",
+  "version": "0.3.2",
+  "license": "Zlib OR Apache-2.0 OR MIT",
+  "text": null
+ },
+ {
+  "name": "objc2-osa-kit",
+  "version": "0.3.2",
+  "license": "Zlib OR Apache-2.0 OR MIT",
+  "text": null
+ },
+ {
+  "name": "objc2-quartz-core",
+  "version": "0.3.2",
+  "license": "Zlib OR Apache-2.0 OR MIT",
+  "text": null
+ },
+ {
+  "name": "objc2-security",
+  "version": "0.3.2",
+  "license": "Zlib OR Apache-2.0 OR MIT",
+  "text": null
+ },
+ {
+  "name": "objc2-service-management",
+  "version": "0.3.2",
+  "license": "Zlib OR Apache-2.0 OR MIT",
+  "text": null
+ },
+ {
+  "name": "objc2-uniform-type-identifiers",
+  "version": "0.3.2",
+  "license": "Zlib OR Apache-2.0 OR MIT",
+  "text": null
+ },
+ {
+  "name": "objc2-web-kit",
+  "version": "0.3.2",
+  "license": "Zlib OR Apache-2.0 OR MIT",
+  "text": null
+ },
+ {
+  "name": "once_cell",
+  "version": "1.21.4",
+  "license": "MIT OR Apache-2.0",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "open",
+  "version": "5.4.5",
+  "license": "MIT",
+  "text": "b60fbef5a73c9f60"
+ },
+ {
+  "name": "openssl-probe",
+  "version": "0.2.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "e3000273e7ca85ff"
+ },
+ {
+  "name": "option-ext",
+  "version": "0.2.0",
+  "license": "MPL-2.0",
+  "text": "b6bbe9ffe6b8fa11"
+ },
+ {
+  "name": "ordered-stream",
+  "version": "0.2.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "os_info",
+  "version": "3.15.0",
+  "license": "MIT",
+  "text": "cf536a9a1eaa8a89"
+ },
+ {
+  "name": "osakit",
+  "version": "0.3.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "f7df98a6fb4d1a1b"
+ },
+ {
+  "name": "pango",
+  "version": "0.22.9",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "pango-sys",
+  "version": "0.22.11",
+  "license": "MIT",
+  "text": "2663ecd73a7e5c6a"
+ },
+ {
+  "name": "parking",
+  "version": "2.2.1",
+  "license": "Apache-2.0 OR MIT",
+  "text": "ef02d7a99ec795f6"
+ },
+ {
+  "name": "parking_lot",
+  "version": "0.12.5",
+  "license": "MIT OR Apache-2.0",
+  "text": "7efb2ce56bec862d"
+ },
+ {
+  "name": "parking_lot_core",
+  "version": "0.9.12",
+  "license": "MIT OR Apache-2.0",
+  "text": "7efb2ce56bec862d"
+ },
+ {
+  "name": "percent-encoding",
+  "version": "2.3.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "37fd94e35250738d"
+ },
+ {
+  "name": "phf",
+  "version": "0.14.0",
+  "license": "MIT",
+  "text": "5f9a09787ee38a63"
+ },
+ {
+  "name": "phf_generator",
+  "version": "0.14.0",
+  "license": "MIT",
+  "text": "5f9a09787ee38a63"
+ },
+ {
+  "name": "phf_macros",
+  "version": "0.14.0",
+  "license": "MIT",
+  "text": "5f9a09787ee38a63"
+ },
+ {
+  "name": "phf_shared",
+  "version": "0.14.0",
+  "license": "MIT",
+  "text": "5f9a09787ee38a63"
+ },
+ {
+  "name": "pin-project-lite",
+  "version": "0.2.19",
+  "license": "Apache-2.0 OR MIT",
+  "text": "ef6949ec95cfb11a"
+ },
+ {
+  "name": "piper",
+  "version": "0.2.5",
+  "license": "MIT OR Apache-2.0",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "plist",
+  "version": "1.11.1",
+  "license": "MIT",
+  "text": "c6c97a7738e409dd"
+ },
+ {
+  "name": "png",
+  "version": "0.18.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "23ee05996d5a6a3b"
+ },
+ {
+  "name": "polling",
+  "version": "3.12.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "potential_utf",
+  "version": "0.1.6",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "powerfmt",
+  "version": "0.2.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "2946de8ce2816c2e"
+ },
+ {
+  "name": "precomputed-hash",
+  "version": "0.1.1",
+  "license": "MIT",
+  "text": "25908a2ed58da412"
+ },
+ {
+  "name": "proc-macro-crate",
+  "version": "3.5.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "bc0505dbd6fa429b"
+ },
+ {
+  "name": "proc-macro2",
+  "version": "1.0.113",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "pxfm",
+  "version": "0.2.5",
+  "license": "BSD-3-Clause OR Apache-2.0",
+  "text": "23987d9aa7deb875"
+ },
+ {
+  "name": "quick-xml",
+  "version": "0.43.0",
+  "license": "MIT",
+  "text": "7717b7cfcde6dfa8"
+ },
+ {
+  "name": "quote",
+  "version": "1.0.47",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "raw-window-handle",
+  "version": "0.6.2",
+  "license": "MIT OR Apache-2.0 OR Zlib",
+  "text": "20fb226b7dc50bbe"
+ },
+ {
+  "name": "regex",
+  "version": "1.13.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "0af5b2cd1c8b711d"
+ },
+ {
+  "name": "regex-automata",
+  "version": "0.4.19",
+  "license": "MIT OR Apache-2.0",
+  "text": "0af5b2cd1c8b711d"
+ },
+ {
+  "name": "regex-syntax",
+  "version": "0.8.12",
+  "license": "MIT OR Apache-2.0",
+  "text": "0af5b2cd1c8b711d"
+ },
+ {
+  "name": "reqwest",
+  "version": "0.13.6",
+  "license": "MIT OR Apache-2.0",
+  "text": "aa0625ff1a5a44f8"
+ },
+ {
+  "name": "rfd",
+  "version": "0.18.0",
+  "license": "MIT",
+  "text": "e8fabcd249574fd8"
+ },
+ {
+  "name": "ring",
+  "version": "0.17.14",
+  "license": "Apache-2.0 AND ISC",
+  "text": "33714fbd33d38f7b"
+ },
+ {
+  "name": "rustc-hash",
+  "version": "2.1.5",
+  "license": "Apache-2.0 OR MIT",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "rustix",
+  "version": "1.1.7",
+  "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
+  "text": "c30a8cfab3923289"
+ },
+ {
+  "name": "rustls",
+  "version": "0.23.49",
+  "license": "Apache-2.0 OR ISC OR MIT",
+  "text": "48757c15589622c1"
+ },
+ {
+  "name": "rustls-native-certs",
+  "version": "0.8.5",
+  "license": "Apache-2.0 OR ISC OR MIT",
+  "text": "5e8c690605f5f1c5"
+ },
+ {
+  "name": "rustls-pki-types",
+  "version": "1.16.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "ac5d29d37c025f53"
+ },
+ {
+  "name": "rustls-platform-verifier",
+  "version": "0.7.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "75d79327e1b75ca3"
+ },
+ {
+  "name": "rustls-webpki",
+  "version": "0.103.17",
+  "license": "ISC",
+  "text": "a301fd1e56d52431"
+ },
+ {
+  "name": "same-file",
+  "version": "1.0.6",
+  "license": "Unlicense/MIT",
+  "text": "d27bc860cfb78fa3"
+ },
+ {
+  "name": "schemars",
+  "version": "0.8.22",
+  "license": "MIT",
+  "text": "7060a1509615bb11"
+ },
+ {
+  "name": "schemars_derive",
+  "version": "0.8.22",
+  "license": "MIT",
+  "text": "7060a1509615bb11"
+ },
+ {
+  "name": "scopeguard",
+  "version": "1.2.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "91f1141f347f807b"
+ },
+ {
+  "name": "security-framework",
+  "version": "3.7.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "969c54959e93cecc"
+ },
+ {
+  "name": "security-framework-sys",
+  "version": "2.17.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "969c54959e93cecc"
+ },
+ {
+  "name": "selectors",
+  "version": "0.41.0",
+  "license": "MPL-2.0",
+  "text": null
+ },
+ {
+  "name": "semver",
+  "version": "1.0.28",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "serde",
+  "version": "1.0.230",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "serde-untagged",
+  "version": "0.1.9",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "serde_core",
+  "version": "1.0.230",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "serde_derive",
+  "version": "1.0.230",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "serde_derive_internals",
+  "version": "0.29.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "serde_json",
+  "version": "1.0.158",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "serde_repr",
+  "version": "0.1.21",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "serde_spanned",
+  "version": "1.1.3",
+  "license": "MIT OR Apache-2.0",
+  "text": "abbfb5b9898e863f"
+ },
+ {
+  "name": "serde_with",
+  "version": "3.25.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "babd0dd90e900f70"
+ },
+ {
+  "name": "serde_with_macros",
+  "version": "3.25.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "babd0dd90e900f70"
+ },
+ {
+  "name": "serialize-to-javascript",
+  "version": "0.1.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "da110fccbe66005b"
+ },
+ {
+  "name": "serialize-to-javascript-impl",
+  "version": "0.1.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "da110fccbe66005b"
+ },
+ {
+  "name": "servo_arc",
+  "version": "0.5.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "c04335793d53293f"
+ },
+ {
+  "name": "sha2",
+  "version": "0.11.3",
+  "license": "MIT OR Apache-2.0",
+  "text": "26acfb2caaa394d7"
+ },
+ {
+  "name": "signal-hook-registry",
+  "version": "1.4.9",
+  "license": "MIT OR Apache-2.0",
+  "text": "15f6b1d798ede7dd"
+ },
+ {
+  "name": "simd-adler32",
+  "version": "0.3.10",
+  "license": "MIT",
+  "text": "4d21a4c832cd79c4"
+ },
+ {
+  "name": "siphasher",
+  "version": "1.0.6",
+  "license": "MIT OR Apache-2.0",
+  "text": "61dee796cd16b77d"
+ },
+ {
+  "name": "sirocco",
+  "version": "0.4.3",
+  "license": "MIT OR Apache-2.0",
+  "text": "ae365d83ae98778b"
+ },
+ {
+  "name": "slab",
+  "version": "0.4.12",
+  "license": "MIT",
+  "text": "cb8f470287896066"
+ },
+ {
+  "name": "smallvec",
+  "version": "1.16.8",
+  "license": "MIT OR Apache-2.0",
+  "text": "67dbb4aff1386cd9"
+ },
+ {
+  "name": "smappservice-rs",
+  "version": "0.1.3",
+  "license": "MIT",
+  "text": "10e712c193ce1011"
+ },
+ {
+  "name": "socket2",
+  "version": "0.6.7",
+  "license": "MIT OR Apache-2.0",
+  "text": "e3000273e7ca85ff"
+ },
+ {
+  "name": "soup3",
+  "version": "0.9.0",
+  "license": "MIT",
+  "text": "0b2871ecf0c6db13"
+ },
+ {
+  "name": "soup3-sys",
+  "version": "0.9.0",
+  "license": "MIT",
+  "text": "0b2871ecf0c6db13"
+ },
+ {
+  "name": "stable_deref_trait",
+  "version": "1.2.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "4ae6f9a7fb178b66"
+ },
+ {
+  "name": "string_cache",
+  "version": "0.11.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "c8776212f1854fb6"
+ },
+ {
+  "name": "strsim",
+  "version": "0.11.1",
+  "license": "MIT",
+  "text": "142c2d7e23202c4b"
+ },
+ {
+  "name": "subtle",
+  "version": "2.6.1",
+  "license": "BSD-3-Clause",
+  "text": "ebc9e887fd9d1f85"
+ },
+ {
+  "name": "swift-rs",
+  "version": "1.0.9",
+  "license": "MIT OR Apache-2.0",
+  "text": "295b6173993cfa9f"
+ },
+ {
+  "name": "syn",
+  "version": "2.0.119",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "syn",
+  "version": "3.0.15",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "sync_wrapper",
+  "version": "1.0.3",
+  "license": "Apache-2.0",
+  "text": "1cd0ce10c0530326"
+ },
+ {
+  "name": "synstructure",
+  "version": "0.14.0",
+  "license": "MIT",
+  "text": "e36942b1edfa5169"
+ },
+ {
+  "name": "system-configuration",
+  "version": "0.8.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "5c18359685470584"
+ },
+ {
+  "name": "system-configuration-sys",
+  "version": "0.6.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "5c18359685470584"
+ },
+ {
+  "name": "tao",
+  "version": "0.38.1",
+  "license": "Apache-2.0",
+  "text": "6b22e9a4e83f2d72"
+ },
+ {
+  "name": "tar",
+  "version": "0.4.47",
+  "license": "MIT OR Apache-2.0",
+  "text": "690130f16c459d3b"
+ },
+ {
+  "name": "tauri",
+  "version": "2.13.1",
+  "license": "Apache-2.0 OR MIT",
+  "text": "796cfa7f21441a76"
+ },
+ {
+  "name": "tauri-codegen",
+  "version": "2.8.1",
+  "license": "Apache-2.0 OR MIT",
+  "text": "796cfa7f21441a76"
+ },
+ {
+  "name": "tauri-macros",
+  "version": "2.8.1",
+  "license": "Apache-2.0 OR MIT",
+  "text": "796cfa7f21441a76"
+ },
+ {
+  "name": "tauri-plugin-autostart",
+  "version": "2.7.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "ce1502a055d5bc1a"
+ },
+ {
+  "name": "tauri-plugin-dialog",
+  "version": "2.9.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "ce1502a055d5bc1a"
+ },
+ {
+  "name": "tauri-plugin-fs",
+  "version": "2.8.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "ce1502a055d5bc1a"
+ },
+ {
+  "name": "tauri-plugin-opener",
+  "version": "2.7.3",
+  "license": "Apache-2.0 OR MIT",
+  "text": "ce1502a055d5bc1a"
+ },
+ {
+  "name": "tauri-plugin-single-instance",
+  "version": "2.5.5",
+  "license": "Apache-2.0 OR MIT",
+  "text": "2bbaef8bcb6a57b3"
+ },
+ {
+  "name": "tauri-plugin-updater",
+  "version": "2.14.1",
+  "license": "Apache-2.0 OR MIT",
+  "text": "ce1502a055d5bc1a"
+ },
+ {
+  "name": "tauri-runtime",
+  "version": "2.13.1",
+  "license": "Apache-2.0 OR MIT",
+  "text": "796cfa7f21441a76"
+ },
+ {
+  "name": "tauri-runtime-wry",
+  "version": "2.14.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "796cfa7f21441a76"
+ },
+ {
+  "name": "tauri-utils",
+  "version": "2.11.1",
+  "license": "Apache-2.0 OR MIT",
+  "text": "796cfa7f21441a76"
+ },
+ {
+  "name": "tauri-winrt-notification",
+  "version": "0.8.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "dcf275d4fb877530"
+ },
+ {
+  "name": "tempfile",
+  "version": "3.27.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "79c70bd03b27635b"
+ },
+ {
+  "name": "tendril",
+  "version": "0.5.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "f8603890e8b31893"
+ },
+ {
+  "name": "thiserror",
+  "version": "2.0.30",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "thiserror-impl",
+  "version": "2.0.30",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "time",
+  "version": "0.3.55",
+  "license": "MIT OR Apache-2.0",
+  "text": "de680962ffb8eaae"
+ },
+ {
+  "name": "time-core",
+  "version": "0.1.9",
+  "license": "MIT OR Apache-2.0",
+  "text": "de680962ffb8eaae"
+ },
+ {
+  "name": "time-macros",
+  "version": "0.2.32",
+  "license": "MIT OR Apache-2.0",
+  "text": "de680962ffb8eaae"
+ },
+ {
+  "name": "tinystr",
+  "version": "0.8.5",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "tokio",
+  "version": "1.55.1",
+  "license": "MIT",
+  "text": "3d6268eeff01dc2a"
+ },
+ {
+  "name": "tokio-rustls",
+  "version": "0.26.6",
+  "license": "MIT OR Apache-2.0",
+  "text": "fa4324e0738aa7d2"
+ },
+ {
+  "name": "tokio-util",
+  "version": "0.7.20",
+  "license": "MIT",
+  "text": "3d6268eeff01dc2a"
+ },
+ {
+  "name": "toml",
+  "version": "1.2.3+spec-1.1.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "abbfb5b9898e863f"
+ },
+ {
+  "name": "toml_datetime",
+  "version": "1.1.3+spec-1.1.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "abbfb5b9898e863f"
+ },
+ {
+  "name": "toml_edit",
+  "version": "0.25.22+spec-1.1.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "abbfb5b9898e863f"
+ },
+ {
+  "name": "toml_parser",
+  "version": "1.1.7+spec-1.1.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "abbfb5b9898e863f"
+ },
+ {
+  "name": "toml_writer",
+  "version": "1.2.0+spec-1.1.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "abbfb5b9898e863f"
+ },
+ {
+  "name": "tower",
+  "version": "0.5.3",
+  "license": "MIT",
+  "text": "fdbef75c5722a8b7"
+ },
+ {
+  "name": "tower-http",
+  "version": "0.7.1",
+  "license": "MIT",
+  "text": "1c813c8bbaafca20"
+ },
+ {
+  "name": "tower-layer",
+  "version": "0.3.3",
+  "license": "MIT",
+  "text": "fdbef75c5722a8b7"
+ },
+ {
+  "name": "tower-service",
+  "version": "0.3.3",
+  "license": "MIT",
+  "text": "fdbef75c5722a8b7"
+ },
+ {
+  "name": "tracing",
+  "version": "0.1.45",
+  "license": "MIT",
+  "text": "24a71549669aa38c"
+ },
+ {
+  "name": "tracing-attributes",
+  "version": "0.1.32",
+  "license": "MIT",
+  "text": "24a71549669aa38c"
+ },
+ {
+  "name": "tracing-core",
+  "version": "0.1.37",
+  "license": "MIT",
+  "text": "24a71549669aa38c"
+ },
+ {
+  "name": "tray-icon",
+  "version": "0.27.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "391a6c255bc165e4"
+ },
+ {
+  "name": "try-lock",
+  "version": "0.2.5",
+  "license": "MIT",
+  "text": "6368ef12eca7378e"
+ },
+ {
+  "name": "typed-path",
+  "version": "0.13.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "typeid",
+  "version": "1.0.3",
+  "license": "MIT OR Apache-2.0",
+  "text": "3e8cc784b2cdc86d"
+ },
+ {
+  "name": "typenum",
+  "version": "1.20.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "ad29592c5e2de460"
+ },
+ {
+  "name": "unicode-ident",
+  "version": "1.0.27",
+  "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
+  "text": "e868a6f834e374d2"
+ },
+ {
+  "name": "unicode-segmentation",
+  "version": "1.14.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "cef81f7475249e69"
+ },
+ {
+  "name": "untrusted",
+  "version": "0.9.0",
+  "license": "ISC",
+  "text": "cdde5630ef2c9f5f"
+ },
+ {
+  "name": "url",
+  "version": "2.5.9",
+  "license": "MIT OR Apache-2.0",
+  "text": "37fd94e35250738d"
+ },
+ {
+  "name": "urlpattern",
+  "version": "0.6.0",
+  "license": "MIT",
+  "text": "27433d808405f017"
+ },
+ {
+  "name": "utf8_iter",
+  "version": "1.1.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "c9dfb8ffcb9cf871"
+ },
+ {
+  "name": "utf_types",
+  "version": "1.0.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "c9dfb8ffcb9cf871"
+ },
+ {
+  "name": "uuid",
+  "version": "1.30.1",
+  "license": "Apache-2.0 OR MIT",
+  "text": "a5369f4082d4171f"
+ },
+ {
+  "name": "walkdir",
+  "version": "2.5.1",
+  "license": "Unlicense/MIT",
+  "text": "071389e778aa8b87"
+ },
+ {
+  "name": "want",
+  "version": "0.3.2",
+  "license": "MIT",
+  "text": "f617ea098c995163"
+ },
+ {
+  "name": "web-time",
+  "version": "1.1.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "8435cff371fffd3e"
+ },
+ {
+  "name": "web_atoms",
+  "version": "0.3.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "27ed7b7053cedb91"
+ },
+ {
+  "name": "webkit2gtk",
+  "version": "3.1.0",
+  "license": "MIT",
+  "text": "80e547029c34bf5e"
+ },
+ {
+  "name": "webkit2gtk-sys",
+  "version": "3.1.0",
+  "license": "MIT",
+  "text": "eca4957ce80e7b88"
+ },
+ {
+  "name": "webview2-com",
+  "version": "0.39.1",
+  "license": "MIT",
+  "text": null
+ },
+ {
+  "name": "webview2-com-macros",
+  "version": "0.8.1",
+  "license": "MIT",
+  "text": null
+ },
+ {
+  "name": "webview2-com-sys",
+  "version": "0.39.1",
+  "license": "MIT",
+  "text": null
+ },
+ {
+  "name": "winapi-util",
+  "version": "0.1.11",
+  "license": "Unlicense OR MIT",
+  "text": "d27bc860cfb78fa3"
+ },
+ {
+  "name": "window-vibrancy",
+  "version": "0.8.1",
+  "license": "Apache-2.0 OR MIT",
+  "text": "2a0615c9d8114179"
+ },
+ {
+  "name": "windows",
+  "version": "0.62.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-collections",
+  "version": "0.3.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-core",
+  "version": "0.62.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-future",
+  "version": "0.3.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-implement",
+  "version": "0.60.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-interface",
+  "version": "0.59.3",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-link",
+  "version": "0.101.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-link",
+  "version": "0.2.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-numerics",
+  "version": "0.3.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-registry",
+  "version": "0.101.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-registry",
+  "version": "0.6.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-result",
+  "version": "0.101.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-result",
+  "version": "0.4.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-strings",
+  "version": "0.101.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-strings",
+  "version": "0.5.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-sys",
+  "version": "0.101.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-sys",
+  "version": "0.52.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-sys",
+  "version": "0.61.2",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-targets",
+  "version": "0.52.6",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-threading",
+  "version": "0.2.1",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows-version",
+  "version": "0.1.7",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "windows_aarch64_msvc",
+  "version": "0.52.6",
+  "license": "MIT OR Apache-2.0",
+  "text": "9ae489b536aac6a1"
+ },
+ {
+  "name": "winnow",
+  "version": "1.0.5",
+  "license": "MIT",
+  "text": "717ab684131b2525"
+ },
+ {
+  "name": "writeable",
+  "version": "0.6.4",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "wry",
+  "version": "0.58.3",
+  "license": "Apache-2.0 OR MIT",
+  "text": "16ed87c6a921ce31"
+ },
+ {
+  "name": "x11",
+  "version": "2.21.0",
+  "license": "MIT",
+  "text": "e74f5350cf3efbcc"
+ },
+ {
+  "name": "x11-dl",
+  "version": "2.21.0",
+  "license": "MIT",
+  "text": "e74f5350cf3efbcc"
+ },
+ {
+  "name": "xattr",
+  "version": "1.7.0",
+  "license": "MIT OR Apache-2.0",
+  "text": "79c70bd03b27635b"
+ },
+ {
+  "name": "yoke",
+  "version": "0.8.4",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "yoke-derive",
+  "version": "0.8.4",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "zbus",
+  "version": "5.19.3",
+  "license": "MIT",
+  "text": "9016b92fe444a40b"
+ },
+ {
+  "name": "zbus",
+  "version": "6.12.0",
+  "license": "MIT",
+  "text": "9016b92fe444a40b"
+ },
+ {
+  "name": "zbus_macros",
+  "version": "5.19.3",
+  "license": "MIT",
+  "text": "9016b92fe444a40b"
+ },
+ {
+  "name": "zbus_macros",
+  "version": "6.12.0",
+  "license": "MIT",
+  "text": "9016b92fe444a40b"
+ },
+ {
+  "name": "zbus_names",
+  "version": "4.3.5",
+  "license": "MIT",
+  "text": "9016b92fe444a40b"
+ },
+ {
+  "name": "zbus_utils",
+  "version": "6.3.0",
+  "license": "MIT",
+  "text": "9016b92fe444a40b"
+ },
+ {
+  "name": "zcheapstr",
+  "version": "1.4.0",
+  "license": "MIT",
+  "text": "4d193fa8bf39b186"
+ },
+ {
+  "name": "zerofrom",
+  "version": "0.1.8",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "zerofrom-derive",
+  "version": "0.1.8",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "zeroize",
+  "version": "1.9.2",
+  "license": "Apache-2.0 OR MIT",
+  "text": "7a7ca9a07da8c331"
+ },
+ {
+  "name": "zeroize_derive",
+  "version": "1.5.0",
+  "license": "Apache-2.0 OR MIT",
+  "text": "441239e2264657bd"
+ },
+ {
+  "name": "zerotrie",
+  "version": "0.2.5",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "zerovec",
+  "version": "0.11.9",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "zerovec-derive",
+  "version": "0.11.7",
+  "license": "Unicode-3.0",
+  "text": "07b4109bdfa9bf44"
+ },
+ {
+  "name": "zip",
+  "version": "9.10.1",
+  "license": "MIT",
+  "text": "495e47a87c7af75b"
+ },
+ {
+  "name": "zlib-rs",
+  "version": "0.6.10",
+  "license": "Zlib",
+  "text": "24b7089ae647f06c"
+ },
+ {
+  "name": "zmij",
+  "version": "1.0.23",
+  "license": "MIT",
+  "text": "e74f5350cf3efbcc"
+ },
+ {
+  "name": "zocket",
+  "version": "0.3.0",
+  "license": "MIT",
+  "text": "8d697320d11f0fc9"
+ },
+ {
+  "name": "zruntime",
+  "version": "0.3.1",
+  "license": "MIT",
+  "text": "85004440dd339044"
+ },
+ {
+  "name": "zvariant",
+  "version": "5.15.3",
+  "license": "MIT",
+  "text": "9016b92fe444a40b"
+ },
+ {
+  "name": "zvariant_derive",
+  "version": "5.15.1",
+  "license": "MIT",
+  "text": "9016b92fe444a40b"
+ },
+ {
+  "name": "zvariant_utils",
+  "version": "4.2.2",
+  "license": "MIT",
+  "text": "e1c8defd9ef67c76"
+ }
+]

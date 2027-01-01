@@ -1,0 +1,12 @@
+{
+  "name": "clipmaker-desktop",
+  "private": true,
+  "version": "0.3.0",
+  "description": "The ClipMaker desktop app: Tauri around the React interface and the packaged Python back end.",
+  "scripts": {
+    "tauri": "tauri"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2"
+  }
+}

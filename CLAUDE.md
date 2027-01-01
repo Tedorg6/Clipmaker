@@ -17,6 +17,7 @@ cd frontend && npm run test:e2e # browser tests (Playwright) on the real app in 
 cd frontend && npm test         # interface unit tests (vitest): design tokens (no stray hex colors,
                                 # contrast in both themes), wheel physics, timeline math and the editor store
 cd frontend && npm run build    # rebuild the interface; frontend/dist is committed so users never need Node
+uv run --group desktop python desktop/scripts/build_backend.py   # desktop app: see desktop/README.md
 cd frontend && npm run dev      # live-reload UI on :5173 (start the backend with CLIPMAKER_DEV=1);
                                 # http://127.0.0.1:5173/styleguide shows every token and component
 uv run python scripts/gen_openapi.py && (cd frontend && npm run types)   # after changing backend/models.py
@@ -542,8 +543,57 @@ The user said "just go" to every recommended answer, so these are decided:
 
 Milestone 1 survey (2027-01-01): all 347 Python tests, 271 unit tests and tsc pass; before screenshots in
 `docs/screenshots/before-u3/` (desktop 1440x900 and phone 390x844, both themes; axe found nothing). The
-`/styleguide` page exists only in development mode (`npm run dev`), by design. Decisions that wait for the
-user's answers to the brief's section 1 questions are marked "(pending)".
+`/styleguide` page exists only in development mode (`npm run dev`), by design. The user answered "just go" (2027-01-01), so
+every recommendation stands:
+
+- Platforms: YouTube Shorts and Instagram Reels; Facebook Reels built but used only with a Page; TikTok through
+  the Manual post helper (export pack, copy caption, open TikTok's upload page, reminder). No TikTok drafts
+  connector and no paid posting service unless the user asks later; milestone 12 (optional connectors) is skipped,
+  Google Trends only if the user gets alpha access. Instagram account type is checked on connect.
+- Each project has a "mine or I have permission" switch; Autopilot posts only from projects with it on.
+- Niche: not given yet; Trends asks for it ("Tell ClipMaker what your videos are about").
+- Autopilot starts at "Ask first" for two weeks, then offers Autopilot. Approved YouTube posts go public at the
+  planned time (publishAt).
+- AI budget $5 a month, warning at 80%; at the cap AI pauses and free mode takes over.
+- Installers are unsigned; the README explains the one-time "open anyway" steps.
+- Updates: GitHub Releases of this (public) repository. The user makes the updater key on their own computer and
+  stores it in a password manager and as a GitHub Actions secret; it never passes through the session.
+
+### Desktop app (brief section 4, milestone 2)
+
+See `desktop/README.md` for the architecture, the build and the tests. What to keep in mind:
+
+- The back end is a PyInstaller **folder** (`desktop/build/dist/clipmaker-backend`, about 900 MB with ffmpeg,
+  ffprobe and Deno), shipped as the app resource `backend/`. The brief suggested a single file; a single file
+  would unpack hundreds of MB to a temporary folder on every start, so this is a deliberate deviation. For the
+  same reason the shell starts it itself (`src/backend.rs`, std::process) rather than through the shell plugin's
+  sidecar API, which only takes single files; it behaves as a sidecar otherwise.
+  `backend.spec` copies the metadata of every runtime library (walked from pyproject's dependencies, extras
+  included), because some read it at run time and About lists them from it.
+- Shell and back end talk only over `127.0.0.1` with a per-start secret (`CLIPMAKER_SHELL_TOKEN`, header
+  `X-ClipMaker-Shell`): `GET /api/desktop/shell/poll` and `POST /api/desktop/shell/report`. The back end stops
+  when its stdin closes, so it can't outlive the shell. The page gets **no** Tauri IPC (no commands, no
+  capabilities, `withGlobalTauri` off); anything it wants from the shell goes through the back end's command queue.
+  Don't add IPC: remote origins can't use it anyway, and the page must keep browser-level rights only.
+- `notify_when_done` defaults to "not chosen" (`None`): on in the desktop app, off in the browser version.
+- Data folder in desktop mode: `~/.local/share/ClipMaker`, `~/Library/Application Support/ClipMaker`, and on
+  Windows `%LOCALAPPDATA%\io.github.tedorg6.clipmaker` (the per-user installer puts the program itself in
+  `%LOCALAPPDATA%\ClipMaker`). Moves are recorded in `location.json` there.
+- Updates: latest.json on the public repo's latest release, signed with the user's own key (never in the repo or
+  this session). One entry per kind of install (`linux-x86_64-appimage`, `linux-x86_64-deb` (installs with
+  pkexec/sudo), `windows-x86_64-nsis`, `darwin-aarch64-app`), written by `desktop/scripts/make_latest_json.py`
+  with notes from `CHANGELOG.md`. Builds without the key report the updater as "off".
+- Still to come from section 4 in later milestones: tray items pause/resume/next post and the sleep/wake catch-up
+  (milestone 7), offering start at login when Autopilot is turned on (milestone 11), notifications for posts and
+  trend alerts (6, 7, 10), the watch folder (milestone 3).
+- Only Apple-chip Macs get an installer (the CI runner's architecture); Intel Macs use the browser version.
+- The .deb's package name is `clip-maker` (Tauri derives it from the product name and has no setting for it).
+- Linux video: WebKitGTK plays clips through GStreamer. The AppImage bundles it (`bundleMediaFramework`, taking the
+  build machine's plug-ins, so CI installs `gstreamer1.0-plugins-base/-good/-libav`); the .deb depends on those
+  packages. Without them the page process crashed on the first screen with a clip (blank window). Any change
+  to the Linux packaging must keep `test_shell.py` opening the sample project.
+- Under Xvfb with no window manager, GTK counts a window as focused when the pointer is over it, and GTK's hidden
+  leader window is named after the program (`clipmaker`); `test_shell.py` handles both. Don't "fix" the app for them.
 
 ### Platform rules, checked 2027-01-01 (re-check before relying on them)
 
@@ -588,7 +638,7 @@ directly; Tauri's from the tauri-apps/tauri-docs repository. Where the docs disa
   forbid superimposed brand names, logos, watermarks or promotional branding. Draft upload
   (`/v2/post/publish/inbox/video/init/`) needs the app to be approved for `video.upload`; 6 requests/min per
   token; at most 5 unposted drafts per user per 24 h. Sandbox (up to 10 target users) is for testing. So a
-  personal ClipMaker cannot expect approval: the default route is the Manual post helper (pending). Desktop login:
+  personal ClipMaker cannot expect approval: the route is the Manual post helper. Desktop login:
   `localhost`/`127.0.0.1` with a port, wildcard port allowed, http allowed, PKCE S256 with a hex-encoded SHA-256
   challenge (non-standard). Token lifetimes conflict between pages (24 h/365 d vs 2 h/180 d): use `expires_in`
   and `refresh_expires_in` from each response and store the rotated refresh token. Display API `video.list`:

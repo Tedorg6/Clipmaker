@@ -1,0 +1,7 @@
+{
+  "bundle": {
+    "resources": {
+      "../build/dist/clipmaker-backend/": "backend/"
+    }
+  }
+}

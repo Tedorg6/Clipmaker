@@ -1,0 +1,170 @@
+# Builds the desktop app's installers on Windows, macOS and Linux, tests each one, and (when asked) publishes
+# them as a GitHub release that the installed apps update from. Started by hand: Actions tab > Desktop app >
+# Run workflow. Tick "Publish a release" only for a new version (the version in desktop/src-tauri/tauri.conf.json).
+#
+# Updates are signed. Without the signing key in this repository's settings, the installers are built without
+# automatic updates (Settings then says where to get new versions). To turn updates on, see "The updater key" in
+# desktop/README.md: the private key goes in the secret TAURI_SIGNING_PRIVATE_KEY (and its password, if it has one,
+# in TAURI_SIGNING_PRIVATE_KEY_PASSWORD); the public key in the variable TAURI_UPDATER_PUBKEY.
+name: Desktop app
+on:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Publish a release with these installers (installed apps then offer it as an update)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04 # the oldest supported Ubuntu, so the AppImage runs on newer systems too
+            bundles: deb,appimage
+          - os: windows-latest
+            bundles: nsis
+          - os: macos-latest # Apple chips
+            bundles: app,dmg
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    env:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+      TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+      UPDATER_PUBKEY: ${{ vars.TAURI_UPDATER_PUBKEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+
+      - name: Libraries the window and tray need, and tools for testing it (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          # The GStreamer plugins play the clips in the window; the AppImage carries copies of them.
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav \
+            libfuse2 xvfb dbus-x11 xdotool x11-utils dunst imagemagick
+
+      - name: Python
+        run: uv sync --frozen --group desktop
+
+      - name: Interface
+        working-directory: frontend
+        run: npm ci && npm run build
+
+      - name: Back end, with ffmpeg, ffprobe and Deno for this system
+        run: uv run --group desktop python desktop/scripts/build_backend.py
+
+      - name: The back end starts on its own
+        run: uv run --group desktop python desktop/scripts/smoke_backend.py
+
+      - name: Updater settings
+        shell: bash
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ] && [ -n "$UPDATER_PUBKEY" ]; then
+            uv run python -c "import json, os; json.dump({'bundle': {'createUpdaterArtifacts': True}, 'plugins': {'updater': {'pubkey': os.environ['UPDATER_PUBKEY']}}}, open('desktop/ci.conf.json', 'w'))"
+            echo "Automatic updates: on"
+          else
+            echo '{}' > desktop/ci.conf.json
+            echo "::notice::No updater key in this repository's settings, so these installers don't update themselves. See desktop/README.md."
+          fi
+
+      - name: Installers
+        working-directory: desktop
+        shell: bash
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+        run: |
+          npm ci
+          npx tauri build --config src-tauri/tauri.release.conf.json --config ci.conf.json --bundles ${{ matrix.bundles }}
+
+      - name: Collect the installers
+        shell: bash
+        run: |
+          mkdir out
+          B=desktop/src-tauri/target/release/bundle
+          case "$RUNNER_OS" in
+            Linux) cp $B/deb/*.deb $B/appimage/*.AppImage out/; cp $B/deb/*.sig $B/appimage/*.sig out/ 2>/dev/null || true ;;
+            Windows) cp $B/nsis/*.exe out/; cp $B/nsis/*.sig out/ 2>/dev/null || true ;;
+            macOS)
+              cp $B/dmg/*.dmg out/
+              # The update's file is named ClipMaker.app.tar.gz; give it the version and chip, like the others.
+              V=$(python3 -c "import json; print(json.load(open('desktop/src-tauri/tauri.conf.json'))['version'])")
+              if [ -f $B/macos/ClipMaker.app.tar.gz.sig ]; then
+                cp $B/macos/ClipMaker.app.tar.gz out/ClipMaker_${V}_aarch64.app.tar.gz
+                cp $B/macos/ClipMaker.app.tar.gz.sig out/ClipMaker_${V}_aarch64.app.tar.gz.sig
+              fi ;;
+          esac
+          ls -la out
+
+      - name: Install it, open it, start at login, quit (Windows, macOS)
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in
+            Windows) uv run --group desktop python desktop/scripts/smoke_app.py out/*-setup.exe ;;
+            macOS) uv run --group desktop python desktop/scripts/smoke_app.py out/*.dmg ;;
+          esac
+
+      - name: Install it, open it, start at login, quit (Linux, the AppImage and the .deb)
+        if: runner.os == 'Linux'
+        run: |
+          dbus-run-session -- xvfb-run -a uv run --group desktop python desktop/scripts/smoke_app.py out/*.AppImage
+          dbus-run-session -- xvfb-run -a uv run --group desktop python desktop/scripts/smoke_app.py out/*.deb
+
+      - name: Tray, single instance, folder picker, notifications, crash recovery (Linux)
+        if: runner.os == 'Linux'
+        run: uv run --group desktop python desktop/scripts/test_shell.py out/*.AppImage --shots shots
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ runner.os }}
+          path: out/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always() && runner.os == 'Linux'
+        with:
+          name: screenshots-linux
+          path: shots/
+          if-no-files-found: ignore
+
+  release:
+    needs: build
+    if: inputs.release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: installers-*
+          path: artifacts
+          merge-multiple: true
+      - name: Publish the release, with latest.json for the apps' update check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(python3 -c "import json; print(json.load(open('desktop/src-tauri/tauri.conf.json'))['version'])")
+          python3 - "$VERSION" > notes.md <<'PY'
+          import sys; sys.path.insert(0, "desktop/scripts"); from make_latest_json import notes; print(notes(sys.argv[1]))
+          PY
+          set +e
+          python3 desktop/scripts/make_latest_json.py artifacts "$VERSION" "${{ github.repository }}" > latest.json
+          code=$?
+          set -e
+          files=$(ls artifacts/* | grep -v '\.sig$')
+          if [ $code -eq 0 ]; then cat latest.json; files="$files latest.json"
+          elif [ $code -ne 2 ]; then exit $code; fi
+          gh release create "v$VERSION" $files --title "ClipMaker $VERSION" --target "${{ github.sha }}" --notes-file notes.md

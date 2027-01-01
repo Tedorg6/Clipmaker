@@ -22,10 +22,11 @@ from fastapi.staticfiles import StaticFiles
 
 from backend import config, db, logsetup
 from backend.api import assets as assets_api, clips, media, projects, settings, timeline
+from backend.api import desktop as desktop_api
 from backend.api import exports as exports_api
 from backend.api import smart as smart_api
 from backend.api import templates as templates_api
-from backend.services import storage
+from backend.services import proc, storage
 
 log = logging.getLogger("clipmaker")
 
@@ -65,6 +66,7 @@ def create_app(port: Optional[int] = None, extra_hosts: tuple[str, ...] = ()) ->
     app.include_router(smart_api.router)
     app.include_router(exports_api.router)
     app.include_router(templates_api.router)
+    app.include_router(desktop_api.router)
 
     if config.FONTS_DIR.exists():
         app.mount("/fonts", StaticFiles(directory=config.FONTS_DIR), name="fonts")
@@ -148,18 +150,30 @@ def _already_running() -> Optional[int]:
     return None
 
 
-def _open_browser_when_ready(url: str) -> None:
-    def wait_and_open() -> None:
-        for _ in range(100):
+def _when_ready(url: str, then) -> None:
+    def wait() -> None:
+        for _ in range(300):
             try:
                 with urllib.request.urlopen(url + "api/ping", timeout=1):
                     break
             except Exception:
                 time.sleep(0.2)
-        if os.environ.get("CLIPMAKER_NO_BROWSER") != "1":
-            webbrowser.open(url)
+        then()
 
-    threading.Thread(target=wait_and_open, daemon=True).start()
+    threading.Thread(target=wait, daemon=True).start()
+
+
+def _open_browser() -> None:
+    if os.environ.get("CLIPMAKER_NO_BROWSER") != "1":
+        webbrowser.open(_url)
+
+
+def shell_line(kind: str, **info) -> None:
+    """A line for the desktop app, which reads our output: CLIPMAKER-READY {...} or CLIPMAKER-ERROR {...}."""
+    print(f"CLIPMAKER-{kind} {json.dumps(info)}", flush=True)
+
+
+_url = ""
 
 
 def run() -> None:
@@ -167,23 +181,36 @@ def run() -> None:
 
     from backend.api.common import STOPPING
 
+    global _url
+    desktop = config.DESKTOP and bool(os.environ.get("CLIPMAKER_SHELL_TOKEN"))
     config.ensure_dirs()
     logsetup.setup("app")
     existing = _already_running()
     if existing:
         url = f"http://{config.HOST}:{existing}/"
+        if desktop:
+            log.warning("another ClipMaker is using %s (at %s)", config.DATA_DIR, url)
+            shell_line("ERROR", code="already_running", port=existing)
+            sys.exit(3)
         print(f"ClipMaker is already running. Opening {url}")
         if os.environ.get("CLIPMAKER_NO_BROWSER") != "1":
             webbrowser.open(url)
         return
+    from backend.services import datafolder
+
+    datafolder.take_incoming()  # a database brought over from the browser version, waiting for this restart
     db.migrate()
+    if desktop:
+        threading.Thread(target=datafolder.finish_move, name="finish-move", daemon=True).start()
+    else:
+        datafolder.remember_browser_folder()
     if os.environ.get("CLIPMAKER_TEST_LOCAL_LINKS") == "1":
         logging.getLogger("clipmaker").warning("Test setting on: links to this computer are allowed.")
     port = int(os.environ.get("CLIPMAKER_PORT") or 0) or _pick_port()
-    url = f"http://{config.HOST}:{port}/"
+    url = _url = f"http://{config.HOST}:{port}/"
 
     worker = subprocess.Popen(
-        [sys.executable, "-m", "backend.worker"],
+        config.self_command("worker"),
         cwd=str(config.ROOT),
         stdin=subprocess.PIPE,
         env={**os.environ, "PYTHONUNBUFFERED": "1"},
@@ -208,11 +235,24 @@ def run() -> None:
     if hasattr(signal, "SIGHUP"):
         signal.signal(signal.SIGHUP, stop)  # terminal window closed
 
-    print()
-    print(f"  ClipMaker is running at {url}")
-    print("  Keep this window open while you use it. Close it to stop ClipMaker.")
-    print()
-    _open_browser_when_ready(url)
+    if desktop:
+        # The desktop app keeps a pipe to us open while it runs. When it closes (the app quits, or crashes),
+        # stop cleanly, so nothing is left running.
+        pipe = proc.take_stdin()
+
+        def watch_shell() -> None:
+            proc.wait_for_pipe_close(pipe)
+            log.info("the desktop app closed; stopping")
+            stop()
+
+        threading.Thread(target=watch_shell, name="shell-watch", daemon=True).start()
+        _when_ready(url, lambda: shell_line("READY", port=port, url=url, version=config.APP_VERSION))
+    else:
+        print()
+        print(f"  ClipMaker is running at {url}")
+        print("  Keep this window open while you use it. Close it to stop ClipMaker.")
+        print()
+        _when_ready(url, _open_browser)
     try:
         server.run()
     except KeyboardInterrupt:
@@ -231,6 +271,7 @@ def run() -> None:
         except (OSError, ValueError):
             pass
         print("ClipMaker stopped.")
+    proc.exit_now(0)
 
 
 if __name__ == "__main__":

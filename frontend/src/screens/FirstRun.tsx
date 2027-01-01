@@ -1,10 +1,49 @@
 import { Check } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { api, toFriendly, type FriendlyError, type SetupStatus } from "../api/client";
-import { Button, Panel, ErrorPanel, ProgressBar } from "../ui";
+import { api, toFriendly, type BringOverOut, type FriendlyError, type SetupStatus } from "../api/client";
+import { Button, Panel, ErrorPanel, ProgressBar, Spinner } from "../ui";
+import { BringOver, useBringOver } from "../components/BringOver";
+import { useIsDesktop } from "../desktop";
 
-/** First-run screen: downloads the speech model (and ffmpeg / face finder if needed) with progress. */
-export default function FirstRun({
+/** First-run screen. In the desktop app, if the browser version was used before, it first offers to bring its
+ * projects over (which also brings the downloaded models); otherwise it goes straight to the downloads. */
+export default function FirstRun(props: { initial: SetupStatus; onDone: (s: SetupStatus) => void; onSkip: () => void }) {
+  const isDesktop = useIsDesktop();
+  if (isDesktop === null) return <Waiting />;
+  return isDesktop ? <DesktopFirstRun {...props} /> : <Downloads {...props} />;
+}
+
+function Waiting() {
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-16">
+      <Spinner label="Getting ClipMaker ready" />
+    </div>
+  );
+}
+
+function DesktopFirstRun(props: { initial: SetupStatus; onDone: (s: SetupStatus) => void; onSkip: () => void }) {
+  const [status, setStatus] = useBringOver();
+  const [fresh, setFresh] = useState(false);
+  if (!status) return <Waiting />;
+  const offer = status.can_bring_over && (status.folders.length > 0 || status.task);
+  if (!offer || fresh) return <Downloads {...props} />;
+  return <Offer status={status} onChange={setStatus} onStartFresh={() => setFresh(true)} />;
+}
+
+function Offer({ status, onChange, onStartFresh }: { status: BringOverOut; onChange: (b: BringOverOut) => void; onStartFresh: () => void }) {
+  return (
+    <div className="mx-auto max-w-2xl px-4 py-12 sm:px-6 sm:py-16">
+      <h1 className="font-display text-3xl font-semibold sm:text-4xl">Welcome to the ClipMaker app</h1>
+      <p className="mt-3 text-lg text-muted">You've used ClipMaker in the browser on this computer. Bring your projects along, or start with an empty library.</p>
+      <div className="mt-8">
+        <BringOver status={status} onChange={onChange} onStartFresh={status.task?.state === "running" || status.task?.state === "done" ? undefined : onStartFresh} />
+      </div>
+    </div>
+  );
+}
+
+/** Downloads the speech model (and ffmpeg / face finder if needed) with progress. */
+function Downloads({
   initial,
   onDone,
   onSkip,

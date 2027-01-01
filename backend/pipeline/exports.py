@@ -23,7 +23,7 @@ from typing import Callable, Optional
 
 from backend import config, db
 from backend.errors import Cancelled, ClipMakerError, friendly
-from backend.services import ffmpeg, proc, storage
+from backend.services import ffmpeg, notify, proc, storage
 from backend.timeline import compiler
 from backend.timeline.document import OverlayTrack, Shadow, Stroke, TextItem, TextStyle, TimelineDoc, Transform
 
@@ -297,14 +297,33 @@ def run(row: dict) -> None:
     export_id = row["id"]
     try:
         _run(row, cancel_token(export_id))
+        _notify(row, None)
     except Cancelled:
         _close(export_id, "cancelled")
     except ClipMakerError as exc:
         log.warning("export %s failed: %s", export_id, exc)
         _close(export_id, "failed", exc.friendly.model_dump())
+        _notify(row, exc.friendly.model_dump())
     except Exception as exc:
         log.exception("export %s crashed", export_id)
-        _close(export_id, "failed", friendly("render_failed", details="".join(traceback.format_exception(exc))).model_dump())
+        err = friendly("render_failed", details="".join(traceback.format_exception(exc))).model_dump()
+        _close(export_id, "failed", err)
+        _notify(row, err)
+
+
+def _notify(row: dict, error: Optional[dict]) -> None:
+    """Tell the desktop app an export from the editor finished (previews and covers are quick; no need)."""
+    if row["kind"] != "export":
+        return
+    with db.db() as conn:
+        clip = conn.execute("SELECT title FROM clips WHERE id=?", (row["clip_id"],)).fetchone()
+        version = conn.execute("SELECT version FROM exports WHERE id=?", (row["id"],)).fetchone()
+    title = notify.quote(clip["title"] if clip else "your clip")
+    link = f"/clip/{row['clip_id']}"
+    if error is None:
+        notify.add("export_ready", "Export ready", f"{title}, version {version['version'] if version else 1}", link)
+    else:
+        notify.add("failed", "The export didn't finish", f"{title}: {error.get('message') or 'Something went wrong.'}", link)
 
 
 def _close(export_id: int, status: str, error: Optional[dict] = None) -> None:

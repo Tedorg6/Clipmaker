@@ -817,6 +817,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/desktop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Desktop */
+        get: operations["get_desktop_api_desktop_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desktop/autostart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Autostart */
+        put: operations["set_autostart_api_desktop_autostart_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desktop/bring-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bring Over Status */
+        get: operations["bring_over_status_api_desktop_bring_over_get"];
+        put?: never;
+        /** Bring Over */
+        post: operations["bring_over_api_desktop_bring_over_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desktop/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move Data */
+        post: operations["move_data_api_desktop_move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desktop/pick-folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pick Folder */
+        post: operations["pick_folder_api_desktop_pick_folder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desktop/pick-folder/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pick Result */
+        get: operations["pick_result_api_desktop_pick_folder__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desktop/update/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Update */
+        post: operations["check_update_api_desktop_update_check_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/desktop/update/install": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Install Update
+         * @description Restart to update: the desktop app downloads it, checks its signature, then restarts into it.
+         */
+        post: operations["install_update_api_desktop_update_install_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/emoji/{cp}.webp": {
         parameters: {
             query?: never;
@@ -1924,6 +2064,11 @@ export interface components {
              */
             mode: "auto";
         };
+        /** AutostartIn */
+        AutostartIn: {
+            /** Enabled */
+            enabled: boolean;
+        };
         /**
          * Background
          * @description What fills the frame behind a picture that doesn't cover it (Fit layout).
@@ -1991,6 +2136,14 @@ export interface components {
             key: string;
             /** Project Id */
             project_id: number;
+        };
+        /** BringOverOut */
+        BringOverOut: {
+            /** Can Bring Over */
+            can_bring_over: boolean;
+            /** Folders */
+            folders: components["schemas"]["OldFolderOut"][];
+            task: components["schemas"]["TaskOut"] | null;
         };
         /** BuiltinSound */
         BuiltinSound: {
@@ -2659,6 +2812,28 @@ export interface components {
             /** Start */
             start: number;
         };
+        /** DesktopOut */
+        DesktopOut: {
+            /** Autostart */
+            autostart: boolean | null;
+            /** Connected */
+            connected: boolean;
+            /** Data Dir */
+            data_dir: string;
+            /** Default Data Dir */
+            default_data_dir: string;
+            /** Desktop */
+            desktop: boolean;
+            /**
+             * System
+             * @enum {string}
+             */
+            system: "mac" | "windows" | "linux";
+            task: components["schemas"]["TaskOut"] | null;
+            update: components["schemas"]["UpdateOut"];
+            /** Version */
+            version: string;
+        };
         /** DocRequest */
         DocRequest: {
             /** Document */
@@ -2972,6 +3147,11 @@ export interface components {
              * @default false
              */
             use_ai?: boolean;
+        };
+        /** FolderIn */
+        FolderIn: {
+            /** Path */
+            path: string;
         };
         /**
          * FontMetricsOut
@@ -3396,6 +3576,17 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** OldFolderOut */
+        OldFolderOut: {
+            /** In Use */
+            in_use: boolean;
+            /** Path */
+            path: string;
+            /** Projects */
+            projects: number;
+            /** Size Bytes */
+            size_bytes: number;
+        };
         /** OverlayTrack */
         OverlayTrack: {
             /**
@@ -3464,6 +3655,26 @@ export interface components {
              * @default 0.6
              */
             min_length?: number;
+        };
+        /** PickIn */
+        PickIn: {
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "data_folder" | "old_data" | "projects_folder";
+        };
+        /** PickOut */
+        PickOut: {
+            /** Id */
+            id: number;
+        };
+        /** PickResult */
+        PickResult: {
+            /** Done */
+            done: boolean;
+            /** Path */
+            path: string | null;
         };
         /**
          * Pip
@@ -4140,6 +4351,29 @@ export interface components {
             /** Seconds */
             seconds: number;
         };
+        /** TaskOut */
+        TaskOut: {
+            /** Copied Bytes */
+            copied_bytes: number;
+            /** Error */
+            error: string | null;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "bring_over" | "move";
+            /** Source */
+            source: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "running" | "done" | "failed";
+            /** Target */
+            target: string;
+            /** Total Bytes */
+            total_bytes: number;
+        };
         /** TemplateCreate */
         TemplateCreate: {
             /** Clip Id */
@@ -4419,6 +4653,22 @@ export interface components {
             duration: number;
             /** Id */
             id: string;
+        };
+        /** UpdateOut */
+        UpdateOut: {
+            /** Error */
+            error: string | null;
+            /** Notes */
+            notes: string | null;
+            /** Progress */
+            progress: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "idle" | "checking" | "none" | "available" | "downloading" | "installing" | "error" | "off";
+            /** Version */
+            version: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -6188,6 +6438,249 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_desktop_api_desktop_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopOut"];
+                };
+            };
+        };
+    };
+    set_autostart_api_desktop_autostart_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutostartIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    bring_over_status_api_desktop_bring_over_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BringOverOut"];
+                };
+            };
+        };
+    };
+    bring_over_api_desktop_bring_over_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BringOverOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_data_api_desktop_move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pick_folder_api_desktop_pick_folder_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pick_result_api_desktop_pick_folder__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_update_api_desktop_update_check_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopOut"];
+                };
+            };
+        };
+    };
+    install_update_api_desktop_update_install_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopOut"];
                 };
             };
         };

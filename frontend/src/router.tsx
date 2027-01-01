@@ -15,6 +15,16 @@ export function navigate(path: string, replace = false): void {
   window.scrollTo(0, 0);
 }
 
+declare global {
+  interface Window {
+    /** For the desktop app: clicking a notification opens its screen (such as /project/3) without a reload. */
+    clipmakerOpen?: (path: string) => void;
+  }
+}
+window.clipmakerOpen = (path: string) => {
+  if (typeof path === "string" && path.startsWith("/") && !path.startsWith("//")) navigate(path);
+};
+
 window.addEventListener("popstate", () => {
   changedAt = performance.now();
   listeners.forEach((l) => l());

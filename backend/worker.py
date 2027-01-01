@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import logging
 import os
-import sys
 import threading
 import time
 
@@ -20,24 +19,8 @@ log = logging.getLogger("clipmaker.worker")
 stop = threading.Event()
 
 
-def _take_stdin() -> int:
-    """Keep the pipe from the app for ourselves, and give fd 0 an empty input instead.
-
-    Programs we start (ffmpeg, and any a library starts) would otherwise share this pipe. On
-    Windows, while _watch_parent waits on it, a program sharing it hangs as it starts up."""
-    pipe = os.dup(sys.stdin.fileno())  # a private copy; Python doesn't pass it on to children
-    empty = os.open(os.devnull, os.O_RDONLY)
-    os.dup2(empty, 0)  # on Windows this also changes the process's standard input handle
-    os.close(empty)
-    return pipe
-
-
 def _watch_parent(pipe: int) -> None:
-    try:
-        while os.read(pipe, 4096):  # returns b"" when the parent closes the pipe or dies
-            pass
-    except Exception:
-        pass
+    proc.wait_for_pipe_close(pipe)
     log.info("parent gone; stopping")
     stop.set()
     proc.kill_all()
@@ -72,7 +55,7 @@ def main() -> None:
     runner.mark_interrupted()
     exports.resume_interrupted()
     if os.environ.get("CLIPMAKER_WORKER_WATCH_STDIN", "1") == "1":
-        threading.Thread(target=_watch_parent, args=(_take_stdin(),), name="parent-watch", daemon=True).start()
+        threading.Thread(target=_watch_parent, args=(proc.take_stdin(),), name="parent-watch", daemon=True).start()
     lanes = [
         threading.Thread(target=_lane, args=(("process", "more", "refind"),), name="projects", daemon=True),
         threading.Thread(target=_lane, args=(("render",),), name="single-clips", daemon=True),
@@ -92,6 +75,8 @@ def main() -> None:
     except KeyboardInterrupt:
         pass
     proc.kill_all()
+    log.info("worker stopped")
+    proc.exit_now(0)
 
 
 if __name__ == "__main__":

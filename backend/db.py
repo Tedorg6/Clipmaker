@@ -172,10 +172,24 @@ MIGRATIONS: list[str] = [
     ALTER TABLE exports ADD COLUMN started_at REAL;
     CREATE INDEX exports_status ON exports(status, kind);
     """,
+    # 4 starts update 3: notifications for the desktop app (clips ready, failures, exports; later posts and trends).
+    """
+    CREATE TABLE notifications (
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL,                    -- clips_ready | failed | export_ready | ...
+        title TEXT NOT NULL,
+        body TEXT NOT NULL DEFAULT '',
+        link TEXT NOT NULL DEFAULT '/',        -- the screen it opens
+        created_at REAL NOT NULL,
+        shown_at REAL,                         -- when the desktop app took it to show
+        read_at REAL
+    );
+    CREATE INDEX notifications_shown ON notifications(shown_at);
+    """,
 ]
 
 # Before these migrations run on an existing database, a copy is kept next to it under this name.
-BACKUPS = {2: "clipmaker-before-editor.db"}
+BACKUPS = {2: "clipmaker-before-editor.db", 4: "clipmaker-before-update-3.db"}
 
 
 def connect(db_path: Path | None = None) -> sqlite3.Connection:

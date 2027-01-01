@@ -115,6 +115,11 @@ def find_tools(download_static: bool = False, refresh: bool = False) -> Optional
         env_ff, env_fp = os.environ.get("CLIPMAKER_FFMPEG"), os.environ.get("CLIPMAKER_FFPROBE")
         if env_ff and env_fp:
             candidates.append((env_ff, env_fp, "env"))
+        if config.FROZEN:  # the copy that comes with the desktop app
+            suffix = ".exe" if os.name == "nt" else ""
+            b_ff, b_fp = config.BUNDLED_BIN / f"ffmpeg{suffix}", config.BUNDLED_BIN / f"ffprobe{suffix}"
+            if b_ff.is_file() and b_fp.is_file():
+                candidates.append((str(b_ff), str(b_fp), "bundled"))
         if os.environ.get("CLIPMAKER_FORCE_STATIC_FFMPEG") != "1":
             sys_ff, sys_fp = shutil.which("ffmpeg"), shutil.which("ffprobe")
             if sys_ff and sys_fp:

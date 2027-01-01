@@ -7,7 +7,44 @@ out the sound. You can adjust each clip, then download it.
 **Use videos you own or have permission to use.** ClipMaker does not get around copy protection,
 paywalls, logins or private videos.
 
-## Start it
+## Install the desktop app
+
+The easiest way: an app for Windows, macOS (Apple chips) or Linux, with everything it needs inside.
+
+1. Open the [latest release](https://github.com/Tedorg6/clipmaker/releases/latest) and download the file for
+   your computer: `…_x64-setup.exe` for Windows, `….dmg` for a Mac, `….AppImage` (any Linux) or `….deb`
+   (Ubuntu, Debian, Mint) for Linux. On a Mac with an Intel chip, use the browser version below.
+2. Install it:
+   - **Windows:** double-click the file. Windows may say it "protected your PC", because the app isn't signed
+     with a paid certificate: click **More info**, then **Run anyway**. It installs for you only, without
+     asking for an administrator.
+   - **Mac:** open the `.dmg` and drag **ClipMaker** into **Applications**. The first time you open it, macOS
+     says it can't check the app, because it isn't notarized by Apple: click **Done**, then go to **System
+     Settings > Privacy & Security**, scroll down and click **Open Anyway**. (In Terminal,
+     `xattr -dr com.apple.quarantine /Applications/ClipMaker.app` does the same.)
+   - **Linux:** for the AppImage, make it runnable (right-click > Properties > Allow executing, or
+     `chmod +x ClipMaker_*.AppImage`) and double-click it. For the `.deb`, double-click it or run
+     `sudo apt install ./ClipMaker_*.deb` (which also adds the video plug-ins it plays clips with); ClipMaker is
+     then in your app menu.
+3. Open ClipMaker from its icon. The first time, it downloads its listening model (about 490 MB), and if you
+   used the browser version, it offers to bring your projects over.
+
+Closing the window keeps ClipMaker running in the tray (the menu bar on a Mac), so clips and exports carry on;
+its tray icon opens it again or quits it. **Settings > Desktop app** has start when you log in (off unless you
+switch it on), updates and where your data is kept. It looks for a new version when it starts and once a day,
+and installs one only when you click **Restart to update**. On Linux, the tray icon needs a desktop that shows
+tray icons: most do; on GNOME, add the "AppIndicator and KStatusNotifierItem Support" extension.
+
+<img src="docs/screenshots/desktop/first-run-bring-over-light.webp" alt="The first start of the app: bring over your projects from the browser version, choose its folder, or start fresh" width="49%"> <img src="docs/screenshots/desktop/settings-update-ready-light.webp" alt="Settings, Desktop app: start when you log in, a new version ready with Restart to update, and where ClipMaker keeps its data" width="49%">
+
+To remove it: on Windows, **Settings > Apps > ClipMaker > Uninstall**; on a Mac, drag it from Applications to
+the Bin; on Linux, delete the AppImage or run `sudo apt remove clip-maker`. Your projects stay where they are
+(shown in **Settings > Desktop app**) until you delete that folder. `clipmaker --quit` stops a running
+ClipMaker from a terminal or script.
+
+## Or start it in your browser
+
+The browser version needs no installing and works on any computer with Python's helper, uv:
 
 1. Download this folder (green **Code** button > **Download ZIP**) and unzip it.
 2. Double-click the start file: `start.command` on a Mac, `start.bat` on Windows, `start.sh` on Linux.
@@ -155,7 +192,8 @@ ClipMaker explains each problem it knows about, with a button for what to do nex
 
 | Problem | What to do |
 |---|---|
-| Mac won't open `start.command` | **System Settings > Privacy & Security**, click **Open Anyway**, then double-click again. Older Macs: right-click the file, **Open**. |
+| Mac won't open ClipMaker or `start.command` | **System Settings > Privacy & Security**, click **Open Anyway**, then open it again. Older Macs: right-click it, **Open**. |
+| The desktop app says it couldn't start | Click **Try again**. If that doesn't help, **Open the logs folder** on the same page shows why. |
 | Windows "protected your PC" | Click **More info**, then **Run anyway**. |
 | uv didn't install | Check your internet and run the start file again, or install uv from docs.astral.sh/uv. |
 | A link doesn't work | If you're allowed to, get the video file another way and drop it in. |
@@ -163,8 +201,8 @@ ClipMaker explains each problem it knows about, with a button for what to do nex
 | Not enough space | **Library > Free up space**, or delete videos you're done with. |
 | Anything else | **Settings > Open logs folder** has the details (never your API key). |
 
-To update, download the new version and move the `data` folder from the old one into it. To remove
-ClipMaker, delete this folder; your projects are in its `data` folder.
+To update the browser version, download the new version and move the `data` folder from the old one into it.
+To remove it, delete this folder; your projects are in its `data` folder. (The desktop app updates itself.)
 
 ## Thanks
 
@@ -172,5 +210,6 @@ The video fonts are Anton, Archivo Black, Bricolage Grotesque, DM Serif Display,
 Noto Sans (SIL Open Font License) and Permanent Marker (Apache 2.0). The stickers are Noto Emoji
 (Apache 2.0). The Follow, Like and Comment callouts are drawn for ClipMaker (by `scripts/make_callouts.mjs`, with
 Montserrat) and copy no platform's logo. Icons are Lucide (ISC); the face finder is OpenCV's YuNet. The built-in sound effects are
-made by ClipMaker's own code the first time it runs; no music or sounds are downloaded. The full licenses are in
-**Settings > About** and in `backend/assets/licenses`.
+made by ClipMaker's own code the first time it runs; no music or sounds are downloaded. The desktop app is built
+with Tauri and carries Python (packed by PyInstaller), FFmpeg (GPL; its source is at ffmpeg.org) and Deno. The full
+licenses are in **Settings > About** and in `backend/assets/licenses`.

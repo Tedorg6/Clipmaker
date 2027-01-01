@@ -67,6 +67,27 @@ def _popen_kwargs() -> dict:
     return {"start_new_session": True}
 
 
+def take_stdin() -> int:
+    """Keep the pipe from the program that started us for ourselves, and give fd 0 an empty input instead.
+
+    Programs we start (ffmpeg, and any a library starts) would otherwise share this pipe. On
+    Windows, while we wait on it, a program sharing it hangs as it starts up."""
+    pipe = os.dup(sys.stdin.fileno())  # a private copy; Python doesn't pass it on to children
+    empty = os.open(os.devnull, os.O_RDONLY)
+    os.dup2(empty, 0)  # on Windows this also changes the process's standard input handle
+    os.close(empty)
+    return pipe
+
+
+def wait_for_pipe_close(pipe: int) -> None:
+    """Return when the program at the other end of the pipe closes it or goes away."""
+    try:
+        while os.read(pipe, 4096):  # returns b"" when the other end closes the pipe or dies
+            pass
+    except Exception:
+        pass
+
+
 def kill_tree(proc: subprocess.Popen) -> None:
     if proc.poll() is not None:
         return
@@ -96,6 +117,22 @@ def kill_all() -> None:
         procs = list(_active)
     for p in procs:
         kill_tree(p)
+
+
+def exit_now(code: int = 0) -> None:
+    """Leave now, once our own cleanup is done. A normal exit also waits for every library thread pool to finish,
+    and a model download (Hugging Face downloads through one) can take minutes, or sleep through a rate limit,
+    which would keep ClipMaker running after it was asked to stop. Our own threads are all daemons, and work
+    that's cut short is picked up again at the next start (jobs are marked interrupted, downloads resume)."""
+    import logging
+
+    logging.shutdown()
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.flush()
+        except (OSError, ValueError, AttributeError):
+            pass
+    os._exit(code)
 
 
 def run(

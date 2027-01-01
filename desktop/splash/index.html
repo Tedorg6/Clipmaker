@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ClipMaker</title>
+  <link rel="stylesheet" href="splash.css">
+</head>
+<body>
+  <main>
+    <img src="icon.svg" alt="" width="96" height="96">
+    <section id="starting" aria-live="polite">
+      <h1>Starting ClipMaker</h1>
+      <div class="bar" role="progressbar" aria-label="Starting"><span></span></div>
+      <p class="muted" id="slow" hidden>The first start after installing or updating takes a little longer.</p>
+    </section>
+    <section id="installing" hidden aria-live="polite">
+      <h1 id="installing-title">Installing the update</h1>
+      <div class="bar" role="progressbar" aria-label="Installing"><span></span></div>
+      <p class="muted">ClipMaker starts again by itself when it's done. Nothing you made is touched.</p>
+      <p class="muted" id="installing-password" hidden>Your computer may ask for your password first, because this kind of install is system-wide.</p>
+    </section>
+    <section id="problem" hidden aria-live="assertive">
+      <h1 id="problem-title">ClipMaker stopped unexpectedly</h1>
+      <p id="problem-body">It stopped twice in a row, so it wasn't started again. Nothing you made is lost.</p>
+      <div class="buttons">
+        <a class="button primary" href="/do/retry">Try again</a>
+        <a class="button" href="/do/logs">Open the logs folder</a>
+      </div>
+      <p class="muted small" id="problem-hint">If it keeps happening, the logs folder says why: send desktop.log and backend-output.log along with a description of what you were doing.</p>
+    </section>
+  </main>
+  <script src="splash.js"></script>
+</body>
+</html>

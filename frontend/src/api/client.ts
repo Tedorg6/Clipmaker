@@ -52,6 +52,11 @@ export type CaptionLook = S["CaptionLookOut"];
 export type ExportOut = S["ExportOut"];
 export type EstimateOut = S["EstimateOut"];
 export type ExportPreset = NonNullable<S["ExportRequest"]["preset"]>;
+export type DesktopOut = S["DesktopOut"];
+export type DesktopTask = S["TaskOut"];
+export type BringOverOut = S["BringOverOut"];
+export type OldFolderOut = S["OldFolderOut"];
+export type FolderPurpose = S["PickIn"]["purpose"];
 export type ExportQuality = NonNullable<S["ExportRequest"]["quality"]>;
 export type ExportFrameRate = NonNullable<S["ExportRequest"]["fps"]>;
 export type TemplateOut = S["TemplateOut"];
@@ -251,6 +256,15 @@ export const api = {
   startSetup: () => request<SetupStatus>("POST", "/api/setup/start"),
   updateDownloader: () => request<ActionResult>("POST", "/api/tools/update-downloader"),
   openFolder: (which: "logs" | "data" | "projects") => request<ActionResult>("POST", `/api/tools/open-folder/${which}`),
+  desktop: () => request<DesktopOut>("GET", "/api/desktop"),
+  setAutostart: (enabled: boolean) => request<DesktopOut>("PUT", "/api/desktop/autostart", { enabled }),
+  checkUpdate: () => request<DesktopOut>("POST", "/api/desktop/update/check"),
+  installUpdate: () => request<DesktopOut>("POST", "/api/desktop/update/install"),
+  pickFolder: (purpose: FolderPurpose) => request<S["PickOut"]>("POST", "/api/desktop/pick-folder", { purpose }),
+  pickResult: (id: number) => request<S["PickResult"]>("GET", `/api/desktop/pick-folder/${id}`),
+  bringOverStatus: () => request<BringOverOut>("GET", "/api/desktop/bring-over"),
+  bringOver: (path: string) => request<BringOverOut>("POST", "/api/desktop/bring-over", { path }),
+  moveData: (path: string) => request<DesktopOut>("POST", "/api/desktop/move", { path }),
   storage: () => request<StorageOut>("GET", "/api/storage"),
   cleanup: () => request<CleanupResult>("POST", "/api/storage/cleanup", { originals: true, temp: true }),
 };
@@ -292,4 +306,14 @@ export function uploadFile(
   onProgress: (fraction: number) => void,
 ): { promise: Promise<ProjectDetail>; abort: () => void } {
   return send<ProjectDetail>(`/api/projects/upload?filename=${encodeURIComponent(file.name)}&options=${encodeURIComponent(JSON.stringify(options))}`, file, onProgress);
+}
+
+/** In the desktop app: open the system's folder picker and wait for the choice (null if cancelled). */
+export async function chooseFolder(purpose: FolderPurpose): Promise<string | null> {
+  const { id } = await api.pickFolder(purpose);
+  for (;;) {
+    await new Promise((r) => setTimeout(r, 400));
+    const r = await api.pickResult(id);
+    if (r.done) return r.path ?? null;
+  }
 }

@@ -574,6 +574,19 @@
     "title": "AutoLength",
     "type": "object"
    },
+   "AutostartIn": {
+    "properties": {
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "enabled"
+    ],
+    "title": "AutostartIn",
+    "type": "object"
+   },
    "Background": {
     "additionalProperties": false,
     "description": "What fills the frame behind a picture that doesn't cover it (Fit layout).",
@@ -752,6 +765,38 @@
      "key"
     ],
     "title": "BrandUse",
+    "type": "object"
+   },
+   "BringOverOut": {
+    "properties": {
+     "can_bring_over": {
+      "title": "Can Bring Over",
+      "type": "boolean"
+     },
+     "folders": {
+      "items": {
+       "$ref": "#/components/schemas/OldFolderOut"
+      },
+      "title": "Folders",
+      "type": "array"
+     },
+     "task": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TaskOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     }
+    },
+    "required": [
+     "can_bring_over",
+     "folders",
+     "task"
+    ],
+    "title": "BringOverOut",
     "type": "object"
    },
    "BuiltinSound": {
@@ -2347,6 +2392,76 @@
     "title": "CropSegment",
     "type": "object"
    },
+   "DesktopOut": {
+    "properties": {
+     "autostart": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Autostart"
+     },
+     "connected": {
+      "title": "Connected",
+      "type": "boolean"
+     },
+     "data_dir": {
+      "title": "Data Dir",
+      "type": "string"
+     },
+     "default_data_dir": {
+      "title": "Default Data Dir",
+      "type": "string"
+     },
+     "desktop": {
+      "title": "Desktop",
+      "type": "boolean"
+     },
+     "system": {
+      "enum": [
+       "mac",
+       "windows",
+       "linux"
+      ],
+      "title": "System",
+      "type": "string"
+     },
+     "task": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/TaskOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "update": {
+      "$ref": "#/components/schemas/UpdateOut"
+     },
+     "version": {
+      "title": "Version",
+      "type": "string"
+     }
+    },
+    "required": [
+     "desktop",
+     "connected",
+     "version",
+     "system",
+     "autostart",
+     "update",
+     "data_dir",
+     "default_data_dir",
+     "task"
+    ],
+    "title": "DesktopOut",
+    "type": "object"
+   },
    "DocRequest": {
     "properties": {
      "document": {
@@ -3123,6 +3238,21 @@
      "document"
     ],
     "title": "FitRequest",
+    "type": "object"
+   },
+   "FolderIn": {
+    "properties": {
+     "path": {
+      "maxLength": 1000,
+      "minLength": 1,
+      "title": "Path",
+      "type": "string"
+     }
+    },
+    "required": [
+     "path"
+    ],
+    "title": "FolderIn",
     "type": "object"
    },
    "FontMetricsOut": {
@@ -4058,6 +4188,34 @@
     "title": "Notice",
     "type": "object"
    },
+   "OldFolderOut": {
+    "properties": {
+     "in_use": {
+      "title": "In Use",
+      "type": "boolean"
+     },
+     "path": {
+      "title": "Path",
+      "type": "string"
+     },
+     "projects": {
+      "title": "Projects",
+      "type": "integer"
+     },
+     "size_bytes": {
+      "title": "Size Bytes",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "path",
+     "projects",
+     "size_bytes",
+     "in_use"
+    ],
+    "title": "OldFolderOut",
+    "type": "object"
+   },
    "OverlayTrack": {
     "additionalProperties": false,
     "properties": {
@@ -4227,6 +4385,62 @@
      "document"
     ],
     "title": "PausesRequest",
+    "type": "object"
+   },
+   "PickIn": {
+    "properties": {
+     "purpose": {
+      "enum": [
+       "data_folder",
+       "old_data",
+       "projects_folder"
+      ],
+      "title": "Purpose",
+      "type": "string"
+     }
+    },
+    "required": [
+     "purpose"
+    ],
+    "title": "PickIn",
+    "type": "object"
+   },
+   "PickOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "id"
+    ],
+    "title": "PickOut",
+    "type": "object"
+   },
+   "PickResult": {
+    "properties": {
+     "done": {
+      "title": "Done",
+      "type": "boolean"
+     },
+     "path": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Path"
+     }
+    },
+    "required": [
+     "done",
+     "path"
+    ],
+    "title": "PickResult",
     "type": "object"
    },
    "Pip": {
@@ -6009,6 +6223,65 @@
     "title": "TargetLength",
     "type": "object"
    },
+   "TaskOut": {
+    "properties": {
+     "copied_bytes": {
+      "title": "Copied Bytes",
+      "type": "integer"
+     },
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "kind": {
+      "enum": [
+       "bring_over",
+       "move"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "source": {
+      "title": "Source",
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "running",
+       "done",
+       "failed"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "target": {
+      "title": "Target",
+      "type": "string"
+     },
+     "total_bytes": {
+      "title": "Total Bytes",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "kind",
+     "source",
+     "target",
+     "state",
+     "copied_bytes",
+     "total_bytes",
+     "error"
+    ],
+    "title": "TaskOut",
+    "type": "object"
+   },
    "TemplateCreate": {
     "properties": {
      "clip_id": {
@@ -6644,6 +6917,77 @@
     "title": "Transition",
     "type": "object"
    },
+   "UpdateOut": {
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "notes": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Notes"
+     },
+     "progress": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Progress"
+     },
+     "state": {
+      "enum": [
+       "idle",
+       "checking",
+       "none",
+       "available",
+       "downloading",
+       "installing",
+       "error",
+       "off"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "version": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Version"
+     }
+    },
+    "required": [
+     "state",
+     "version",
+     "notes",
+     "progress",
+     "error"
+    ],
+    "title": "UpdateOut",
+    "type": "object"
+   },
    "ValidationError": {
     "properties": {
      "ctx": {
@@ -7071,7 +7415,7 @@
  },
  "info": {
   "title": "ClipMaker",
-  "version": "0.1.0"
+  "version": "0.3.0"
  },
  "openapi": "3.1.0",
  "paths": {
@@ -9352,6 +9696,295 @@
     "summary": "Voice Sample",
     "tags": [
      "timeline"
+    ]
+   }
+  },
+  "/api/desktop": {
+   "get": {
+    "operationId": "get_desktop_api_desktop_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Desktop",
+    "tags": [
+     "desktop"
+    ]
+   }
+  },
+  "/api/desktop/autostart": {
+   "put": {
+    "operationId": "set_autostart_api_desktop_autostart_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/AutostartIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Autostart",
+    "tags": [
+     "desktop"
+    ]
+   }
+  },
+  "/api/desktop/bring-over": {
+   "get": {
+    "operationId": "bring_over_status_api_desktop_bring_over_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BringOverOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Bring Over Status",
+    "tags": [
+     "desktop"
+    ]
+   },
+   "post": {
+    "operationId": "bring_over_api_desktop_bring_over_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FolderIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BringOverOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Bring Over",
+    "tags": [
+     "desktop"
+    ]
+   }
+  },
+  "/api/desktop/move": {
+   "post": {
+    "operationId": "move_data_api_desktop_move_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FolderIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Move Data",
+    "tags": [
+     "desktop"
+    ]
+   }
+  },
+  "/api/desktop/pick-folder": {
+   "post": {
+    "operationId": "pick_folder_api_desktop_pick_folder_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PickIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PickOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pick Folder",
+    "tags": [
+     "desktop"
+    ]
+   }
+  },
+  "/api/desktop/pick-folder/{request_id}": {
+   "get": {
+    "operationId": "pick_result_api_desktop_pick_folder__request_id__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "request_id",
+      "required": true,
+      "schema": {
+       "title": "Request Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PickResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pick Result",
+    "tags": [
+     "desktop"
+    ]
+   }
+  },
+  "/api/desktop/update/check": {
+   "post": {
+    "operationId": "check_update_api_desktop_update_check_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Check Update",
+    "tags": [
+     "desktop"
+    ]
+   }
+  },
+  "/api/desktop/update/install": {
+   "post": {
+    "description": "Restart to update: the desktop app downloads it, checks its signature, then restarts into it.",
+    "operationId": "install_update_api_desktop_update_install_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/DesktopOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Install Update",
+    "tags": [
+     "desktop"
     ]
    }
   },

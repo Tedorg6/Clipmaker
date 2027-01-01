@@ -20,7 +20,7 @@ from backend.errors import Cancelled, ClipMakerError, friendly
 from backend.models import (
     Candidate, ClipOptions, CropPlan, MediaInfo, Signals, Transcript, VideoInfo,
 )
-from backend.services import assets, ffmpeg, proc, storage
+from backend.services import assets, ffmpeg, notify, proc, storage
 
 log = logging.getLogger("clipmaker.runner")
 
@@ -226,6 +226,7 @@ def run_job(job: dict) -> None:
         else:
             raise ValueError(f"unknown job kind {kind}")
         _finish(job, "done")
+        _notify(job, ok=True)
     except Cancelled:
         _finish(job, "cancelled")
         if kind in PROJECT_JOBS:
@@ -237,12 +238,14 @@ def run_job(job: dict) -> None:
         _finish(job, "failed", exc.friendly.model_dump())
         if kind in PROJECT_JOBS:
             _set_project(job["project_id"], status="failed", error=exc.friendly.model_dump())
+        _notify(job, ok=False, error=exc.friendly.model_dump())
     except Exception as exc:  # anything unexpected still becomes a friendly message
         log.exception("job %s crashed", job["id"])
         err = friendly("unexpected", details="".join(traceback.format_exception(exc))).model_dump()
         _finish(job, "failed", err)
         if kind in PROJECT_JOBS:
             _set_project(job["project_id"], status="failed", error=err)
+        _notify(job, ok=False, error=err)
     finally:
         try:
             with db.db() as conn:
@@ -251,6 +254,23 @@ def run_job(job: dict) -> None:
                 storage.clear_temp(storage.project_dir(dict(row)))
         except OSError:
             pass
+
+
+def _notify(job: dict, ok: bool, error: Optional[dict] = None) -> None:
+    """Tell the desktop app when clips are ready or couldn't be made (it shows a notification)."""
+    if job["kind"] not in PROJECT_JOBS:
+        return
+    with db.db() as conn:
+        row = conn.execute("SELECT title FROM projects WHERE id=?", (job["project_id"],)).fetchone()
+        count = conn.execute("SELECT COUNT(*) FROM clips WHERE project_id=? AND status='done'",
+                             (job["project_id"],)).fetchone()[0]
+    title = notify.quote(row["title"] if row else "your video")
+    link = f"/project/{job['project_id']}"
+    if ok:
+        notify.add("clips_ready", "Your clips are ready", f"{count} clip{'' if count == 1 else 's'} from {title}", link)
+    else:
+        reason = (error or {}).get("message") or "Something went wrong."
+        notify.add("failed", "Couldn't make clips", f"{title}: {reason}", link)
 
 
 def _finish(job: dict, status: str, error: Optional[dict] = None) -> None:

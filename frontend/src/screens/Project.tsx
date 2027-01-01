@@ -9,6 +9,7 @@ import { AnchorButton, Button, Panel, Dialog, EmptyState, ErrorPanel, LinkButton
 import { formatDuration, formatEta } from "../format";
 import { useProject } from "../hooks/useProject";
 import { navigate } from "../router";
+import { useIsDesktop } from "../desktop";
 
 const STEPS = ["Getting the video", "Listening to it", "Finding the best moments", "Framing the shots", "Making your clips"];
 
@@ -20,6 +21,7 @@ export default function ProjectScreen({ id }: { id: number }) {
   const { project, error, gone, refresh } = useProject(id);
   const [actionError, setActionError] = useState<FriendlyError | null>(null);
   const notified = useRef(false);
+  const desktop = useIsDesktop();
 
   // Progress in the browser tab title, and an optional notification when finished.
   useEffect(() => {
@@ -31,7 +33,8 @@ export default function ProjectScreen({ id }: { id: number }) {
       api
         .settings()
         .then((s) => {
-          if (s.notify_when_done && "Notification" in window && Notification.permission === "granted") {
+          // The desktop app shows its own notification (the back end sends it), so the page doesn't.
+          if (s.notify_when_done && !desktop && "Notification" in window && Notification.permission === "granted") {
             new Notification("Your clips are ready", { body: project.title });
           }
         })
@@ -41,7 +44,7 @@ export default function ProjectScreen({ id }: { id: number }) {
     return () => {
       document.title = "ClipMaker";
     };
-  }, [project]);
+  }, [project, desktop]);
 
   if (gone) {
     return (

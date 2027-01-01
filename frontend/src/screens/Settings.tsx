@@ -9,6 +9,16 @@ import { formatMoney } from "../format";
 import { Link } from "../router";
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from "../theme";
 import { setWheelSound, tick, wheelSoundOn } from "../wheel/tick";
+import { useDesktop } from "../desktop";
+import { DataFolder, StartAtLogin, Updates } from "../components/DesktopSettings";
+import { BringOver, useBringOver } from "../components/BringOver";
+
+/** Bring-over in Settings: only while the desktop app has no projects of its own. */
+function SettingsBringOver() {
+  const [status, setStatus] = useBringOver();
+  if (!status || !status.can_bring_over) return null;
+  return <BringOver status={status} onChange={setStatus} />;
+}
 
 const LANGUAGES: [string, string][] = [
   ["auto", "Detect automatically"], ["en", "English"], ["es", "Spanish"], ["fr", "French"], ["de", "German"],
@@ -45,6 +55,8 @@ export default function Settings() {
   const [updating, setUpdating] = useState(false);
   const [confirmAi, setConfirmAi] = useState(false);
   const [about, setAbout] = useState<AboutOut | null>(null);
+  const [desk, setDesk] = useDesktop();
+  const isDesktop = Boolean(desk?.desktop);
 
   useEffect(() => {
     api
@@ -272,6 +284,15 @@ export default function Settings() {
           </Field>
         </Group>
 
+        {desk && isDesktop && (
+          <Group title="Desktop app" description="Closing the window keeps ClipMaker running in the tray, so clips and exports carry on. Quit from the tray icon.">
+            <StartAtLogin d={desk} onChange={setDesk} />
+            <Updates d={desk} onChange={setDesk} />
+            <DataFolder d={desk} onChange={setDesk} />
+            <SettingsBringOver />
+          </Group>
+        )}
+
         <Group title="Appearance" description="Dark is easier on the eyes when you edit for a long time. System follows your computer.">
           <Segmented<ThemeChoice>
             label="Theme"
@@ -284,11 +305,15 @@ export default function Settings() {
             ]}
           />
           <Toggle
-            label="Show a notification when clips are ready"
-            hint="Useful when ClipMaker works in the background while you do something else."
+            label={isDesktop ? "Show notifications" : "Show a notification when clips are ready"}
+            hint={
+              isDesktop
+                ? "When clips are ready, an export finishes or something fails, while ClipMaker's window isn't in front. Click one to go there."
+                : "Useful when ClipMaker works in the background while you do something else."
+            }
             checked={s.notify_when_done}
             onChange={async (on) => {
-              if (on && "Notification" in window && Notification.permission === "default") await Notification.requestPermission();
+              if (on && !isDesktop && "Notification" in window && Notification.permission === "default") await Notification.requestPermission();
               void save({ notify_when_done: on });
             }}
           />
@@ -339,8 +364,8 @@ export default function Settings() {
         <Group title="Privacy">
           <p className="max-w-prose text-base">
             Everything stays on this computer. ClipMaker only connects to the internet to download the videos you paste, to download its tools and listening model the
-            first time, to update the downloader when you ask, and, only in AI mode, to send the video's transcript text (not the video) to Anthropic. There is no
-            tracking or analytics.
+            first time, to update the downloader when you ask,{isDesktop && " to check GitHub for a new version of the app once a day,"} and, only in AI mode, to send the
+            video's transcript text (not the video) to Anthropic. There is no tracking or analytics.
           </p>
           <p className="text-sm text-muted">
             Your data folder: <span className="break-all">{s.data_dir}</span>

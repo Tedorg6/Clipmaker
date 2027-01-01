@@ -17,7 +17,7 @@ from backend.models import (
     KeyTestResult, SettingsOut, SettingsUpdate, SetupStatus, StorageOut,
 )
 from backend.pipeline import fetch, select_ai, transcribe
-from backend.services import doctor, ffmpeg, secrets, setup, storage
+from backend.services import doctor, ffmpeg, notify, secrets, setup, storage
 
 router = APIRouter(prefix="/api", tags=["settings"])
 
@@ -44,7 +44,7 @@ def _settings_out() -> SettingsOut:
         keep_originals_days=int(s.get("keep_originals_days") or 0),
         hardware_encoder=bool(s.get("hardware_encoder")),
         default_options=ClipOptions(**(s.get("default_options") or {})),
-        notify_when_done=bool(s.get("notify_when_done")),
+        notify_when_done=notify.wanted(),
         data_dir=str(config.DATA_DIR),
         logs_dir=str(config.LOGS_DIR),
     )

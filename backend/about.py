@@ -5,7 +5,8 @@ Three sources keep the list whole without anyone maintaining it by hand:
 - the parts that come with ClipMaker (fonts, emoji, icons, the face finder) and the ones it downloads the first
   time (the speech models, ffmpeg), listed below with their license files in assets/licenses/;
 - the libraries of the interface, collected from frontend/node_modules by scripts/collect_web_licenses.py;
-- the Python libraries actually installed, read from their own package data.
+- the Python libraries actually installed, read from their own package data;
+- in the desktop app, also the Rust libraries of its window and tray, collected by scripts/collect_desktop_licenses.py.
 """
 from __future__ import annotations
 
@@ -13,7 +14,8 @@ import importlib.metadata as md
 import json
 import re
 import subprocess
-from dataclasses import dataclass
+import sys
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Optional
 
@@ -68,6 +70,43 @@ GROUPS: list[tuple[str, str, list[Part]]] = [
     ]),
 ]
 
+def desktop_group() -> tuple[str, str, list[Part]]:
+    """What the desktop app adds: its own window and tray (in Rust, listed in full below), the Python that runs
+    ClipMaker inside it, and the tools it carries instead of downloading."""
+    return ("The desktop app", "ClipMaker's window, tray and updater are built with Tauri; the rest runs on a Python "
+            "that comes inside the app, packed by PyInstaller.", [
+        Part("Tauri", "The window, the tray icon, start at login and updates", "MIT License or Apache License 2.0",
+             "included", _crate_id("tauri"), _crate_version("tauri")),
+        Part("Python", "Runs ClipMaker inside the app", "Python Software Foundation License", "included", "file:Python-PSF",
+             ".".join(map(str, sys.version_info[:3]))),
+        Part("PyInstaller's starter", "Starts the Python inside the app", "GNU GPL 2.0 or later, with its bootloader "
+             "exception, which allows it in any app", "included", "file:PyInstaller-GPL-bootloader-exception"),
+        Part("Deno", "Runs the scripts yt-dlp needs for YouTube links", "MIT License", "included", "file:Deno-MIT"),
+    ])
+
+
+@lru_cache(maxsize=1)
+def crate_parts() -> tuple[Part, ...]:
+    """The Rust libraries the desktop app's window and tray are built from (scripts/collect_desktop_licenses.py)."""
+    index = LICENSES / "desktop" / "index.json"
+    rows = json.loads(index.read_text(encoding="utf-8")) if index.is_file() else []
+    return tuple(Part(r["name"], "", r["license"], "included", f"crate:{r['name']}@{r['version']}", r["version"]) for r in rows)
+
+
+def _crate(name: str) -> Optional[Part]:
+    return next((p for p in crate_parts() if p.name == name), None)
+
+
+def _crate_id(name: str) -> Optional[str]:
+    c = _crate(name)
+    return c.license_id if c else None
+
+
+def _crate_version(name: str) -> str:
+    c = _crate(name)
+    return c.version if c else ""
+
+
 SOURCES = {
     "included": "Comes with ClipMaker",
     "downloaded": "Downloaded the first time it's needed",
@@ -108,7 +147,13 @@ def web_parts() -> tuple[Part, ...]:
 
 def groups() -> list[dict]:
     """The page's sections, in order."""
-    out = [{"title": t, "note": note, "parts": list(parts)} for t, note, parts in GROUPS]
+    out = [{"title": t, "note": note, "parts": [_as_shipped(p) for p in parts]} for t, note, parts in GROUPS]
+    if config.DESKTOP:
+        title, note, parts = desktop_group()
+        out.append({"title": title, "note": note, "parts": parts})
+        crates = list(crate_parts())
+        out.append({"title": f"Rust libraries ({len(crates)})", "note": "The desktop app's window and tray are built "
+                    "from these. Some are only used on Windows or only on a Mac.", "parts": crates})
     out.append({"title": "Libraries the interface is built from", "note": "Built into the app's pages.", "parts": list(web_parts())})
     py = list(python_parts())
     out.append({"title": f"Python libraries ({len(py)})",
@@ -116,6 +161,13 @@ def groups() -> list[dict]:
                         "this computer; OpenCV, NumPy and faster-whisper do the video and speech work.",
                 "parts": py})
     return out
+
+
+def _as_shipped(part: Part) -> Part:
+    """FFmpeg comes inside the desktop app rather than being downloaded."""
+    if part.license_id == "ffmpeg" and config.DESKTOP:
+        return replace(part, source="included", license="GNU GPL (this build includes x264); its source is at ffmpeg.org")
+    return part
 
 
 def _python_license(name: str) -> Optional[str]:
@@ -148,6 +200,7 @@ def _ffmpeg_license() -> Optional[str]:
         return None
     text = (r.stdout or r.stderr).strip()
     where = {"system": "the copy already on this computer", "static": "the copy ClipMaker downloaded",
+             "bundled": "the copy that came with ClipMaker",
              "env": "the copy named in CLIPMAKER_FFMPEG"}.get(found.source, "the copy in use")
     return f"FFmpeg {found.version}, {where}, describes its license like this (ffmpeg -L):\n\n{text}" if text else None
 
@@ -173,6 +226,16 @@ def license_text(license_id: str) -> Optional[tuple[str, str]]:
         if part:
             text = _python_license(part.name)
             return part.name, text or f"{part.name} is under {part.license}. Its package doesn't include the license's text."
+    elif kind == "crate":
+        part = next((p for p in crate_parts() if p.license_id == license_id), None)
+        if part:
+            row = next(r for r in json.loads((LICENSES / "desktop" / "index.json").read_text(encoding="utf-8"))
+                       if f"crate:{r['name']}@{r['version']}" == license_id)
+            f = LICENSES / "desktop" / "texts" / f"{row['text']}.txt" if row["text"] else None
+            if f and f.is_file():
+                return part.name, f.read_text(encoding="utf-8", errors="replace")
+            return part.name, (f"{part.name} {part.version} is under {part.license}. Its package doesn't include the "
+                               f"license's text; the standard text of that license applies.")
     elif license_id == "ffmpeg":
         text = _ffmpeg_license()
         if text:

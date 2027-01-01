@@ -156,6 +156,11 @@ CATALOGUE: dict[str, tuple[str, str, str, str]] = {
         "This shouldn't happen. The details below help find the cause.",
         "retry", "Try again",
     ),
+    "not_now": (
+        "That can't be done right now.",
+        "Something needs to change first.",
+        "back", "OK",
+    ),
     "cancelled": (
         "Stopped.",
         "You cancelled this. Everything finished so far is kept, so carrying on picks up where it stopped.",

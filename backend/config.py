@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+import sys
 from pathlib import Path
 
 # Model downloads: no usage reporting (no analytics, as promised in Settings), plain HTTP downloads so the
@@ -11,16 +13,60 @@ for _key in ("HF_HUB_DISABLE_TELEMETRY", "HF_HUB_DISABLE_XET", "HF_HUB_DISABLE_P
     os.environ.setdefault(_key, "1")
 
 APP_NAME = "ClipMaker"
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.3.0"  # keep in step with desktop/src-tauri/tauri.conf.json (a test checks)
 
-ROOT = Path(__file__).resolve().parent.parent
+# The packaged desktop app (PyInstaller) unpacks its files into sys._MEIPASS; the browser version runs from the
+# project folder.
+FROZEN = bool(getattr(sys, "frozen", False))
+ROOT = Path(getattr(sys, "_MEIPASS", "")).resolve() if FROZEN else Path(__file__).resolve().parent.parent
+# True inside the desktop app (the packaged one, or the back end that `tauri dev` starts).
+DESKTOP = FROZEN or os.environ.get("CLIPMAKER_DESKTOP") == "1"
 BACKEND_DIR = ROOT / "backend"
 ASSETS_DIR = BACKEND_DIR / "assets"
 FONTS_DIR = ASSETS_DIR / "fonts"
 YUNET_MODEL = ASSETS_DIR / "models" / "face_detection_yunet_2023mar.onnx"
 FRONTEND_DIST = ROOT / "frontend" / "dist"
+BUNDLED_BIN = ROOT / "bin"  # ffmpeg, ffprobe and deno that come with the desktop app
 
-DATA_DIR = Path(os.environ.get("CLIPMAKER_DATA", ROOT / "data")).resolve()
+
+APP_ID = "io.github.tedorg6.clipmaker"  # the desktop app's identifier (desktop/src-tauri/tauri.conf.json)
+
+
+def user_data_dir() -> Path:
+    """The usual per-user folder for app data on this system."""
+    if sys.platform == "win32":
+        # Not %LOCALAPPDATA%\ClipMaker: the desktop app's installer puts the program itself there, and projects
+        # don't belong in a program's folder. The uninstaller only clears this one if its "Delete the
+        # application data" box is ticked.
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / APP_ID
+    if sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share")
+    return base / APP_NAME
+
+
+LOCATION_FILE = "location.json"  # in user_data_dir(): where the data folder was moved to, if it was
+
+
+def moved_data_dir(home: Path) -> Path | None:
+    try:
+        value = json.loads((home / LOCATION_FILE).read_text(encoding="utf-8")).get("data_dir")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return Path(value) if isinstance(value, str) and Path(value).is_absolute() else None
+
+
+def _data_dir() -> Path:
+    if os.environ.get("CLIPMAKER_DATA"):
+        return Path(os.environ["CLIPMAKER_DATA"]).resolve()
+    if DESKTOP:
+        home = user_data_dir()
+        return (moved_data_dir(home) or home).resolve()
+    return (ROOT / "data").resolve()
+
+
+DATA_DIR = _data_dir()
 DB_PATH = DATA_DIR / "clipmaker.db"
 DEFAULT_PROJECTS_DIR = DATA_DIR / "projects"
 MODELS_DIR = DATA_DIR / "models"
@@ -138,13 +184,21 @@ DEFAULT_SETTINGS: dict[str, object] = {
         "shape": "9:16",
         "caption_style": "bold",
     },
-    "notify_when_done": False,
+    "notify_when_done": None,  # None: not chosen yet, which means on in the desktop app and off in the browser
 }
 
 
 def cpu_threads() -> int:
     """Leave one core free so the computer stays usable."""
     return max(1, (os.cpu_count() or 2) - 1)
+
+
+def self_command(role: str) -> list[str]:
+    """How to start another part of ClipMaker: "worker" (the background worker) or "yt-dlp" (the downloader).
+    The packaged app is one program that takes the part as its first argument (see backend/launch.py)."""
+    if FROZEN:
+        return [sys.executable, role]
+    return [sys.executable, "-m", {"worker": "backend.worker", "yt-dlp": "yt_dlp"}[role]]
 
 
 def ensure_dirs() -> None:
