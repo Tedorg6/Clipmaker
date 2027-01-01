@@ -48,3 +48,6 @@ export const LAYER_SWATCHES = [
   { value: "#FB923C", label: "Orange" },
   { value: "#EF4444", label: "Red" },
 ];
+
+/** A stand-in for a video frame behind the logo watermark's preview in Settings (a dim, neutral scene). */
+export const SAMPLE_FRAME = "linear-gradient(to bottom, #2B3A4A, #3B4F5F, #1D2731)";

@@ -7,6 +7,7 @@ import { api, toFriendly, type FriendlyError, type WatermarkOut, type WatermarkS
 import { useBrandKit } from "../hooks/useBrandKit";
 import { ErrorPanel, Slider, Spinner, Toggle, toast } from "../ui";
 import { place, POSITION_LABELS, POSITIONS, type Position } from "../watermark";
+import { SAMPLE_FRAME } from "../content/colors";
 
 type Platform = "youtube" | "instagram" | "facebook" | "tiktok";
 type W = { enabled: boolean; position: Position; size: number; opacity: number; margin: number; downloads: boolean; platforms: Record<Platform, boolean> };
@@ -27,8 +28,8 @@ function Preview({ w, logo }: { w: W; logo: { url: string; width: number; height
   return (
     <figure className="shrink-0">
       <div
-        className="relative overflow-hidden rounded-lg border border-line bg-gradient-to-b from-[#2b3a4a] via-[#3b4f5f] to-[#1d2731]"
-        style={{ width: W_, height: H_ }}
+        className="relative overflow-hidden rounded-lg border border-line"
+        style={{ width: W_, height: H_, backgroundImage: SAMPLE_FRAME }}
         role="img"
         aria-label={`Preview: your logo at the ${POSITION_LABELS[w.position].toLowerCase()} of a tall clip, ${pct(w.size)} of its width, ${pct(w.opacity)} opaque`}
       >
