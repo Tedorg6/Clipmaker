@@ -1652,6 +1652,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/best-times": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Best Times */
+        get: operations["best_times_api_insights_best_times_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Findings */
+        get: operations["findings_api_insights_findings_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Posts */
+        get: operations["posts_api_insights_posts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh */
+        post: operations["refresh_api_insights_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Summary */
+        get: operations["summary_api_insights_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inspect": {
         parameters: {
             query?: never;
@@ -2111,6 +2196,26 @@ export interface paths {
          * @description Put one problem right: encode the file again, shorten the text, or move captions into the safe area.
          */
         post: operations["post_fix_api_posts__post_id__fix_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/posts/{post_id}/link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set Link
+         * @description The link to a post you finished yourself, given or corrected later (Insights reads its numbers by it).
+         */
+        post: operations["set_link_api_posts__post_id__link_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3512,6 +3617,32 @@ export interface components {
              */
             type?: "blur" | "color" | "gradient" | "image";
         };
+        /** BestTimesOut */
+        BestTimesOut: {
+            /** Blocks */
+            blocks: string[];
+            /** Days */
+            days: string[];
+            /** Message */
+            message: string;
+            /** Platforms */
+            platforms: components["schemas"]["BestTimesPlatformOut"][];
+            /** Zone */
+            zone: string;
+        };
+        /** BestTimesPlatformOut */
+        BestTimesPlatformOut: {
+            /** Best Words */
+            best_words: string;
+            /** Cells */
+            cells: components["schemas"]["CellOut"][];
+            /** Name */
+            name: string;
+            /** Platform */
+            platform: string;
+            /** Posts */
+            posts: number;
+        };
         /** BrandFontOut */
         BrandFontOut: {
             /** Builtin */
@@ -4034,6 +4165,37 @@ export interface components {
             duration?: number;
             /** Text */
             text: string;
+        };
+        /** CellOut */
+        CellOut: {
+            /** Block */
+            block: number;
+            /** Day */
+            day: number;
+            /** Posts */
+            posts: number;
+            /** Score */
+            score: number;
+            /** Score Words */
+            score_words: string;
+            /** Words */
+            words: string;
+        };
+        /** ChangeOut */
+        ChangeOut: {
+            /** Comments */
+            comments: number | null;
+            /** Likes */
+            likes: number | null;
+            /** Shares */
+            shares: number | null;
+            /**
+             * Since Words
+             * @default
+             */
+            since_words: string;
+            /** Views */
+            views: number | null;
         };
         /** Chapter */
         Chapter: {
@@ -4816,6 +4978,28 @@ export interface components {
             /** Fillers */
             fillers: components["schemas"]["FillerOut"][];
         };
+        /** FindingOut */
+        FindingOut: {
+            /** Id */
+            id: string;
+            /** Options */
+            options: components["schemas"]["OptionOut"][];
+            /** Summary */
+            summary: string;
+            /** Title */
+            title: string;
+        };
+        /** FindingsOut */
+        FindingsOut: {
+            /** Enough */
+            enough: boolean;
+            /** Findings */
+            findings: components["schemas"]["FindingOut"][];
+            /** Message */
+            message: string;
+            /** Scored */
+            scored: number;
+        };
         /** FitOut */
         FitOut: {
             /**
@@ -5030,6 +5214,85 @@ export interface components {
              * @default 432
              */
             width?: number;
+        };
+        /** InsightPostOut */
+        InsightPostOut: {
+            /** Age Words */
+            age_words: string;
+            /** Avg View Pct */
+            avg_view_pct: number | null;
+            /** Avg Watch S */
+            avg_watch_s: number | null;
+            change: components["schemas"]["ChangeOut"] | null;
+            /** Clip Id */
+            clip_id: number | null;
+            /** Comments */
+            comments: number | null;
+            /** Compared At */
+            compared_at: number | null;
+            /** Engaged Views */
+            engaged_views: number | null;
+            /** Length S */
+            length_s: number | null;
+            /** Likes */
+            likes: number | null;
+            /**
+             * Next Read Words
+             * @default
+             */
+            next_read_words: string;
+            /** Platform */
+            platform: string;
+            /** Platform Name */
+            platform_name: string;
+            /** Post Id */
+            post_id: number;
+            /** Posted At */
+            posted_at: number;
+            /** Posted Words */
+            posted_words: string;
+            /** Poster Url */
+            poster_url: string | null;
+            /**
+             * Problem
+             * @default
+             */
+            problem: string;
+            /** Project Id */
+            project_id: number | null;
+            /**
+             * Public
+             * @default true
+             */
+            public: boolean;
+            /** Reach */
+            reach: number | null;
+            /**
+             * Read Words
+             * @default
+             */
+            read_words: string;
+            /** Remote Url */
+            remote_url: string | null;
+            /** Saves */
+            saves: number | null;
+            /** Score */
+            score: number | null;
+            /**
+             * Score Words
+             * @default
+             */
+            score_words: string;
+            /** Shares */
+            shares: number | null;
+            /** Skip Rate */
+            skip_rate: number | null;
+            /** Title */
+            title: string;
+            /** Video Url */
+            video_url: string | null;
+            /** Views */
+            views: number | null;
         };
         /** InspectRequest */
         InspectRequest: {
@@ -5457,6 +5720,22 @@ export interface components {
             /** Size Bytes */
             size_bytes: number;
         };
+        /** OptionOut */
+        OptionOut: {
+            /**
+             * Confidence
+             * @enum {string}
+             */
+            confidence: "low" | "medium" | "high";
+            /** Effect */
+            effect: number;
+            /** Effect Words */
+            effect_words: string;
+            /** Posts */
+            posts: number;
+            /** Value */
+            value: string;
+        };
         /** OrderRequest */
         OrderRequest: {
             /** Project Ids */
@@ -5862,6 +6141,15 @@ export interface components {
             video: {
                 [key: string]: components["schemas"]["LimitOut"];
             };
+        };
+        /** PlatformProblemOut */
+        PlatformProblemOut: {
+            /** Name */
+            name: string;
+            /** Platform */
+            platform: string;
+            /** Words */
+            words: string;
         };
         /** PlatformSwitches */
         PlatformSwitches: {
@@ -6436,6 +6724,15 @@ export interface components {
             clip_length: components["schemas"]["AutoLength"] | components["schemas"]["TargetLength"] | components["schemas"]["RangeLength"];
             /** Count */
             count?: "auto" | number | null;
+        };
+        /** RefreshOut */
+        RefreshOut: {
+            /** Message */
+            message: string;
+            /** Read */
+            read: number;
+            /** Wait Seconds */
+            wait_seconds: number;
         };
         /**
          * Region
@@ -7082,6 +7379,35 @@ export interface components {
             time_words: string;
             /** Why */
             why: string;
+        };
+        /** SummaryOut */
+        SummaryOut: {
+            /** Anything Posted */
+            anything_posted: boolean;
+            /** Clock 12H */
+            clock_12h: boolean;
+            /** Message */
+            message: string;
+            /** Next Read Words */
+            next_read_words: string;
+            /** Problems */
+            problems: components["schemas"]["PlatformProblemOut"][];
+            /** Refresh In */
+            refresh_in: number;
+            /** Scored */
+            scored: number;
+            /** Top Month */
+            top_month: components["schemas"]["InsightPostOut"][];
+            /** Top Week */
+            top_week: components["schemas"]["InsightPostOut"][];
+            /** Tracked */
+            tracked: number;
+            /** With Stats */
+            with_stats: number;
+            /** Zone */
+            zone: string;
+            /** Zone Source */
+            zone_source: string;
         };
         /**
          * SwearOut
@@ -11158,6 +11484,106 @@ export interface operations {
             };
         };
     };
+    best_times_api_insights_best_times_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BestTimesOut"];
+                };
+            };
+        };
+    };
+    findings_api_insights_findings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FindingsOut"];
+                };
+            };
+        };
+    };
+    posts_api_insights_posts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InsightPostOut"][];
+                };
+            };
+        };
+    };
+    refresh_api_insights_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefreshOut"];
+                };
+            };
+        };
+    };
+    summary_api_insights_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SummaryOut"];
+                };
+            };
+        };
+    };
     inspect_link_api_inspect_post: {
         parameters: {
             query?: never;
@@ -11872,6 +12298,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FixIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_link_api_posts__post_id__link_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualDoneIn"];
             };
         };
         responses: {

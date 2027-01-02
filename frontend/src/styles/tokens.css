@@ -53,6 +53,16 @@
   --platform-facebook: #7aa2ff;
   --platform-tiktok: #4fd1c5;
 
+  /* Insights charts (checked with the dataviz palette validator on --panel): above / below your usual, each
+     with a softer step for findings that are only an early signal, and a neutral gray for "about your usual". */
+  --viz-up: #338ced;
+  --viz-up-soft: #2f5f9e;
+  --viz-down: #e76624;
+  --viz-down-soft: #9a4a22;
+  --viz-mid: #6b7079;
+  --viz-grid: #3e434c;
+  --viz-axis: #6b7079;
+
   /* Floating things only (menus, tooltips, dialogs, toasts). */
   --shadow-float: 0 10px 30px -8px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.35);
   --scrim: rgb(10 11 13 / 0.62);
@@ -96,6 +106,14 @@
   --platform-instagram: #c2389e;
   --platform-facebook: #2f62d8;
   --platform-tiktok: #12807a;
+
+  --viz-up: #2370cd;
+  --viz-up-soft: #84b9f3;
+  --viz-down: #c4541c;
+  --viz-down-soft: #f39a6c;
+  --viz-mid: #b9bcc2;
+  --viz-grid: #e4e6e2;
+  --viz-axis: #a9adb3;
 
   --shadow-float: 0 10px 30px -10px rgb(30 32 36 / 0.28), 0 2px 6px rgb(30 32 36 / 0.12);
   --scrim: rgb(30 32 36 / 0.45);

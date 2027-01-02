@@ -36,6 +36,13 @@
   --color-track-music: var(--track-music);
   --color-track-sfx: var(--track-sfx);
   --color-platform-youtube: var(--platform-youtube);
+  --color-viz-up: var(--viz-up);
+  --color-viz-up-soft: var(--viz-up-soft);
+  --color-viz-down: var(--viz-down);
+  --color-viz-down-soft: var(--viz-down-soft);
+  --color-viz-mid: var(--viz-mid);
+  --color-viz-grid: var(--viz-grid);
+  --color-viz-axis: var(--viz-axis);
   --color-platform-instagram: var(--platform-instagram);
   --color-platform-facebook: var(--platform-facebook);
   --color-platform-tiktok: var(--platform-tiktok);

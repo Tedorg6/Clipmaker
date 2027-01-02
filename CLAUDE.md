@@ -972,6 +972,70 @@ See `desktop/README.md` for the architecture, the build and the tests. What to k
   notification link, then the post going out once on the fake Facebook). The phone gets Plan, approve and skip
   (allow-list in `backend/services/phone.py`), not rules, moves or the zone.
 
+### Insights (brief sections 11, 12.2, 12.3 and 15, milestone 8)
+
+- `backend/services/insights/`: `fetch.py` (one fetcher per platform, official statistics only), `maths.py` (pure:
+  fair comparison, findings, best times), `__init__.py` (the reading schedule, `facts`, `tick`, `refresh_now`). API
+  `backend/api/insights.py` (`GET /api/insights/summary|posts|findings|best-times`, `POST /api/insights/refresh`),
+  screen `frontend/src/screens/Insights.tsx` (`/insights`), charts `frontend/src/components/InsightsCharts.tsx`,
+  words and numbers `frontend/src/insightsFormat.ts`.
+- **Storage** (migration 13): `post_stats` (one row per reading: `post_id`, `fetched_at`, `age_hours`, `metrics`
+  JSON) and on `posts` `stats_tried_at`, `stats_problem` (the reason in words, shown on the card). Posts in state
+  `posted` or `posted_manual` are read. `facts` (length, kind, hook, voices, caption style, hook title, privacy) are
+  saved in `sent` when a post goes out or is marked posted, so later edits to the clip don't change what was posted.
+- **Schedule**: readings due at about 1 h, 24 h, 48 h, 7 days, then weekly to 28 days (`AGES`), and never after
+  `LAST` (30 days). A missed reading is taken late, once; a failed one waits 30 min (`RETRY`). The posting lane runs
+  `insights.tick` every 5 min, batched per platform (YouTube 50 ids a call, TikTok 20, Instagram and Facebook one
+  media each: Meta has no batch for insights), one platform at a time. **Check now** (desktop only, not the phone)
+  reads every tracked post at once, at most every 10 min (`REFRESH_GAP`); changes on the cards compare readings at
+  least an hour apart (`CHANGE_GAP`).
+- **Metrics**, checked 2027-01-02 against the official docs:
+  - YouTube: Data API `videos.list` `part=statistics` (views, likes, comments; counts arrive as strings) and
+    Analytics `reports` with `dimensions=video`, `filters=video==id,id`, `sort` required: `engagedViews`, `shares`,
+    `averageViewDuration`, `averageViewPercentage`. Analytics lags a day or two, so those fill in later.
+    Scope `yt-analytics.readonly` was already asked for at sign-in.
+  - Instagram: `GET /{media-id}/insights?metric=views,reach,likes,comments,shares,saved,ig_reels_avg_watch_time,
+    reels_skip_rate` (lifetime). `reels_skip_rate` is marked "in development" and Meta calls it an estimate, so the
+    screen says "Swiped past (estimate)". If Instagram refuses a metric (error code 100) ClipMaker asks again for
+    the settled ones. Permission `instagram_business_manage_insights`.
+  - Facebook: `GET /{video-id}/video_insights` for `blue_reels_play_count`, `post_impressions_unique`,
+    `post_video_avg_time_watched` (ms), `post_video_social_actions`, `post_video_likes_by_reaction_type`.
+    **Safer reading**: Meta's pages disagree on whether `pages_read_engagement` alone is enough, so ClipMaker also
+    asks for `read_insights` (Accounts says why). If Facebook refuses (codes 10, 200, 403) the card says to reconnect
+    and allow it.
+  - TikTok: Display API `POST /v2/video/query/` with up to 20 `video_ids` (scope `video.list`; public videos only).
+    TikTok posts are made by the user, so ClipMaker needs the video id: from the link the user gave ("I posted it"
+    or "Add the link" on the Insights card, `POST /api/posts/{id}/link`, https only), else from a caption that
+    matches exactly one of the user's 20 newest videos within 2 days. Otherwise it asks for the link.
+    Sources: developers.google.com/youtube/v3/docs/videos/list, developers.google.com/youtube/analytics/reference/
+    reports/query, developers.facebook.com/docs/instagram-platform/reference/instagram-media/insights,
+    developers.facebook.com/docs/video-api/guides/reels-publishing (insights), developers.tiktok.com/doc/
+    tiktok-api-v2-video-query.
+- **Fair comparison** (`maths.py`): each post is compared at the largest age it has reached of 1 h, 24 h, 48 h,
+  7 days (a reading counts for age b if taken between 0.98 b and max(1.5 b, b + 2) h), with its views divided by the
+  median views of the user's other **public** posts on that platform at the same age (at least 3, `MIN_BASELINE`).
+  Shown as "1.4× your usual at 2 days" or "about your usual" (0.9 to 1.1). No baseline yet: no score, and it says so.
+- **What's working**: length band, kind of clip, hook type, voices, caption style, hook title, time of day, day of
+  week. Each option's effect is the geometric mean of its posts' scores against all scored posts (log scale), with
+  the number of posts and how sure: fewer than 8 posts is always "Early signal" (brief 12.2); otherwise High when
+  z ≥ 2 and 15+ posts, Medium when z ≥ 1, else Low. Nothing is shown until 5 posts can be compared
+  (`MIN_FINDINGS`); the screen says how many more are needed. Never a promise, never an invented number (12.3):
+  every number on the screen comes from the platforms or is a ratio of them.
+- **Best times**: a day × 4-hour grid per platform in the user's time zone (the Plan zone), coloured by the median
+  score of the posts that went out then; "Best so far" needs 2 posts in a square.
+- **Charts** (dataviz rules): diverging blue (above) / orange (below) with a gray midpoint, validated with the
+  skill's script in both themes (`--viz-*` tokens in `tokens.css`; the softer step marks an early signal). Bars on a
+  doubling scale from ½× to 2× with "your usual" in the middle; every bar has its label, a tooltip and the numbers
+  in a real table; every grid has "Show as a table" and focusable cells with words. One axis, no dual scales.
+- **Test history**: `tests/seed_insights.py <data folder>` writes a made-up history (36 posts over 8 weeks with
+  built-in effects, plus one Instagram post an hour old) for the browser test and screenshots, and `--remove` takes
+  it away. Test data only: never run it on a real data folder. README screenshots say they show test data.
+- Tests: `tests/test_insights.py` (schedule, each platform's fetcher against the fakes, Instagram's fallback,
+  Facebook's permission, TikTok by link and by caption, not connected, facts, the maths, findings, best times, the
+  API empty and full, the refresh limit, the phone allow-list), `frontend/src/insightsFormat.test.ts`, and
+  `frontend/e2e/insights.spec.ts` (empty state, then the worker reading the live post from the fake Instagram,
+  top posts, findings, best times and their tables, Check now, both themes, 390 px). The phone gets the four GETs.
+
 ### Platform rules, checked 2027-01-01 (re-check before relying on them)
 
 Direct fetches of developers.facebook.com, developers.tiktok.com and v2.tauri.app are blocked in the cloud

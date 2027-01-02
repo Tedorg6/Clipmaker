@@ -355,6 +355,17 @@ def manual_done(post_id: int, body: ManualDoneIn) -> PanelOut:
     return _panel(p["clip_id"], p["platform"])
 
 
+@router.post("/posts/{post_id}/link", response_model=PanelOut)
+def set_link(post_id: int, body: ManualDoneIn) -> PanelOut:
+    """The link to a post you finished yourself, given or corrected later (Insights reads its numbers by it)."""
+    p = _post(post_id)
+    try:
+        posting.set_link(post_id, body.url or "")
+    except posting.PostError as exc:
+        raise _error(exc) from None
+    return _panel(p["clip_id"], p["platform"])
+
+
 @router.post("/posts/{post_id}/not-there", response_model=PanelOut)
 def not_there(post_id: int) -> PanelOut:
     """You looked on the platform after ClipMaker couldn't tell, and the post isn't there."""

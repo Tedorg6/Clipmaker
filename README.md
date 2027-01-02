@@ -208,6 +208,30 @@ colour.
 
 ![Approving from the notification: the exact file, the post text, and Approve, Edit or Skip](docs/screenshots/plan/approve.webp)
 
+### See what's working
+
+Open **Insights** once you have posted. About an hour after each post, and again after a day, two days, a week and
+then weekly for a month, ClipMaker reads the post's numbers from the platform's own statistics (views, likes,
+comments, shares, and watch time where the platform gives it).
+
+- **Top posts** this week and this month, each with its numbers, what changed since the last reading, and how it
+  did against **your usual**: the typical views of your other posts on that platform at the same age. That way a
+  two-day-old post isn't compared with a month-old one.
+- **What's working** compares clip length, kind of clip, the opening, one or two voices, caption style, hook titles,
+  time of day and day of the week. Each shows how many posts it's based on and how sure it is. With fewer than
+  8 posts it says **Early signal**, and with fewer than 5 posts to compare it shows nothing and says how many more
+  it needs. It never promises views.
+- **Best times** shows, for each platform, which days and hours have done best so far. Every chart can be shown as
+  a table.
+- **TikTok**: you post there yourself, so add the post's link ("I posted it", or **Add the link** on its card) and
+  connect TikTok in Accounts to see its numbers. ClipMaker only reads them.
+- **Check now** reads the latest numbers straight away (at most every 10 minutes). Facebook needs the "read_insights" permission: if you connected it
+  before, reconnect once.
+
+![Insights with made-up test data: top posts, what's working, best times](docs/screenshots/insights/insights-light.webp)
+
+![What's working and best times, dark theme (test data)](docs/screenshots/insights/insights-working-dark.webp)
+
 ## The editor
 
 ![The editor: tools on the left, the preview in the middle, settings on the right, and the timeline below](docs/screenshots/after/editor-text-desktop-dark.webp)

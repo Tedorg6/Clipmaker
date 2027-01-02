@@ -971,6 +971,84 @@
     "title": "Background",
     "type": "object"
    },
+   "BestTimesOut": {
+    "properties": {
+     "blocks": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Blocks",
+      "type": "array"
+     },
+     "days": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Days",
+      "type": "array"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "platforms": {
+      "items": {
+       "$ref": "#/components/schemas/BestTimesPlatformOut"
+      },
+      "title": "Platforms",
+      "type": "array"
+     },
+     "zone": {
+      "title": "Zone",
+      "type": "string"
+     }
+    },
+    "required": [
+     "days",
+     "blocks",
+     "zone",
+     "platforms",
+     "message"
+    ],
+    "title": "BestTimesOut",
+    "type": "object"
+   },
+   "BestTimesPlatformOut": {
+    "properties": {
+     "best_words": {
+      "title": "Best Words",
+      "type": "string"
+     },
+     "cells": {
+      "items": {
+       "$ref": "#/components/schemas/CellOut"
+      },
+      "title": "Cells",
+      "type": "array"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "platform": {
+      "title": "Platform",
+      "type": "string"
+     },
+     "posts": {
+      "title": "Posts",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "platform",
+     "name",
+     "posts",
+     "cells",
+     "best_words"
+    ],
+    "title": "BestTimesPlatformOut",
+    "type": "object"
+   },
    "BrandFontOut": {
     "properties": {
      "builtin": {
@@ -2179,6 +2257,106 @@
      "text"
     ],
     "title": "CardIn",
+    "type": "object"
+   },
+   "CellOut": {
+    "properties": {
+     "block": {
+      "title": "Block",
+      "type": "integer"
+     },
+     "day": {
+      "title": "Day",
+      "type": "integer"
+     },
+     "posts": {
+      "title": "Posts",
+      "type": "integer"
+     },
+     "score": {
+      "title": "Score",
+      "type": "number"
+     },
+     "score_words": {
+      "title": "Score Words",
+      "type": "string"
+     },
+     "words": {
+      "title": "Words",
+      "type": "string"
+     }
+    },
+    "required": [
+     "day",
+     "block",
+     "posts",
+     "score",
+     "score_words",
+     "words"
+    ],
+    "title": "CellOut",
+    "type": "object"
+   },
+   "ChangeOut": {
+    "properties": {
+     "comments": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comments"
+     },
+     "likes": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Likes"
+     },
+     "shares": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shares"
+     },
+     "since_words": {
+      "default": "",
+      "title": "Since Words",
+      "type": "string"
+     },
+     "views": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Views"
+     }
+    },
+    "required": [
+     "views",
+     "likes",
+     "comments",
+     "shares",
+     "since_words"
+    ],
+    "title": "ChangeOut",
     "type": "object"
    },
    "Chapter": {
@@ -4171,6 +4349,68 @@
     "title": "FillersOut",
     "type": "object"
    },
+   "FindingOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "options": {
+      "items": {
+       "$ref": "#/components/schemas/OptionOut"
+      },
+      "title": "Options",
+      "type": "array"
+     },
+     "summary": {
+      "title": "Summary",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "summary",
+     "options"
+    ],
+    "title": "FindingOut",
+    "type": "object"
+   },
+   "FindingsOut": {
+    "properties": {
+     "enough": {
+      "title": "Enough",
+      "type": "boolean"
+     },
+     "findings": {
+      "items": {
+       "$ref": "#/components/schemas/FindingOut"
+      },
+      "title": "Findings",
+      "type": "array"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "scored": {
+      "title": "Scored",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "enough",
+     "message",
+     "scored",
+     "findings"
+    ],
+    "title": "FindingsOut",
+    "type": "object"
+   },
    "FitOut": {
     "properties": {
      "cost_usd": {
@@ -4701,6 +4941,306 @@
      "assetId"
     ],
     "title": "ImageItem",
+    "type": "object"
+   },
+   "InsightPostOut": {
+    "properties": {
+     "age_words": {
+      "title": "Age Words",
+      "type": "string"
+     },
+     "avg_view_pct": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg View Pct"
+     },
+     "avg_watch_s": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Avg Watch S"
+     },
+     "change": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/ChangeOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "clip_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Clip Id"
+     },
+     "comments": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comments"
+     },
+     "compared_at": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Compared At"
+     },
+     "engaged_views": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Engaged Views"
+     },
+     "length_s": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Length S"
+     },
+     "likes": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Likes"
+     },
+     "next_read_words": {
+      "default": "",
+      "title": "Next Read Words",
+      "type": "string"
+     },
+     "platform": {
+      "title": "Platform",
+      "type": "string"
+     },
+     "platform_name": {
+      "title": "Platform Name",
+      "type": "string"
+     },
+     "post_id": {
+      "title": "Post Id",
+      "type": "integer"
+     },
+     "posted_at": {
+      "title": "Posted At",
+      "type": "number"
+     },
+     "posted_words": {
+      "title": "Posted Words",
+      "type": "string"
+     },
+     "poster_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Poster Url"
+     },
+     "problem": {
+      "default": "",
+      "title": "Problem",
+      "type": "string"
+     },
+     "project_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Project Id"
+     },
+     "public": {
+      "default": true,
+      "title": "Public",
+      "type": "boolean"
+     },
+     "reach": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Reach"
+     },
+     "read_words": {
+      "default": "",
+      "title": "Read Words",
+      "type": "string"
+     },
+     "remote_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remote Url"
+     },
+     "saves": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Saves"
+     },
+     "score": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Score"
+     },
+     "score_words": {
+      "default": "",
+      "title": "Score Words",
+      "type": "string"
+     },
+     "shares": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Shares"
+     },
+     "skip_rate": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Skip Rate"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "video_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Video Url"
+     },
+     "views": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Views"
+     }
+    },
+    "required": [
+     "post_id",
+     "clip_id",
+     "project_id",
+     "title",
+     "poster_url",
+     "video_url",
+     "platform",
+     "platform_name",
+     "posted_at",
+     "posted_words",
+     "age_words",
+     "remote_url",
+     "public",
+     "views",
+     "reach",
+     "engaged_views",
+     "avg_watch_s",
+     "avg_view_pct",
+     "skip_rate",
+     "likes",
+     "comments",
+     "shares",
+     "saves",
+     "length_s",
+     "change",
+     "score",
+     "score_words",
+     "compared_at",
+     "read_words",
+     "next_read_words",
+     "problem"
+    ],
+    "title": "InsightPostOut",
     "type": "object"
    },
    "InspectRequest": {
@@ -5681,6 +6221,44 @@
      "in_use"
     ],
     "title": "OldFolderOut",
+    "type": "object"
+   },
+   "OptionOut": {
+    "properties": {
+     "confidence": {
+      "enum": [
+       "low",
+       "medium",
+       "high"
+      ],
+      "title": "Confidence",
+      "type": "string"
+     },
+     "effect": {
+      "title": "Effect",
+      "type": "number"
+     },
+     "effect_words": {
+      "title": "Effect Words",
+      "type": "string"
+     },
+     "posts": {
+      "title": "Posts",
+      "type": "integer"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "value",
+     "posts",
+     "effect",
+     "effect_words",
+     "confidence"
+    ],
+    "title": "OptionOut",
     "type": "object"
    },
    "OrderRequest": {
@@ -6701,6 +7279,29 @@
      "posts_per_day"
     ],
     "title": "PlatformOut",
+    "type": "object"
+   },
+   "PlatformProblemOut": {
+    "properties": {
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "platform": {
+      "title": "Platform",
+      "type": "string"
+     },
+     "words": {
+      "title": "Words",
+      "type": "string"
+     }
+    },
+    "required": [
+     "platform",
+     "name",
+     "words"
+    ],
+    "title": "PlatformProblemOut",
     "type": "object"
    },
    "PlatformSwitches": {
@@ -8244,6 +8845,29 @@
      "clip_length"
     ],
     "title": "RefindRequest",
+    "type": "object"
+   },
+   "RefreshOut": {
+    "properties": {
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "read": {
+      "title": "Read",
+      "type": "integer"
+     },
+     "wait_seconds": {
+      "title": "Wait Seconds",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "read",
+     "wait_seconds",
+     "message"
+    ],
+    "title": "RefreshOut",
     "type": "object"
    },
    "Region": {
@@ -9965,6 +10589,88 @@
      "why"
     ],
     "title": "SuggestionOut",
+    "type": "object"
+   },
+   "SummaryOut": {
+    "properties": {
+     "anything_posted": {
+      "title": "Anything Posted",
+      "type": "boolean"
+     },
+     "clock_12h": {
+      "title": "Clock 12H",
+      "type": "boolean"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "next_read_words": {
+      "title": "Next Read Words",
+      "type": "string"
+     },
+     "problems": {
+      "items": {
+       "$ref": "#/components/schemas/PlatformProblemOut"
+      },
+      "title": "Problems",
+      "type": "array"
+     },
+     "refresh_in": {
+      "title": "Refresh In",
+      "type": "integer"
+     },
+     "scored": {
+      "title": "Scored",
+      "type": "integer"
+     },
+     "top_month": {
+      "items": {
+       "$ref": "#/components/schemas/InsightPostOut"
+      },
+      "title": "Top Month",
+      "type": "array"
+     },
+     "top_week": {
+      "items": {
+       "$ref": "#/components/schemas/InsightPostOut"
+      },
+      "title": "Top Week",
+      "type": "array"
+     },
+     "tracked": {
+      "title": "Tracked",
+      "type": "integer"
+     },
+     "with_stats": {
+      "title": "With Stats",
+      "type": "integer"
+     },
+     "zone": {
+      "title": "Zone",
+      "type": "string"
+     },
+     "zone_source": {
+      "title": "Zone Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "anything_posted",
+     "tracked",
+     "with_stats",
+     "scored",
+     "message",
+     "problems",
+     "top_week",
+     "top_month",
+     "next_read_words",
+     "refresh_in",
+     "zone",
+     "zone_source",
+     "clock_12h"
+    ],
+    "title": "SummaryOut",
     "type": "object"
    },
    "SwearOut": {
@@ -16540,6 +17246,115 @@
     ]
    }
   },
+  "/api/insights/best-times": {
+   "get": {
+    "operationId": "best_times_api_insights_best_times_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/BestTimesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Best Times",
+    "tags": [
+     "insights"
+    ]
+   }
+  },
+  "/api/insights/findings": {
+   "get": {
+    "operationId": "findings_api_insights_findings_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/FindingsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Findings",
+    "tags": [
+     "insights"
+    ]
+   }
+  },
+  "/api/insights/posts": {
+   "get": {
+    "operationId": "posts_api_insights_posts_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/InsightPostOut"
+         },
+         "title": "Response Posts Api Insights Posts Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Posts",
+    "tags": [
+     "insights"
+    ]
+   }
+  },
+  "/api/insights/refresh": {
+   "post": {
+    "operationId": "refresh_api_insights_refresh_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RefreshOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Refresh",
+    "tags": [
+     "insights"
+    ]
+   }
+  },
+  "/api/insights/summary": {
+   "get": {
+    "operationId": "summary_api_insights_summary_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SummaryOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Summary",
+    "tags": [
+     "insights"
+    ]
+   }
+  },
   "/api/inspect": {
    "post": {
     "operationId": "inspect_link_api_inspect_post",
@@ -17511,6 +18326,59 @@
      }
     },
     "summary": "Post Fix",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
+  "/api/posts/{post_id}/link": {
+   "post": {
+    "description": "The link to a post you finished yourself, given or corrected later (Insights reads its numbers by it).",
+    "operationId": "set_link_api_posts__post_id__link_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ManualDoneIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PanelOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Set Link",
     "tags": [
      "posts"
     ]

@@ -12,11 +12,14 @@ export function Tooltip({
   shortcut,
   children,
   delay = 450,
+  className = "inline-flex",
 }: {
   content: ReactNode;
   shortcut?: string;
   children: ReactNode;
   delay?: number;
+  /** The wrapper's layout: inline by default; "flex w-full" or "block" when the trigger fills its cell. */
+  className?: string;
 }) {
   const wrap = useRef<HTMLSpanElement>(null);
   const tip = useRef<HTMLDivElement>(null);
@@ -63,7 +66,7 @@ export function Tooltip({
   return (
     <span
       ref={wrap}
-      className="inline-flex"
+      className={className}
       onPointerEnter={(e) => e.pointerType === "mouse" && showSoon()}
       onPointerLeave={hide}
       onPointerDown={hide}

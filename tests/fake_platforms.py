@@ -71,6 +71,10 @@ class State:
         self.fb_deleted: list[str] = []
         self.published: list[tuple[str, str]] = []  # (platform, id) of everything that went out
         self.counter = 0
+        # stats (milestone 8): remote id -> numbers in ClipMaker's own names (views, likes, comments, shares, saves,
+        # reach, engaged_views, avg_watch_s, avg_view_pct, skip_rate); each fake answers in its platform's format
+        self.stats: dict[str, dict] = {}
+        self.tt_videos: list[dict] = []  # TikTok's latest videos (id, create_time, video_description)
 
 
 STATE = State()
@@ -282,7 +286,22 @@ def youtube_channels(h, path, q, f):
 def youtube_analytics(h, path, q, f):
     if not _google_user(h):
         return
-    h._json(200, {"columnHeaders": [{"name": "views"}], "rows": [[12]]})
+    if q.get("dimensions") != "video":  # Test connection's small question
+        h._json(200, {"columnHeaders": [{"name": "views"}], "rows": [[12]]})
+        return
+    if q.get("ids") != "channel==MINE" or not q.get("startDate") or not q.get("endDate") or not q.get("sort"):
+        h._json(400, {"error": {"code": 400, "message": "Required parameter missing."}})
+        return
+    names = ["video"] + q.get("metrics", "").split(",")
+    key = {"views": "views", "engagedViews": "engaged_views", "likes": "likes", "comments": "comments", "shares": "shares",
+           "averageViewDuration": "avg_watch_s", "averageViewPercentage": "avg_view_pct"}
+    wanted = q.get("filters", "").removeprefix("video==").split(",")
+    rows = []
+    for vid in wanted:
+        st = STATE.stats.get(vid)
+        if st and st.get("analytics", True):
+            rows.append([vid] + [st.get(key.get(n, ""), 0) for n in names[1:]])
+    h._json(200, {"kind": "youtubeAnalytics#resultTable", "columnHeaders": [{"name": n} for n in names], "rows": rows})
 
 
 # --- Instagram -----------------------------------------------------------------------------------------------------
@@ -355,7 +374,7 @@ def fb_debug(h, path, q, f):
     valid = token in STATE.fb_page_tokens.values()
     import time
 
-    h._json(200, {"data": {"is_valid": valid, "expires_at": 0, "scopes": ["pages_show_list", "pages_read_engagement", "pages_manage_posts"],
+    h._json(200, {"data": {"is_valid": valid, "expires_at": 0, "scopes": ["pages_show_list", "pages_read_engagement", "read_insights", "pages_manage_posts"],
                            "data_access_expires_at": int(time.time() + STATE.fb_data_access_days * 86400) if STATE.fb_data_access_days else 0}})
 
 
@@ -434,8 +453,24 @@ def tiktok_user(h, path, q, f):
 def tiktok_videos(h, path, q, f):
     if not _tiktok_user(h):
         return
-    h._json(200, {"data": {"videos": [{"id": "7300000000000000001"}], "cursor": 0, "has_more": False},
-                  "error": {"code": "ok", "message": ""}})
+    videos = STATE.tt_videos or [{"id": "7300000000000000001"}]
+    h._json(200, {"data": {"videos": videos, "cursor": 0, "has_more": False}, "error": {"code": "ok", "message": ""}})
+
+
+def tiktok_query(h, path, q, f):
+    if not _tiktok_user(h):
+        return
+    ids = (f.get("filters") or {}).get("video_ids") or [] if isinstance(f.get("filters"), dict) else []
+    if not q.get("fields") or not ids or len(ids) > 20:
+        h._json(400, {"data": {}, "error": {"code": "invalid_params", "message": "fields and 1 to 20 video_ids are required"}})
+        return
+    out = []
+    for vid in ids:
+        st = STATE.stats.get(vid)
+        if st is not None:
+            out.append({"id": vid, "view_count": st.get("views", 0), "like_count": st.get("likes", 0),
+                        "comment_count": st.get("comments", 0), "share_count": st.get("shares", 0)})
+    h._json(200, {"data": {"videos": out, "cursor": 0, "has_more": False}, "error": {"code": "ok", "message": ""}})
 
 
 # --- posting (milestone 6) -----------------------------------------------------------------------------------------
@@ -551,8 +586,20 @@ def yt_upload_put(h, path, q, f):
 def yt_videos(h, path, q, f):
     if not _google_user(h):
         return
-    ids = set(q.get("id", "").split(","))
-    h._json(200, {"items": [_yt_video(v) for v in STATE.yt_videos if v["id"] in ids]})
+    ids = q.get("id", "").split(",")
+    if len(ids) > 50:
+        h._json(400, {"error": {"code": 400, "message": "Too many ids."}})
+        return
+    items = []
+    for v in STATE.yt_videos:
+        if v["id"] in ids:
+            item = _yt_video(v)
+            if "statistics" in q.get("part", ""):
+                st = STATE.stats.get(v["id"], {})
+                item["statistics"] = {"viewCount": str(int(st.get("views", 0))), "likeCount": str(int(st.get("likes", 0))),
+                                      "favoriteCount": "0", "commentCount": str(int(st.get("comments", 0)))}
+            items.append(item)
+    h._json(200, {"items": items})
 
 
 def yt_playlist_items(h, path, q, f):
@@ -648,6 +695,30 @@ def _ig_get(h, path, q, f):
                 c["status"] = "FINISHED"
         h._json(200, {"id": rest, "status_code": c["status"]})
         return
+    if rest.endswith("/insights"):
+        media = rest.removesuffix("/insights")
+        if not any(x["id"] == media for x in STATE.ig_media):
+            h._json(400, {"error": {"message": "Unsupported get request.", "code": 100}})
+            return
+        metrics = q.get("metric", "").split(",")
+        if "reels_skip_rate" in metrics and _take_fail("ig_metric"):
+            h._json(400, {"error": {"message": "(#100) metric[7] must be one of the following values: ...", "code": 100}})
+            return
+        st = STATE.stats.get(media, {})
+        key = {"views": "views", "reach": "reach", "likes": "likes", "comments": "comments", "shares": "shares",
+               "saved": "saves", "reels_skip_rate": "skip_rate"}
+        data = []
+        for name in metrics:
+            if name == "ig_reels_avg_watch_time":
+                value = int(st.get("avg_watch_s", 0) * 1000)
+            elif name in key:
+                value = st.get(key[name], 0)
+            else:
+                h._json(400, {"error": {"message": f"(#100) Unknown metric {name}", "code": 100}})
+                return
+            data.append({"name": name, "period": "lifetime", "values": [{"value": value}], "id": f"{media}/insights/{name}/lifetime"})
+        h._json(200, {"data": data})
+        return
     m = next((x for x in STATE.ig_media if x["id"] == rest), None)
     if m is not None:
         h._json(200, {"id": rest, "permalink": f"https://www.instagram.com/reel/FAKE{rest}/"})
@@ -717,6 +788,28 @@ def _fb_post(h, path, q, f):
 
 def _fb_get(h, path, q, f):
     rest = path[len("/graph.facebook.com/v25.0/"):]
+    if rest.endswith("/video_insights"):
+        vid = rest.removesuffix("/video_insights")
+        v = STATE.fb_videos.get(vid)
+        if v is None or _fb_page_of(q.get("access_token", "")) != v["page"]:
+            h._json(400, {"error": {"message": "Unsupported get request.", "code": 100}})
+            return
+        if _take_fail("fb_no_insights"):
+            h._json(403, {"error": {"message": "(#200) Requires read_insights permission", "code": 200}})
+            return
+        st = STATE.stats.get(vid, {})
+        values = {"blue_reels_play_count": st.get("views", 0), "post_impressions_unique": st.get("reach", 0),
+                  "post_video_avg_time_watched": int(st.get("avg_watch_s", 0) * 1000),
+                  "post_video_social_actions": {"COMMENT": st.get("comments", 0), "SHARE": st.get("shares", 0)},
+                  "post_video_likes_by_reaction_type": {"REACTION_LIKE": st.get("likes", 0)}}
+        data = []
+        for name in q.get("metric", "").split(","):
+            if name not in values:
+                h._json(400, {"error": {"message": f"(#100) The value must be a valid insights metric: {name}", "code": 100}})
+                return
+            data.append({"name": name, "period": "lifetime", "values": [{"value": values[name]}]})
+        h._json(200, {"data": data})
+        return
     v = STATE.fb_videos.get(rest)
     if v is None or _fb_page_of(q.get("access_token", "")) != v["page"]:
         h._json(400, {"error": {"message": "Unsupported get request.", "code": 100}})
@@ -793,6 +886,7 @@ ROUTES = {
     ("POST", "/open.tiktokapis.com/v2/oauth/revoke/"): tiktok_revoke,
     ("GET", "/open.tiktokapis.com/v2/user/info/"): tiktok_user,
     ("POST", "/open.tiktokapis.com/v2/video/list/"): tiktok_videos,
+    ("POST", "/open.tiktokapis.com/v2/video/query/"): tiktok_query,
     ("POST", "/_control"): control,
     ("POST", "/www.googleapis.com/upload/youtube/v3/videos"): yt_upload_start,
     ("PUT", "/www.googleapis.com/upload/youtube/v3/videos"): yt_upload_put,

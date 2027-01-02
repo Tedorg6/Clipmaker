@@ -28,6 +28,7 @@ import {
   toast,
 } from "../ui";
 import { CAPTION_HIGHLIGHT_DEFAULT, CAPTION_HIGHLIGHTS } from "../content/colors";
+import { BestTimesGrid, BestTimesLegend, FindingChart } from "../components/InsightsCharts";
 import { setThemeChoice, useThemeChoice, type ThemeChoice } from "../theme";
 import LengthPicker from "../wheel/LengthPicker";
 import type { ClipLength } from "../wheel/physics";
@@ -300,6 +301,53 @@ export default function Styleguide() {
             <Skeleton className="h-28 w-full rounded-md" />
             <Skeleton className="h-4 w-2/3" />
             <Skeleton className="h-4 w-1/3" />
+          </div>
+        </div>
+      </Section>
+
+      <Section title="Insights charts">
+        <p className="mb-4 max-w-prose text-sm text-muted">
+          Example numbers, to show the charts. Blue is above your usual, orange below it, gray about the same; the softer
+          step marks a finding that is only an early signal. Every bar and square has its words beside it, in a tooltip
+          and in a table.
+        </p>
+        <div className="grid gap-4 lg:grid-cols-2">
+          <div className="rounded-lg bg-panel p-5">
+            <FindingChart
+              finding={{
+                id: "length",
+                title: "Clip length",
+                summary: "Likely: under 20 s did 26% above your usual (10 posts).",
+                options: [
+                  { value: "under 20 s", posts: 10, effect: 0.26, effect_words: "26% above your usual", confidence: "medium" },
+                  { value: "20 to 40 s", posts: 12, effect: 0.02, effect_words: "about the same as your usual", confidence: "low" },
+                  { value: "40 to 60 s", posts: 9, effect: -0.12, effect_words: "12% below your usual", confidence: "low" },
+                  { value: "over 60 s", posts: 5, effect: -0.31, effect_words: "31% below your usual", confidence: "low" },
+                ],
+              }}
+            />
+          </div>
+          <div className="rounded-lg bg-panel p-5">
+            <BestTimesGrid
+              days={["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]}
+              blocks={["midnight to 4 am", "4 am to 8 am", "8 am to noon", "noon to 4 pm", "4 pm to 8 pm", "8 pm to midnight"]}
+              data={{
+                platform: "youtube",
+                name: "YouTube Shorts",
+                posts: 6,
+                best_words: "Best so far: Fridays 4 pm to 8 pm, 2.2× your usual (2 posts).",
+                cells: [
+                  { day: 4, block: 4, posts: 2, score: 2.2, score_words: "2.2× your usual", words: "Fri 4 pm to 8 pm: 2.2× your usual (2 posts)" },
+                  { day: 1, block: 2, posts: 1, score: 0.45, score_words: "0.5× your usual", words: "Tue 8 am to noon: 0.5× your usual (1 post)" },
+                  { day: 2, block: 5, posts: 1, score: 1.0, score_words: "about your usual", words: "Wed 8 pm to midnight: about your usual (1 post)" },
+                  { day: 5, block: 3, posts: 1, score: 1.4, score_words: "1.4× your usual", words: "Sat noon to 4 pm: 1.4× your usual (1 post)" },
+                  { day: 6, block: 1, posts: 1, score: 0.7, score_words: "0.7× your usual", words: "Sun 4 am to 8 am: 0.7× your usual (1 post)" },
+                ],
+              }}
+            />
+            <div className="mt-4">
+              <BestTimesLegend />
+            </div>
           </div>
         </div>
       </Section>

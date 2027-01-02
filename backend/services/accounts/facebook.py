@@ -16,7 +16,9 @@ from backend.services.accounts.core import AccountError, Check, Identity, Step, 
 
 GRAPH = "https://graph.facebook.com"
 VERSION = "v25.0"  # checked 2027-01-02
-NEEDED = ("pages_show_list", "pages_read_engagement", "pages_manage_posts")
+# read_insights: Meta's pages disagree on whether Reels statistics need it besides pages_read_engagement, so the
+# safer reading asks for it (checked 2027-01-02).
+NEEDED = ("pages_show_list", "pages_read_engagement", "read_insights", "pages_manage_posts")
 
 
 def _bad_token(resp, data) -> bool:
@@ -36,7 +38,7 @@ class Facebook(Platform):
     console = ("Meta for Developers", "https://developers.facebook.com/apps/")
     refreshable = False
     scopes_needed = {"pages_show_list": "see your Pages", "pages_read_engagement": "read your Page's statistics",
-                     "pages_manage_posts": "post Reels to your Page"}
+                     "read_insights": "read your Reels' statistics", "pages_manage_posts": "post Reels to your Page"}
     steps = [
         Step("page", "You need a Facebook Page: Reels made through an app go to Pages, not personal profiles."),
         Step("app", "Create an app at Meta for Developers, or use the one you made for Instagram.",
@@ -44,7 +46,8 @@ class Facebook(Platform):
         Step("ids", "In your app, open App settings, Basic, and copy the App ID and App secret into the boxes below.",
              [("Your apps", "https://developers.facebook.com/apps/")]),
         Step("token", "Open the Graph API Explorer, choose your app, add the permissions pages_show_list, "
-                      "pages_read_engagement and pages_manage_posts, press Generate Access Token and allow your Page.",
+                      "pages_read_engagement, read_insights and pages_manage_posts, press Generate Access Token and "
+                      "allow your Page.",
              [("Graph API Explorer", "https://developers.facebook.com/tools/explorer/")]),
         Step("paste", "Copy the user access token and paste it below. ClipMaker turns it into a Page token that "
                       "doesn't run out, and keeps it in your system's keychain."),

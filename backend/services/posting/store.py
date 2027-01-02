@@ -45,6 +45,11 @@ def _out(row) -> Optional[dict]:
     return d
 
 
+def from_row(row) -> Optional[dict]:
+    """A posts row as a dict, with its JSON fields read."""
+    return _out(row)
+
+
 def new_key() -> str:
     """The idempotency key: saved with the post before the platform is called, and sent where the platform takes
     one, so the same attempt is never made twice."""

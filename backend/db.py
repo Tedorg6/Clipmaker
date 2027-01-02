@@ -361,6 +361,21 @@ MIGRATIONS: list[str] = [
         updated_at REAL NOT NULL
     );
     """,
+    # 13: Insights (brief section 11). Each stats fetch of a post is one row: when, how old the post was, and the
+    # numbers the platform gave (JSON, only the ones it gives). stats_tried_at keeps a failing fetch from being
+    # retried too often, stats_problem says why numbers are missing, in plain words.
+    """
+    CREATE TABLE post_stats (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+        fetched_at REAL NOT NULL,
+        age_hours REAL NOT NULL,
+        metrics TEXT NOT NULL                    -- views, likes, comments, shares, saves, reach, engaged_views, ...
+    );
+    CREATE INDEX post_stats_by_post ON post_stats(post_id, fetched_at);
+    ALTER TABLE posts ADD COLUMN stats_tried_at REAL;
+    ALTER TABLE posts ADD COLUMN stats_problem TEXT;
+    """,
 ]
 
 # Before these migrations run on an existing database, a copy is kept next to it under this name.

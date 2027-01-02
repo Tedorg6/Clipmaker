@@ -417,8 +417,11 @@ def queue(post_id: int, *, publish_at: Optional[float] = None, from_states: tupl
         options = dict(post["options"])
         if publish_at is not None:
             options["publish_at"] = float(publish_at)
+        from backend.services import insights
+
         sent = {"title": text.title, "caption": text.caption, "options": options, "file": post["file_path"],
-                "file_hash": post["file_hash"], "cover": cover["path"]}
+                "file_hash": post["file_hash"], "cover": cover["path"],
+                "facts": insights.facts(conn, post["clip_id"], options.get("privacy") or "public")}
         try:
             moved = store.move(conn, post_id, "queued", from_states, sent=sent, message="Waiting to be sent…",
                                error=None, next_check_at=None)
@@ -447,6 +450,8 @@ def mark_manual(post_id: int, url: Optional[str]) -> dict:
     link = (url or "").strip()
     if link and not (link.startswith("https://") and len(link) < 500):
         raise PostError("unexpected", "That doesn't look like a link to the post (it should start with https://).", 422)
+    from backend.services import insights
+
     with db.db() as conn:
         post = store.get(conn, post_id)
         try:
@@ -454,7 +459,8 @@ def mark_manual(post_id: int, url: Optional[str]) -> dict:
                             message="You posted this yourself.",
                             sent={"title": "", "caption": (preflight.text_of(conn, post["clip_id"], post["platform"]) or
                                                            preflight.Text("", "", "", [])).caption,
-                                  "file": post["file_path"], "file_hash": post["file_hash"]})
+                                  "file": post["file_path"], "file_hash": post["file_hash"],
+                                  "facts": insights.facts(conn, post["clip_id"])})
         except sqlite3.IntegrityError:
             raise PostError("already_posted", "This clip is already marked as posted there.") from None
         if not ok:
@@ -465,6 +471,20 @@ def mark_manual(post_id: int, url: Optional[str]) -> dict:
 
         learning.record_safely(out["clip_id"], "posted")
     return out
+
+
+def set_link(post_id: int, url: str) -> dict:
+    """The link to a post the user finished themselves (TikTok), given or corrected after "I posted it"."""
+    link = (url or "").strip()
+    if not (link.startswith("https://") and len(link) < 500):
+        raise PostError("unexpected", "That doesn't look like a link to the post (it should start with https://).", 422)
+    with db.db() as conn:
+        post = store.get(conn, post_id)
+        if post is None or post["state"] != "posted_manual":
+            raise PostError("conflict", "Only posts you finished yourself take a link.")
+        remote = {k: v for k, v in (post.get("remote") or {}).items() if k != "video_id"}
+        store.update(conn, post_id, remote_url=link, remote=remote, stats_problem=None, stats_tried_at=None)
+        return store.get(conn, post_id)
 
 
 def not_there(post_id: int) -> dict:
@@ -650,10 +670,11 @@ def lane(stop_event) -> None:
     moved = store.interrupted()
     if moved:
         log.info("%s post(s) were being sent when ClipMaker stopped; they'll be checked first", moved)
-    from backend.services import plan
+    from backend.services import insights, plan
     from backend.services.plan import clock as plan_clock
 
     next_check = next_plan = 0.0
+    next_stats = time.monotonic() + min(30.0, insights.EVERY * 2)  # after the first posts and checks
     while not stop_event.is_set():
         try:
             if time.monotonic() >= next_check:
@@ -663,6 +684,9 @@ def lane(stop_event) -> None:
             if time.monotonic() >= next_plan:
                 next_plan = time.monotonic() + plan_clock.TICK
                 plan.tick(plan_clock.now())
+            if time.monotonic() >= next_stats:
+                next_stats = time.monotonic() + insights.EVERY
+                insights.tick(plan_clock.now())
             post = store.claim_queued()
             if post is None:
                 stop_event.wait(0.5)

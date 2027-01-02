@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
-import { CalendarDays, CircleUserRound, Settings as SettingsIcon, type LucideIcon } from "lucide-react";
+import { CalendarDays, ChartColumn, CircleUserRound, LibraryBig, Plus, Settings as SettingsIcon, type LucideIcon } from "lucide-react";
 import { api, type PhoneMe, type PlatformId, type SetupStatus } from "./api/client";
 import { Link, navigate, usePath } from "./router";
 import { EmptyState, LinkButton, ScreenErrorBoundary, Spinner, Toasts } from "./ui";
@@ -13,6 +13,7 @@ import FirstRun from "./screens/FirstRun";
 import ProjectScreen from "./screens/Project";
 import PostScreen from "./screens/Post";
 import PlanScreen from "./screens/Plan";
+import InsightsScreen from "./screens/Insights";
 import ApproveScreen from "./screens/Approve";
 import { desktopInfo } from "./desktop";
 import Studio from "./studio/Studio";
@@ -129,11 +130,13 @@ function TopBar({ path, onSignOut }: { path: string; onSignOut: () => void }) {
   const phone = onPhone();
   const attention = useAccountsAttention(path);
   const planAttention = usePlanAttention(path);
-  // On a narrow window, Accounts and Settings shrink to their icons so the bar still fits.
-  const links: { href: string; label: string; active: boolean; dot: boolean; icon?: LucideIcon }[] = [
-    { href: "/", label: "New", active: path === "/", dot: false },
-    { href: "/library", label: "Library", active: path.startsWith("/library") || path.startsWith("/project"), dot: false },
+  // On a narrow window the links shrink to their icons so the bar still fits: Plan, Insights, Accounts and Settings
+  // below 640px, New and Library too below 480px.
+  const links: { href: string; label: string; active: boolean; dot: boolean; icon: LucideIcon; narrow?: boolean }[] = [
+    { href: "/", label: "New", active: path === "/", dot: false, icon: Plus, narrow: true },
+    { href: "/library", label: "Library", active: path.startsWith("/library") || path.startsWith("/project"), dot: false, icon: LibraryBig, narrow: true },
     { href: "/plan", label: "Plan", active: path.startsWith("/plan") || path.startsWith("/approve"), dot: planAttention > 0, icon: CalendarDays },
+    { href: "/insights", label: "Insights", active: path.startsWith("/insights"), dot: false, icon: ChartColumn },
     ...(phone
       ? []
       : [
@@ -146,7 +149,7 @@ function TopBar({ path, onSignOut }: { path: string; onSignOut: () => void }) {
       <nav aria-label="Main" className="mx-auto flex h-14 max-w-6xl items-center gap-1 px-4 sm:px-6">
         <Link href="/" className="mr-auto flex shrink-0 items-center gap-2.5 rounded-md py-1 pr-2">
           <img src="/favicon.svg" alt="" width={26} height={26} />
-          <span className="font-display text-lg font-semibold max-[400px]:sr-only">ClipMaker</span>
+          <span className="font-display text-lg font-semibold max-[479.98px]:sr-only">ClipMaker</span>
         </Link>
         <ExportQueue />
         {links.map((l) => (
@@ -157,10 +160,10 @@ function TopBar({ path, onSignOut }: { path: string; onSignOut: () => void }) {
             className={`relative inline-flex h-14 shrink-0 items-center whitespace-nowrap px-2.5 text-sm font-semibold transition-colors duration-150 sm:px-3 ${
               l.active ? "text-paper" : "text-muted hover:text-paper"
             }`}
-            title={l.icon ? l.label : undefined}
+            title={l.label}
           >
-            {l.icon && <l.icon aria-hidden size={20} className="sm:hidden" />}
-            <span className={l.icon ? "max-sm:sr-only" : undefined}>{l.label}</span>
+            <l.icon aria-hidden size={20} className={l.narrow ? "min-[480px]:hidden" : "sm:hidden"} />
+            <span className={l.narrow ? "max-[479.98px]:sr-only" : "max-sm:sr-only"}>{l.label}</span>
             {l.dot && (
               <>
                 <span aria-hidden className="ml-1.5 h-2 w-2 rounded-full bg-danger max-sm:absolute max-sm:top-3.5 max-sm:right-1.5 max-sm:ml-0" />
@@ -185,6 +188,7 @@ function Routes({ path }: { path: string }) {
   if (path === "/") return <Home />;
   if (path === "/library") return <Library />;
   if (path === "/plan") return <PlanScreen />;
+  if (path === "/insights") return <InsightsScreen />;
   if ((m = path.match(/^\/approve\/(\d+)$/))) return <ApproveScreen key={m[1]} postId={Number(m[1])} />;
   if (path.startsWith("/settings") && onPhone())
     return (

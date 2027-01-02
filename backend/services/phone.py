@@ -53,6 +53,7 @@ PHONE_ROUTES: list[tuple[set[str], re.Pattern[str]]] = [
             rf"/api/exports/{_ID}(/(events|download))?", r"/api/assets", rf"/api/assets/{_ID}/(file|metrics|sound)",
             rf"/api/media/{_ID}/.+", r"/api/translate/models/[a-z]{2,3}/[a-z]{2,3}",
             r"/api/plan", r"/api/plan/attention", rf"/api/posts/{_ID}/approval",
+            r"/api/insights/(summary|posts|findings|best-times)",
         ],
         "POST": [
             r"/api/phone/(pair|signout)", r"/api/inspect", r"/api/projects", r"/api/projects/upload", r"/api/queue/links",
