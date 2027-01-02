@@ -103,7 +103,10 @@ test.describe("in the editor", () => {
     await page.getByRole("button", { name: "Captions", exact: true }).click();
     await page.getByRole("button", { name: "Pick key words" }).click();
     const offer = page.getByRole("list", { name: "Suggested key words" });
-    await expect(offer).toBeVisible({ timeout: 60_000 }); // a busy CI machine can take a while the first time
+    // A busy CI machine can take a while the first time. If the list doesn't come, say what came in its place.
+    const instead = page.getByRole("alert").or(page.getByText(/key words are already marked|No words stand out/));
+    await expect(offer.or(instead).first()).toBeVisible({ timeout: 60_000 });
+    if (!(await offer.isVisible())) throw new Error(`No key words offered. The page said: ${await instead.first().innerText()}`);
     const picked = await offer.getByRole("checkbox").count();
     expect(picked).toBeGreaterThan(0);
     if (picked > 1) await offer.getByRole("checkbox").first().uncheck(); // the one left unticked isn't used

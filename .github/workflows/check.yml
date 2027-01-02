@@ -90,3 +90,13 @@ jobs:
           esac
           echo "Running:" $files
           npx playwright test --trace off $files
+      - name: Keep what a failed browser test saw
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failures-${{ matrix.group }}
+          path: |
+            frontend/test-results/
+            /tmp/clipmaker-e2e/logs/
+          retention-days: 7
+          if-no-files-found: ignore
