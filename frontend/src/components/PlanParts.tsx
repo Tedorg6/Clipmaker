@@ -1,6 +1,6 @@
 // Pieces the Plan screen, the Post panel and the approval page share: platform colors and names, the time zone
 // this computer uses, and the dialog that puts a clip on the plan or moves a planned post.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CalendarPlus } from "lucide-react";
 import { api, toFriendly, type PlanResult, type PlatformId } from "../api/client";
 import { Button, Dialog, Field, Input, toast } from "../ui";
@@ -60,8 +60,11 @@ export function PlanTimeDialog({
   const [hint, setHint] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Set once the user types a day or time: the next free time, which arrives a moment later, doesn't replace it.
+  const typed = useRef(false);
   useEffect(() => {
     if (!open) return;
+    typed.current = false;
     setError(null);
     if (startDay) {
       setDay(startDay);
@@ -69,14 +72,21 @@ export function PlanTimeDialog({
       setHint("");
       return;
     }
+    let live = true;
     api.planNext(platform).then(
       (n) => {
-        setDay(n.day);
-        setTime(n.time);
+        if (!live) return;
+        if (!typed.current) {
+          setDay(n.day);
+          setTime(n.time);
+        }
         setHint(`The next free time for ${PLATFORM[platform].name} is ${n.words}.`);
       },
-      (e) => setHint(refusal(e)),
+      (e) => live && setHint(refusal(e)),
     );
+    return () => {
+      live = false;
+    };
   }, [open, platform, startDay, startTime]);
 
   const save = async () => {
@@ -114,9 +124,9 @@ export function PlanTimeDialog({
       <div className="space-y-4">
         {hint && <p className="text-sm">{hint}</p>}
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Day">{(p) => <Input {...p} type="date" value={day} onChange={(e) => setDay(e.target.value)} required />}</Field>
+          <Field label="Day">{(p) => <Input {...p} type="date" value={day} onChange={(e) => { typed.current = true; setDay(e.target.value); }} required />}</Field>
           <Field label="Time" hint="Empty: the first free time that day.">
-            {(p) => <Input {...p} type="time" step={300} value={time} onChange={(e) => setTime(e.target.value)} />}
+            {(p) => <Input {...p} type="time" step={300} value={time} onChange={(e) => { typed.current = true; setTime(e.target.value); }} />}
           </Field>
         </div>
         {error && (

@@ -119,8 +119,10 @@ test("plan by dragging, moving and the keyboard; the rules; and approving from t
     await rules.getByRole("button", { name: "Close" }).click();
 
     await second.getByRole("button", { name: /^Plan “/ }).click();
-    await dialog.getByLabel("Day").fill(dayB);
+    await dialog.getByLabel("Day").fill(dayB); // typed before the next free time arrives: it stays
     await dialog.getByLabel("Time").fill("20:00");
+    await expect(dialog.getByText(/The next free time for Facebook is/)).toBeVisible();
+    await expect(dialog.getByLabel("Day")).toHaveValue(dayB);
     await dialog.getByRole("button", { name: "Add to plan" }).click();
     await expect(dialog).toBeHidden();
     await expect(card(page, dayB)).toHaveCount(2);

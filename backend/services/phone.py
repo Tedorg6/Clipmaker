@@ -39,7 +39,7 @@ CLIENT_NETS = HOME_NETS + [ipaddress.ip_network(n) for n in ("169.254.0.0/16", "
 PAIR_OPEN = {"/api/ping", "/api/phone/me", "/api/phone/pair"}
 
 # What a paired phone may do: the simple parts (Home, Results, Simple mode editing, post text, exports, the Plan
-# and approving or skipping planned posts). Anything not listed is refused. Add Insights here when it is built.
+# approving or skipping planned posts, and reading Insights). Anything not listed is refused.
 # Nothing can be deleted from a phone.
 _ID = r"\d+"
 PHONE_ROUTES: list[tuple[set[str], re.Pattern[str]]] = [
@@ -53,7 +53,7 @@ PHONE_ROUTES: list[tuple[set[str], re.Pattern[str]]] = [
             rf"/api/exports/{_ID}(/(events|download))?", r"/api/assets", rf"/api/assets/{_ID}/(file|metrics|sound)",
             rf"/api/media/{_ID}/.+", r"/api/translate/models/[a-z]{2,3}/[a-z]{2,3}",
             r"/api/plan", r"/api/plan/attention", rf"/api/posts/{_ID}/approval",
-            r"/api/insights/(summary|posts|findings|best-times)",
+            r"/api/insights/(summary|posts|findings|best-times|learning)",
         ],
         "POST": [
             r"/api/phone/(pair|signout)", r"/api/inspect", r"/api/projects", r"/api/projects/upload", r"/api/queue/links",

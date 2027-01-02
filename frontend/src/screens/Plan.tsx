@@ -76,6 +76,7 @@ export default function PlanScreen() {
   const [error, setError] = useState<FriendlyError | null>(null);
   const [tray, setTray] = useState<PlatformId>(() => (localStorage.getItem("clipmaker.planTray") as PlatformId) || "youtube");
   const [ready, setReady] = useState<ReadyClip[] | null>(null);
+  const [next, setNext] = useState<{ id: number; why: string; trying: boolean } | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [planning, setPlanning] = useState<ReadyClip | null>(null);
@@ -103,7 +104,13 @@ export default function PlanScreen() {
   }, [view, anchor, phone]);
   const loadReady = useCallback(() => {
     if (phone) return;
-    api.planReady(tray).then((r) => setReady(r.clips), () => setReady([]));
+    api.planReady(tray).then(
+      (r) => {
+        setReady(r.clips);
+        setNext(r.next_id != null ? { id: r.next_id, why: r.next_why, trying: r.next_kind === "trying" } : null);
+      },
+      () => setReady([]),
+    );
   }, [tray, phone]);
   useEffect(() => void load(), [load]);
   useEffect(loadReady, [loadReady]);
@@ -202,7 +209,8 @@ export default function PlanScreen() {
             tray={tray}
             onTray={setTray}
             clips={ready}
-            why={plan?.suggestions[0]?.why}
+            next={next}
+            why={suggestionWhy(plan?.suggestions.filter((x) => x.platform === tray) ?? [])}
             rules={rules ? `${rules.posts_per_day} a day, at least ${gapWords(rules.gap_minutes)} apart${rules.quiet_start ? `, quiet ${clockWords(rules.quiet_start, plan!.clock_12h)} to ${clockWords(rules.quiet_end!, plan!.clock_12h)}` : ""}` : ""}
             onPlan={setPlanning}
             onDrag={onDrag}
@@ -257,8 +265,21 @@ export default function PlanScreen() {
 
 // --- the Ready tray ----------------------------------------------------------------------------------------------
 
-function ReadyTray({ tray, onTray, clips, why, rules, onPlan, onDrag }: {
+/** What the dashed times are, for the tray's note: the reason for the best learned time (or the common times), and
+ * what "trying new" means when some are. */
+function suggestionWhy(list: PlanSuggestion[]): string | undefined {
+  if (!list.length) return undefined;
+  const best = list.find((x) => x.kind === "best") ?? list.find((x) => x.kind === "common") ?? list[0];
+  const trying = list.some((x) => x.kind === "trying");
+  const lead = best.kind === "trying" ? "" : best.why;
+  return [lead, trying ? "Times marked “trying new” test something other than your best so far, so ClipMaker keeps learning." : ""]
+    .filter(Boolean)
+    .join(" ");
+}
+
+function ReadyTray({ tray, onTray, clips, next, why, rules, onPlan, onDrag }: {
   tray: PlatformId; onTray: (p: PlatformId) => void; clips: ReadyClip[] | null; why?: string; rules: string;
+  next: { id: number; why: string; trying: boolean } | null;
   onPlan: (c: ReadyClip) => void; onDrag: { start: () => void; end: () => void };
 }) {
   return (
@@ -299,6 +320,9 @@ function ReadyTray({ tray, onTray, clips, why, rules, onPlan, onDrag }: {
               >
                 <Thumb src={c.poster_url} alt="" className="h-14 w-8 shrink-0 rounded-sm object-cover" />
                 <div className="min-w-0 flex-1">
+                  {next?.id === c.id && (
+                    <p className="text-xs font-semibold text-amber-text">{next.trying ? "Suggested next (trying new)" : "Suggested next"}</p>
+                  )}
                   <p className="line-clamp-2 text-sm font-semibold">{c.title}</p>
                   <p className="truncate text-xs text-muted">{c.project_title}</p>
                   {c.rights !== "mine" && c.rights !== "licensed" && (
@@ -309,6 +333,11 @@ function ReadyTray({ tray, onTray, clips, why, rules, onPlan, onDrag }: {
               </li>
             ))}
           </ul>
+          {next && clips.some((c) => c.id === next.id) && (
+            <p className="mt-1 text-xs text-muted">
+              <span className="font-semibold text-paper">Suggested next:</span> {next.why}
+            </p>
+          )}
           {why && <p className="mt-1 text-xs text-muted">Dashed times are suggestions. {why}</p>}
         </>
       )}
@@ -387,7 +416,8 @@ function WeekView({ plan, suggestions, tray, daysOff, phone, dragging, onDrop, o
                       data-slot={`${d.date} ${it.slot.time}`}
                       className="rounded-md border border-dashed border-control-edge px-2 py-1.5 text-xs text-muted transition-colors data-[over=true]:border-amber data-[over=true]:bg-amber/10"
                     >
-                      <span className="font-semibold text-paper">{it.slot.time_words}</span> · suggested
+                      <span className="font-semibold text-paper">{it.slot.time_words}</span> ·{" "}
+                      {it.slot.kind === "best" ? "your best time" : it.slot.kind === "trying" ? "trying new" : "suggested"}
                     </div>
                   </li>
                 ),

@@ -175,6 +175,8 @@ DEFAULT_SETTINGS: dict[str, object] = {
     "phone_access": False,  # brief section 5.6: off until turned on in Settings
     "find_speakers": True,  # tell the voices in a video apart (brief section 6.1)
     "learn_from_me": True,  # rank clips by what I usually keep (brief section 6.4); never leaves the computer
+    "learn_explore": 0.2,  # Try new things: the share of suggestions that try something other than the best (12.2)
+    "learn_off": [],  # learned rules the user turned off (ids like "time:youtube", "length")
     "phone_port": 0,  # chosen the first time, then kept so the phone's bookmark keeps working
     "ai_budget": 5.0,  # dollars a month for everything that uses Claude; warned at 80%, paused at the cap
     "speech_quality": None,  # None = choose by hardware

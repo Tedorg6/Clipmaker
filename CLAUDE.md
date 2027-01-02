@@ -1036,6 +1036,44 @@ See `desktop/README.md` for the architecture, the build and the tests. What to k
   `frontend/e2e/insights.spec.ts` (empty state, then the worker reading the live post from the fake Instagram,
   top posts, findings, best times and their tables, Check now, both themes, 390 px). The phone gets the four GETs.
 
+### Learning from posts (brief section 12, milestone 9)
+
+Not the same as learning what the user keeps (`services/learning.py`, section 12.1 of the update 2 brief): this one
+learns from how *posted* clips did. All in `backend/services/insights/learn.py`, local, nothing sent anywhere.
+
+- **Outcome** of a scored post: log of its fair score (section 11), blended 80/20 (`WATCH_SHARE`) with a watch
+  measure against that platform's median (avg % viewed, 1 − skip rate, or avg watch time ÷ length; the median needs
+  3 values), centred on the average post, clamped to ±3.
+- **Rules**: `time:<platform>` (4-hour blocks of the *local* hour in the Plan zone), `length` (under 20 / 20–40 /
+  40–60 / over 60 s), `hook` (teaser / question / statement), `category`, `topic` (`facts.topics`: broad topic
+  tags, then content words said twice, from the clip's transcript words by `post_text.topics`; AI tags are not
+  used yet). Each option: normal prior N(0, 0.5²) = "about your usual", normal noise from the spread of all
+  outcomes (pstdev with ≥5 posts, floored at 0.2, else 0.6), conjugate posterior; "chance it's the best" from 4000
+  seeded draws. A rule suggests nothing below `MIN_RULE` = 5 posts; an option under 8 posts is an "Early signal"
+  (Clear ≥ 0.9 chance best, Likely ≥ 0.7, else Unclear). Estimates are always worded as estimates with their post
+  count; effects in words ("about 28% above your usual").
+- **Choosing** (`choose`): with probability 1 − share the best posterior mean among the allowed options, otherwise a
+  Thompson draw among the others; seeded by `rule|platform|day`, so a page reload doesn't move it. Share =
+  `learn_explore` setting (default 0.2, 0–0.5; "Try new things" slider). When the best overall isn't allowed (a
+  quiet-hours block, a clip that isn't in the tray) the reason says so instead of calling the pick the best.
+- **Used in**: Plan's suggested times (`plan_times`, via `plan/rules.py learned_times`; middle-of-block hours first,
+  never in quiet hours; `SuggestionOut.kind` best / trying / common), the Rules dialog's reason
+  (`rules.times_why`), the Ready tray's suggested next clip (`next_clip`: a length band, then the opening among
+  that band's top 12, then the score; `ReadyOut.next_*`), and a "Did well when posted" part of new clips' ranking
+  (`blend`, ±8 points at most, in the Why this clip panel). With no scored posts everything falls back to the
+  common times and the plain score.
+- **Switches**: `learn_off` (list of rule ids). A rule that's off is still shown (greyed, "Turned off") but used
+  nowhere. The model is cached on the post_stats / posts change marks, the switches and the Plan zone.
+- **Weekly snapshot**: `learn_snapshots` (week = the Monday in the Plan zone, migration 14), saved by the Insights
+  tick. "What changed this week" compares with the latest snapshot from an earlier week: how this week's posts did
+  against the usual (a bad week is said calmly with a next step), a rule that has enough posts now, a new best, an
+  option that passed 8 posts. Time rules are skipped when the snapshot was saved in another zone.
+- API: `GET/PUT /api/insights/learning` (the phone gets the GET only). UI: `components/LearningPanel.tsx` on the
+  Insights screen (read-only on a phone), the Plan tray and dashed slots.
+- Tests: `tests/test_learn.py` (posterior, outcome, the model on a made-up history, the choose share, quiet hours,
+  Plan times and their reasons, switches, next clip, the ranking part, snapshots and changes, the API, the phone,
+  topics) and the learning part of `frontend/e2e/insights.spec.ts`.
+
 ### Platform rules, checked 2027-01-01 (re-check before relying on them)
 
 Direct fetches of developers.facebook.com, developers.tiktok.com and v2.tauri.app are blocked in the cloud

@@ -5,6 +5,7 @@ and rules are for the computer.
 
 from __future__ import annotations
 
+import logging
 from datetime import date, timedelta
 from typing import Literal, Optional
 
@@ -17,9 +18,11 @@ from backend.api.posts import PanelOut, PlatformId, PostOut, _error, _panel, pos
 from backend.models import Out
 from backend.services import phone, platforms, posting
 from backend.services import plan as planner
+from backend.services.insights import learn
 from backend.services.plan import clock, rules, slots
 from backend.services.posting import preflight, store
 
+log = logging.getLogger(__name__)
 router = APIRouter(prefix="/api", tags=["plan"])
 
 Status = Literal["planned", "needs_ok", "approved", "posting", "with_platform", "posted", "uploaded_private",
@@ -49,6 +52,7 @@ class SuggestionOut(Out):
     time: str
     time_words: str
     why: str
+    kind: Literal["common", "best", "trying"] = "common"  # a common starting time, your best so far, or trying new
 
 
 class DayOut(Out):
@@ -101,7 +105,10 @@ class ReadyClipOut(Out):
 
 class ReadyOut(Out):
     platform: PlatformId
-    clips: list[ReadyClipOut]
+    clips: list[ReadyClipOut]  # the suggested next clip first, when there is one
+    next_id: Optional[int] = None  # suggested next, from what was learned (milestone 9)
+    next_kind: Optional[Literal["best", "trying"]] = None
+    next_why: str = ""
 
 
 class RulesPlatformOut(Out):
@@ -258,6 +265,21 @@ def _card(p: dict, clip: Optional[dict], tz, h12: bool) -> PlanCardOut:
     )
 
 
+def _learned():
+    """What was learned from the posts' numbers (milestone 9), or None: suggestions never fail because of it."""
+    try:
+        return learn.model()
+    except Exception:  # noqa: BLE001
+        log.warning("couldn't read what was learned", exc_info=True)
+        return None
+
+
+def _day_times(pid: str, day: date, r, m) -> list[tuple[str, str, str]]:
+    """A day's suggested times: learned ones with their reasons when there are enough posts, else the common ones."""
+    found = learn.plan_times(pid, day, r, m) if m is not None else None
+    return found or [(at, rules.TIMES_WHY, "common") for at in r.times]
+
+
 def _rules_out() -> RulesOut:
     name, source = rules.zone_name()
     out = []
@@ -267,7 +289,7 @@ def _rules_out() -> RulesOut:
             platform=pid, name=platforms.name(pid), posts_per_day=r.posts_per_day, max_per_day=rules.max_per_day(pid),
             platform_limit=rules.platform_limit(pid), gap_minutes=r.gap_minutes, gaps=list(rules.GAPS),
             quiet_start=r.quiet_start, quiet_end=r.quiet_end, days_off=list(r.days_off), times=list(r.times),
-            times_why=rules.TIMES_WHY))
+            times_why=rules.times_why(pid, r)))
     return RulesOut(zone=name, zone_source=source, clock_12h=rules.clock_12h(), platforms=out)
 
 
@@ -336,6 +358,7 @@ def get_plan(start: Optional[str] = Query(None, max_length=10), days: int = Quer
                                 (now - planner.CATCH_UP,)).fetchone()[0] > 0
         suggestions: list[SuggestionOut] = []
         plats: list[PlanPlatformOut] = []
+        learned = _learned()
         for pid in rules.PLATFORMS:
             r = rules.get(pid, conn)
             route = posting.route(pid)
@@ -347,13 +370,13 @@ def get_plan(start: Optional[str] = Query(None, max_length=10), days: int = Quer
                 d = first + timedelta(days=i)
                 if d.weekday() in r.days_off:
                     continue
-                for at in r.times:
+                for at, why, kind in _day_times(pid, d, r, learned):
                     ts, moved = slots.to_utc(d, at, tz)
                     if moved or ts < now + 60 or slots.problem(r, ts, tz, taken, platforms.name(pid)) is not None:
                         continue
                     suggestions.append(SuggestionOut(platform=pid, day=d.isoformat(), time=at,
                                                      time_words=slots.clock_words(slots.local(ts, tz), h12),
-                                                     why=rules.TIMES_WHY))
+                                                     why=why, kind=kind))
     name, source = rules.zone_name()
     shown = [first + timedelta(days=i) for i in range(days)]
     title = (f"{MONTHS[month_start.month - 1]} {month_start.year}" if month_start else _range_title(shown[0], shown[-1]))
@@ -389,7 +412,30 @@ def plan_ready(platform: PlatformId) -> ReadyOut:
         out.append(ReadyClipOut(id=c.id, project_id=c.project_id, project_title=r["project_title"] or "A video",
                                 title=c.title or f"Clip {c.rank}", score=c.score, duration=max(0.0, c.end - c.start),
                                 poster_url=c.poster_url, rights=r["project_rights"] or "unset"))
-    return ReadyOut(platform=platform, clips=out)
+    nxt = _next_clip(platform, out)
+    if nxt is None:
+        return ReadyOut(platform=platform, clips=out)
+    out.sort(key=lambda c: c.id != nxt.clip_id)  # stable: the rest keep their order
+    return ReadyOut(platform=platform, clips=out, next_id=nxt.clip_id, next_kind=nxt.kind, next_why=nxt.why)
+
+
+def _next_clip(platform: str, clips: list[ReadyClipOut]):
+    """The suggested next clip, or None (nothing learned yet, or learning failed: the tray works without it)."""
+    if not clips:
+        return None
+    try:
+        from backend.services import insights
+
+        def hook_of(clip_id: int):
+            with db.db() as conn:
+                return insights.facts(conn, clip_id).get("hook")
+
+        today = slots.local_day(clock.now(), rules.tz()).isoformat()
+        return learn.next_clip([{"id": c.id, "duration": c.duration, "score": c.score} for c in clips], platform,
+                               today, hook_of=hook_of)
+    except Exception:  # noqa: BLE001
+        log.warning("couldn't suggest the next clip", exc_info=True)
+        return None
 
 
 @router.get("/plan/next", response_model=NextSlotOut)

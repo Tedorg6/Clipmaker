@@ -376,6 +376,16 @@ MIGRATIONS: list[str] = [
     ALTER TABLE posts ADD COLUMN stats_tried_at REAL;
     ALTER TABLE posts ADD COLUMN stats_problem TEXT;
     """,
+    # 14: Learning (brief section 12.2). Once a week, what ClipMaker had learned from the posts' numbers (JSON: each
+    # rule's options with their posts, estimate and chance of being best), so "What changed this week" can compare.
+    """
+    CREATE TABLE learn_snapshots (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        week TEXT NOT NULL UNIQUE,               -- the Monday it belongs to, in the user's time zone (YYYY-MM-DD)
+        taken_at REAL NOT NULL,
+        model TEXT NOT NULL
+    );
+    """,
 ]
 
 # Before these migrations run on an existing database, a copy is kept next to it under this name.

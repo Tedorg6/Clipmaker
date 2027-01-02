@@ -230,6 +230,19 @@ def caption_free(sentences: Sequence[str], topic: str, tone: Tone, room: int, co
     return fit(text, room, count)
 
 
+def topics(words: Sequence[str], most: int = 3) -> list[str]:
+    """What a clip is about, for learning which topics do well (brief section 12.1), without AI: the general topics
+    its words point to (two different words needed, "money" from "budget" and "savings"), then words said at least
+    twice. Lower case, at most `most`."""
+    seq = [c for c in (_content(w) for w in words) if c]
+    counts = Counter(seq)
+    said = set(counts)
+    hits = Counter({tag: n for tag, triggers in BROAD.items() if (n := sum(1 for w in said if _forms(w) & triggers)) >= 2})
+    out = [t.lower() for t, _n in hits.most_common()]
+    out += [w for w, n in counts.most_common() if n >= 2 and len(w) >= 4 and w not in out]
+    return out[:most]
+
+
 def hashtags_free(words: Sequence[str], pid: str, guessed: Sequence[str] = (), niche: Sequence[str] = ()) -> list[dict]:
     """A mix of broad and niche tags from the clip's words. Niche: phrases said twice, words that come back, the
     guessed key words. Broad: general topics the words point to (two hits needed), #Shorts on YouTube, and the

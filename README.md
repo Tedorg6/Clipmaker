@@ -232,6 +232,25 @@ comments, shares, and watch time where the platform gives it).
 
 ![What's working and best times, dark theme (test data)](docs/screenshots/insights/insights-working-dark.webp)
 
+### ClipMaker learns from your posts
+
+Once your posts have numbers, **Insights** shows **What ClipMaker is learning**, all on this computer:
+
+- The best **times** on each platform, the best clip **length**, the best **opening** (a teaser, a question or a
+  plain start), the best **kind of clip** and the **topics** that did well. Each says why, how many posts it's
+  based on and how sure it is, and every figure is an estimate that firms up as you post more. Nothing is suggested
+  until 5 posts stand behind it, and under 8 posts it says **Early signal**.
+- **Plan** uses it: the dashed suggested times become your best times (with the reason), the Ready tray marks the
+  **Suggested next** clip, and new clips that look like the ones that did well move up a little in the list.
+- **Try new things** (20% to start): that share of suggestions tries something other than the best so far, so
+  ClipMaker keeps learning. Set it to 0 to always get the best so far.
+- Turn off any rule with its **Use this** switch, and it's used nowhere.
+- **What changed this week** says in plain words what moved since last week. It never promises views.
+
+![What ClipMaker is learning, with made-up test data](docs/screenshots/insights/learning-dark.webp)
+
+![Plan with a learned best time, a "trying new" time and the suggested next clip (test data)](docs/screenshots/insights/plan-learned-dark.webp)
+
 ## The editor
 
 ![The editor: tools on the left, the preview in the middle, settings on the right, and the timeline below](docs/screenshots/after/editor-text-desktop-dark.webp)

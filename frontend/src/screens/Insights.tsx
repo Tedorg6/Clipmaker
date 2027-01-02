@@ -15,6 +15,7 @@ import {
 } from "../api/client";
 import { Link } from "../router";
 import { onPhone } from "../phone/mode";
+import { LearningPanel } from "../components/LearningPanel";
 import { AnchorButton, Button, Dialog, EmptyState, ErrorPanel, Field, Input, LinkButton, Notice, Segmented, Skeleton, Thumb, toast } from "../ui";
 import { PlatformDot, localClock } from "../components/PlanParts";
 import { BestTimesGrid, BestTimesLegend, FindingChart, count, signed } from "../components/InsightsCharts";
@@ -28,6 +29,7 @@ export default function InsightsScreen() {
   const [period, setPeriod] = useState<"week" | "month">("week");
   const [checking, setChecking] = useState(false);
   const [linking, setLinking] = useState<InsightPost | null>(null);
+  const [version, setVersion] = useState(0);
 
   const zoneChecked = useRef(false);
 
@@ -41,6 +43,7 @@ export default function InsightsScreen() {
         if (s.zone !== here.zone || s.zone_source !== "set" || s.clock_12h !== here.h12) await api.setPlanZone(here.zone, here.h12).catch(() => undefined);
       }
       const [summary, posts, findings, times] = await Promise.all([api.insightsSummary(), api.insightsPosts(), api.insightsFindings(), api.bestTimes()]);
+      setVersion((v) => v + 1);
       setData({ summary, posts, findings, times });
       setError(null);
     } catch (e) {
@@ -172,6 +175,8 @@ export default function InsightsScreen() {
           </ol>
         )}
       </section>
+
+      <LearningPanel version={version} phone={phone} />
 
       <section aria-labelledby="working-title" className="mb-10">
         <h2 id="working-title" className="font-display mb-1 text-lg font-semibold">

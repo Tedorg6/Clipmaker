@@ -5599,6 +5599,190 @@
     "title": "Layout",
     "type": "object"
    },
+   "LearnOptionOut": {
+    "properties": {
+     "best_chance": {
+      "title": "Best Chance",
+      "type": "number"
+     },
+     "effect": {
+      "title": "Effect",
+      "type": "number"
+     },
+     "effect_words": {
+      "title": "Effect Words",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "posts": {
+      "title": "Posts",
+      "type": "integer"
+     },
+     "value": {
+      "title": "Value",
+      "type": "string"
+     }
+    },
+    "required": [
+     "value",
+     "label",
+     "posts",
+     "effect",
+     "effect_words",
+     "best_chance"
+    ],
+    "title": "LearnOptionOut",
+    "type": "object"
+   },
+   "LearnRuleOut": {
+    "properties": {
+     "enough": {
+      "title": "Enough",
+      "type": "boolean"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "on": {
+      "title": "On",
+      "type": "boolean"
+     },
+     "options": {
+      "items": {
+       "$ref": "#/components/schemas/LearnOptionOut"
+      },
+      "title": "Options",
+      "type": "array"
+     },
+     "posts": {
+      "title": "Posts",
+      "type": "integer"
+     },
+     "sure": {
+      "title": "Sure",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "used_for": {
+      "title": "Used For",
+      "type": "string"
+     },
+     "why": {
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "used_for",
+     "on",
+     "enough",
+     "posts",
+     "sure",
+     "why",
+     "options"
+    ],
+    "title": "LearnRuleOut",
+    "type": "object"
+   },
+   "LearnedIn": {
+    "properties": {
+     "explore": {
+      "anyOf": [
+       {
+        "maximum": 0.5,
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Explore"
+     },
+     "on": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "On"
+     },
+     "rule": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rule"
+     }
+    },
+    "title": "LearnedIn",
+    "type": "object"
+   },
+   "LearnedOut": {
+    "properties": {
+     "changes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Changes",
+      "type": "array"
+     },
+     "changes_since": {
+      "title": "Changes Since",
+      "type": "string"
+     },
+     "explore": {
+      "title": "Explore",
+      "type": "number"
+     },
+     "explore_words": {
+      "title": "Explore Words",
+      "type": "string"
+     },
+     "message": {
+      "title": "Message",
+      "type": "string"
+     },
+     "rules": {
+      "items": {
+       "$ref": "#/components/schemas/LearnRuleOut"
+      },
+      "title": "Rules",
+      "type": "array"
+     },
+     "scored": {
+      "title": "Scored",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "scored",
+     "message",
+     "explore",
+     "explore_words",
+     "rules",
+     "changes",
+     "changes_since"
+    ],
+    "title": "LearnedOut",
+    "type": "object"
+   },
    "LearningOut": {
     "properties": {
      "decisions": {
@@ -8778,6 +8962,37 @@
       "title": "Clips",
       "type": "array"
      },
+     "next_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Id"
+     },
+     "next_kind": {
+      "anyOf": [
+       {
+        "enum": [
+         "best",
+         "trying"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Next Kind"
+     },
+     "next_why": {
+      "default": "",
+      "title": "Next Why",
+      "type": "string"
+     },
      "platform": {
       "enum": [
        "youtube",
@@ -8791,7 +9006,10 @@
     },
     "required": [
      "platform",
-     "clips"
+     "clips",
+     "next_id",
+     "next_kind",
+     "next_why"
     ],
     "title": "ReadyOut",
     "type": "object"
@@ -10558,6 +10776,16 @@
       "title": "Day",
       "type": "string"
      },
+     "kind": {
+      "default": "common",
+      "enum": [
+       "common",
+       "best",
+       "trying"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
      "platform": {
       "enum": [
        "youtube",
@@ -10586,7 +10814,8 @@
      "day",
      "time",
      "time_words",
-     "why"
+     "why",
+     "kind"
     ],
     "title": "SuggestionOut",
     "type": "object"
@@ -17283,6 +17512,68 @@
      }
     },
     "summary": "Findings",
+    "tags": [
+     "insights"
+    ]
+   }
+  },
+  "/api/insights/learning": {
+   "get": {
+    "description": "What ClipMaker has learned from the posts' numbers, where it uses it, and what changed this week.",
+    "operationId": "learning_get_api_insights_learning_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LearnedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Learning Get",
+    "tags": [
+     "insights"
+    ]
+   },
+   "put": {
+    "description": "Turn a learned rule on or off, or set how often suggestions try something new (from the computer only: not in\nthe phone's allow-list).",
+    "operationId": "learning_put_api_insights_learning_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LearnedIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LearnedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Learning Put",
     "tags": [
      "insights"
     ]

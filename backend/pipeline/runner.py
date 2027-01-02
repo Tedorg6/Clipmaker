@@ -842,7 +842,8 @@ def _select(pid, pdir, media, transcript, options, settings, cancel, rep, exclud
 
 
 def _learned(candidates: list[Candidate], transcript: Transcript) -> list[Candidate]:
-    """Move the ranking toward what this person usually keeps (brief section 6.4). Only the ranking: a weak
+    """Move the ranking toward what this person usually keeps (brief section 6.4) and what did well when posted
+    (section 12.1). Only the ranking: a weak
     moment doesn't become good enough because of it, and a problem here never stops the clips."""
     from backend.pipeline import speakers
     from backend.services import learning
@@ -853,6 +854,12 @@ def _learned(candidates: list[Candidate], transcript: Transcript) -> list[Candid
     except Exception as exc:  # noqa: BLE001
         log.warning("couldn't use what was learned: %s", exc)
         return candidates
+    try:  # ...and toward what did well when posted (brief section 12.1)
+        from backend.services.insights import learn
+
+        blended = learn.blend(blended, transcript)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("couldn't use how posted clips did: %s", exc)
     floor = config.MIN_GOOD_SCORE
     # A moment only lifted over the bar by what was learned stays as it was, below it.
     return [b if (c.score >= floor or b.score < floor) else c for c, b in zip(candidates, blended)]

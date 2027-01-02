@@ -9,7 +9,9 @@ system) and it is kept in the `time_zone` setting. Until then ClipMaker asks the
 
 from __future__ import annotations
 
+import logging
 import os
+from dataclasses import replace
 from pathlib import Path
 from typing import Any, Optional
 from zoneinfo import ZoneInfo
@@ -18,10 +20,13 @@ from backend import db
 from backend.services import platforms
 from backend.services.plan import slots
 
+log = logging.getLogger(__name__)
+
 PLATFORMS = ("youtube", "instagram", "facebook", "tiktok")
 MAX_PER_DAY = 10
 GAPS = (30, 60, 90, 120, 180, 240, 360, 480, 720, 1440)  # minutes the page offers
-# Suggested times before ClipMaker has learned anything (milestone 9 replaces them with the user's own best times).
+# Suggested times before ClipMaker has learned anything (then each platform's own best times replace them, from
+# backend/services/insights/learn.py).
 # They're common starting points, not measurements, and the page says exactly that.
 DEFAULT_TIMES: dict[str, tuple[str, ...]] = {
     "youtube": ("12:00", "18:00"),
@@ -44,7 +49,7 @@ def max_per_day(pid: str) -> int:
     return MAX_PER_DAY if limit is None else max(1, min(MAX_PER_DAY, limit - 1))
 
 
-def get(pid: str, conn=None) -> slots.Rules:
+def get(pid: str, conn=None, learned: bool = True) -> slots.Rules:
     def read(c) -> Optional[Any]:
         return c.execute("SELECT * FROM plan_rules WHERE platform=?", (pid,)).fetchone()
 
@@ -55,11 +60,35 @@ def get(pid: str, conn=None) -> slots.Rules:
         row = read(conn)
     times = DEFAULT_TIMES.get(pid, ())
     if row is None:
-        return slots.Rules(platform=pid, times=times)
-    return slots.Rules(platform=pid, posts_per_day=min(int(row["posts_per_day"]), max_per_day(pid)),
-                       gap_minutes=int(row["gap_minutes"]), quiet_start=row["quiet_start"], quiet_end=row["quiet_end"],
-                       days_off=tuple(sorted({int(d) for d in db.loads(row["days_off"], []) if 0 <= int(d) <= 6})),
-                       times=times)
+        r = slots.Rules(platform=pid, times=times)
+    else:
+        r = slots.Rules(platform=pid, posts_per_day=min(int(row["posts_per_day"]), max_per_day(pid)),
+                        gap_minutes=int(row["gap_minutes"]), quiet_start=row["quiet_start"],
+                        quiet_end=row["quiet_end"],
+                        days_off=tuple(sorted({int(d) for d in db.loads(row["days_off"], []) if 0 <= int(d) <= 6})),
+                        times=times)
+    if learned:
+        found = learned_times(pid, r)
+        if found:
+            r = replace(r, times=found[0])
+    return r
+
+
+def learned_times(pid: str, r: slots.Rules) -> Optional[tuple[tuple[str, ...], str]]:
+    """The platform's best times learned from its posts (milestone 9), or None to keep the common ones. Learning
+    never stops planning: anything going wrong here leaves the common times."""
+    try:
+        from backend.services.insights import learn
+
+        return learn.best_times(pid, r)
+    except Exception:  # noqa: BLE001
+        log.warning("couldn't read the learned times for %s", pid, exc_info=True)
+        return None
+
+
+def times_why(pid: str, r: slots.Rules) -> str:
+    found = learned_times(pid, r)
+    return found[1] if found else TIMES_WHY
 
 
 def save(pid: str, posts_per_day: int, gap_minutes: int, quiet_start: Optional[str], quiet_end: Optional[str],

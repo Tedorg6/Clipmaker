@@ -71,16 +71,22 @@ def facts(conn, clip_id: Optional[int], privacy: str = "public") -> dict[str, An
         out["caption_style"] = "none" if cap is None or cap.hidden or cap.style.preset == "none" else cap.style.preset
         out["hook_title"] = any(it.id.startswith("hook") and getattr(it, "start", 1) < 1.0
                                 for t in doc.tracks if isinstance(t, OverlayTrack) for it in t.items)
-        opening = _opening_words(conn, clip, doc)
+        opening, words = _opening_words(conn, clip, doc)
         out["hook"] = "teaser" if _teaser(doc) else ("question" if opening.rstrip().endswith("?") else "statement")
+        from backend.pipeline import post_text
+
+        found = post_text.topics(words)
+        if found:
+            out["topics"] = found
     except Exception:  # noqa: BLE001 - an old or broken document: keep what's known
         log.warning("couldn't read the facts of clip %s", clip_id, exc_info=True)
         out.setdefault("length_s", round(float(clip["end"] - clip["start"]), 1))
     return out
 
 
-def _opening_words(conn, clip: dict, doc) -> str:
-    """The clip's first sentence, from the transcript (to tell a question opening from a statement)."""
+def _opening_words(conn, clip: dict, doc) -> tuple[str, list[str]]:
+    """The clip's first sentence (to tell a question opening from a statement) and all the words said in its pieces
+    (for its topics), from the transcript."""
     from backend.api.common import cached_transcript
     from backend.services import storage
     from backend.timeline.document import main_track
@@ -88,13 +94,13 @@ def _opening_words(conn, clip: dict, doc) -> str:
     project = conn.execute("SELECT * FROM projects WHERE id=?", (clip["project_id"],)).fetchone()
     t = cached_transcript(storage.project_dir(dict(project))) if project else None
     if t is None:
-        return ""
-    first = main_track(doc).items[0]
-    start = getattr(first, "source_in", clip["start"])
-    for s in t.sentences:
-        if s.end > start + 0.05:
-            return s.text
-    return ""
+        return "", []
+    pieces = main_track(doc).items
+    start = getattr(pieces[0], "source_in", clip["start"])
+    first = next((s.text for s in t.sentences if s.end > start + 0.05), "")
+    spans = [(getattr(p, "source_in", clip["start"]), getattr(p, "source_out", clip["end"])) for p in pieces]
+    words = [w.text for w in t.words if any(a - 0.05 <= w.start < b for a, b in spans)]
+    return first, words
 
 
 # --- the schedule --------------------------------------------------------------------------------------------------
@@ -190,9 +196,16 @@ def read(posts: list[dict], now: Optional[float] = None) -> int:
 
 
 def tick(now: float) -> int:
-    """The worker's turn: read every post that is due."""
+    """The worker's turn: read every post that is due, and once a week save what was learned."""
     posts = due(now)
-    return read(posts, now) if posts else 0
+    n = read(posts, now) if posts else 0
+    try:
+        from backend.services.insights import learn
+
+        learn.snapshot_if_due(now)
+    except Exception:  # noqa: BLE001 - learning never stops the readings
+        log.warning("couldn't save this week's learning snapshot", exc_info=True)
+    return n
 
 
 def refresh_now() -> dict:

@@ -1686,6 +1686,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/learning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Learning Get
+         * @description What ClipMaker has learned from the posts' numbers, where it uses it, and what changed this week.
+         */
+        get: operations["learning_get_api_insights_learning_get"];
+        /**
+         * Learning Put
+         * @description Turn a learned rule on or off, or set how often suggestions try something new (from the computer only: not in
+         *     the phone's allow-list).
+         */
+        put: operations["learning_put_api_insights_learning_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/insights/posts": {
         parameters: {
             query?: never;
@@ -5447,6 +5472,68 @@ export interface components {
              */
             split?: number;
         };
+        /** LearnOptionOut */
+        LearnOptionOut: {
+            /** Best Chance */
+            best_chance: number;
+            /** Effect */
+            effect: number;
+            /** Effect Words */
+            effect_words: string;
+            /** Label */
+            label: string;
+            /** Posts */
+            posts: number;
+            /** Value */
+            value: string;
+        };
+        /** LearnRuleOut */
+        LearnRuleOut: {
+            /** Enough */
+            enough: boolean;
+            /** Id */
+            id: string;
+            /** On */
+            on: boolean;
+            /** Options */
+            options: components["schemas"]["LearnOptionOut"][];
+            /** Posts */
+            posts: number;
+            /** Sure */
+            sure: string;
+            /** Title */
+            title: string;
+            /** Used For */
+            used_for: string;
+            /** Why */
+            why: string;
+        };
+        /** LearnedIn */
+        LearnedIn: {
+            /** Explore */
+            explore?: number | null;
+            /** On */
+            on?: boolean | null;
+            /** Rule */
+            rule?: string | null;
+        };
+        /** LearnedOut */
+        LearnedOut: {
+            /** Changes */
+            changes: string[];
+            /** Changes Since */
+            changes_since: string;
+            /** Explore */
+            explore: number;
+            /** Explore Words */
+            explore_words: string;
+            /** Message */
+            message: string;
+            /** Rules */
+            rules: components["schemas"]["LearnRuleOut"][];
+            /** Scored */
+            scored: number;
+        };
         /** LearningOut */
         LearningOut: {
             /** Decisions */
@@ -6707,6 +6794,15 @@ export interface components {
         ReadyOut: {
             /** Clips */
             clips: components["schemas"]["ReadyClipOut"][];
+            /** Next Id */
+            next_id: number | null;
+            /** Next Kind */
+            next_kind: ("best" | "trying") | null;
+            /**
+             * Next Why
+             * @default
+             */
+            next_why: string;
             /**
              * Platform
              * @enum {string}
@@ -7368,6 +7464,12 @@ export interface components {
         SuggestionOut: {
             /** Day */
             day: string;
+            /**
+             * Kind
+             * @default common
+             * @enum {string}
+             */
+            kind: "common" | "best" | "trying";
             /**
              * Platform
              * @enum {string}
@@ -11520,6 +11622,59 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FindingsOut"];
+                };
+            };
+        };
+    };
+    learning_get_api_insights_learning_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnedOut"];
+                };
+            };
+        };
+    };
+    learning_put_api_insights_learning_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LearnedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearnedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

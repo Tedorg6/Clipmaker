@@ -4,13 +4,15 @@ from __future__ import annotations
 
 from typing import Literal, Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from pydantic import BaseModel, Field
 from backend import db
 from backend.api.common import clip_out
 from backend.models import Out
 from backend.services import insights, platforms
-from backend.services.insights import maths
-from backend.services.plan import clock, rules, slots
+from backend.services.insights import learn, maths
+from backend.services.insights.data import Data
+from backend.services.plan import rules, slots
 
 router = APIRouter(prefix="/api/insights", tags=["insights"])
 
@@ -131,6 +133,43 @@ class BestTimesOut(Out):
     message: str
 
 
+class LearnOptionOut(Out):
+    value: str
+    label: str
+    posts: int
+    effect: float  # the estimate against the average post: 0.3 = about 30% above
+    effect_words: str
+    best_chance: float  # how likely it is the best of the options tried (an estimate)
+
+
+class LearnRuleOut(Out):
+    id: str
+    title: str
+    used_for: str
+    on: bool
+    enough: bool
+    posts: int
+    sure: str  # Early signal, Clear, Likely, Unclear
+    why: str  # the recommendation with its evidence, or what it still needs
+    options: list[LearnOptionOut]
+
+
+class LearnedOut(Out):
+    scored: int
+    message: str
+    explore: float
+    explore_words: str
+    rules: list[LearnRuleOut]
+    changes: list[str]
+    changes_since: str
+
+
+class LearnedIn(BaseModel):
+    rule: Optional[str] = None
+    on: Optional[bool] = None
+    explore: Optional[float] = Field(default=None, ge=0, le=learn.EXPLORE_MAX)
+
+
 class RefreshOut(Out):
     read: int
     wait_seconds: int
@@ -159,24 +198,11 @@ def _ago(seconds: float) -> str:
     return "just now" if seconds < 90 else f"{maths.age_words(seconds / 3600)} ago" if seconds >= 3600 else f"{round(seconds / 60)} minutes ago"
 
 
-class _Data:
+class _Data(Data):
     """Everything the endpoints share, read once per request."""
 
-    def __init__(self) -> None:
-        now = clock.now()
-        self.now = now
-        self.tz = rules.tz()
-        self.h12 = rules.clock_12h()
-        with db.db() as conn:
-            self.posts = insights.tracked(conn)
-            self.snaps = insights._snapshots(conn, [p["id"] for p in self.posts])
-            self.clips = _clips(conn, {p["clip_id"] for p in self.posts if p.get("clip_id")})
-        self.base = maths.baselines(self.posts, self.snaps)
-        self.scores = {p["id"]: s for p in self.posts if (s := maths.score(p, self.snaps[p["id"]], self.base))}
-
-    def local(self, p: dict) -> tuple[int, int]:
-        when = slots.local(p["posted_at"], self.tz)
-        return when.hour, when.weekday()
+    def load(self, conn) -> None:
+        self.clips = _clips(conn, {p["clip_id"] for p in self.posts if p.get("clip_id")})
 
     def row(self, p: dict) -> InsightPostOut:
         snaps = self.snaps[p["id"]]
@@ -318,3 +344,77 @@ def refresh() -> RefreshOut:
                           message=f"Checked a moment ago. Try again in {max(1, round(r['wait_seconds'] / 60))} minutes.")
     return RefreshOut(read=r["read"], wait_seconds=0, message=(f"Read the numbers of {r['read']} post"
                       f"{'' if r['read'] == 1 else 's'}." if r["read"] else "Nothing new to read."))
+
+
+# --- learning (brief section 12) -----------------------------------------------------------------------------------
+
+def _rule_out(r: learn.Rule) -> LearnRuleOut:
+    if r.enough and r.best is not None:
+        why = learn.best_words(r, r.best)
+    elif r.posts < learn.MIN_RULE:
+        more = learn.MIN_RULE - r.posts
+        why = f"Needs {more} more post{'s' if more != 1 else ''} with numbers before it suggests anything."
+    else:
+        only = r.best.label if r.best else "the same"
+        why = f"All your posts so far are {only}. It starts comparing once you try something else."
+    return LearnRuleOut(
+        id=r.id, title=learn.title_of(r.id), used_for=learn.used_for(r.id), on=r.on, enough=r.enough, posts=r.posts,
+        sure=r.sure(), why=why,
+        options=[LearnOptionOut(value=o.value, label=o.label, posts=o.n, effect=round(o.effect, 3),
+                                effect_words=learn.effect_words(o), best_chance=round(o.p_best, 3))
+                 for o in r.options[:5]])
+
+
+def _explore_words(share: float) -> str:
+    pct = round(share * 100)
+    if pct == 0:
+        return "Always the best so far. ClipMaker stops trying other times and styles, so it learns more slowly."
+    return (f"About {pct}% of suggestions try something other than the best so far, so ClipMaker keeps learning "
+            "what works.")
+
+
+def _learning() -> LearnedOut:
+    from backend.services.plan import clock
+
+    d_now = learn.model()
+    share = learn.explore_share()
+    changes, week = learn.changes(clock.now(), d_now)
+    platforms_used = {p["platform"] for p in insights_tracked()}
+    shown = [r for rid, r in d_now.rules.items() if not rid.startswith("time:") or rid[5:] in platforms_used]
+    return LearnedOut(
+        scored=d_now.scored,
+        message="" if d_now.scored else "ClipMaker starts learning once your posts have numbers.",
+        explore=share, explore_words=_explore_words(share), rules=[_rule_out(r) for r in shown],
+        changes=changes if d_now.scored else [],
+        changes_since=f"Since the week of {_week_words(week)}" if week else "")
+
+
+def insights_tracked() -> list[dict]:
+    with db.db() as conn:
+        return insights.tracked(conn)
+
+
+def _week_words(week: str) -> str:
+    from datetime import date
+
+    d = date.fromisoformat(week)
+    return f"{d.day} {('Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec')[d.month - 1]}"
+
+
+@router.get("/learning", response_model=LearnedOut)
+def learning_get() -> LearnedOut:
+    """What ClipMaker has learned from the posts' numbers, where it uses it, and what changed this week."""
+    return _learning()
+
+
+@router.put("/learning", response_model=LearnedOut)
+def learning_put(body: LearnedIn) -> LearnedOut:
+    """Turn a learned rule on or off, or set how often suggestions try something new (from the computer only: not in
+    the phone's allow-list)."""
+    if body.rule is not None:
+        if body.rule not in learn.rule_ids() or body.on is None:
+            raise HTTPException(422, detail={"code": "bad_rule", "message": "That isn't a rule ClipMaker learns."})
+        learn.set_rule(body.rule, body.on)
+    if body.explore is not None:
+        learn.set_explore(body.explore)
+    return _learning()

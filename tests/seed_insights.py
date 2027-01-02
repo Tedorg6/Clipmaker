@@ -7,7 +7,7 @@ against a real data folder: the app would show these invented numbers as yours.
 
 It also adds one Instagram post that went out 61 minutes ago with no numbers yet ("live"), which the test makes
 the fake Instagram know, so the app's own worker reads its first numbers while the test watches. It prints the
-live post's ids as JSON.
+live post's ids as JSON. Last week's learning snapshot is worked out from the readings that existed a week ago.
 
 The history has effects built in (short clips and evening posts do better), so the findings and best times have
 something to find. Each post's snapshots stop before its next scheduled read is due within 12 hours, so the app
@@ -54,6 +54,7 @@ def main() -> None:
     from backend import db
     from backend.services import storage
     from backend.services.posting import store
+    from backend.services import ffmpeg  # the one the app found: on CI it is downloaded, not on the PATH
 
     db.migrate()
     if "--remove" in sys.argv[2:]:
@@ -88,14 +89,16 @@ def main() -> None:
         hook = rng.choice(["teaser", "question", "statement", "statement"])
         facts = {"length_s": float(length), "category": rng.choice(["funny", "story", "how-to", "insightful", "surprising"]),
                  "hook": hook, "voices": rng.choice([1, 1, 2]), "caption_style": rng.choice(["bold", "karaoke", "clean"]),
-                 "hook_title": rng.random() < 0.5, "privacy": "public"}
+                 "hook_title": rng.random() < 0.5, "privacy": "public",
+                 "topics": [("money", "sleep", "habits", "cooking")[i % 4]]}  # not from rng: keeps the rest as it was
         effect = (1.6 if length < 20 else 1.2 if length < 40 else 0.9 if length <= 60 else 0.6)
         effect *= 1.5 if evening else 0.8
         effect *= 1.25 if hook == "teaser" else 1.0
+        effect *= 1.15 if facts["topics"] == ["money"] else 1.0
         views48 = BASE[platform] * effect * rng.lognormvariate(0, 0.35)
         poster = clips / f"history_{i + 1:02d}.jpg"
         c0, c1 = COLOURS[i % len(COLOURS)]
-        subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+        subprocess.run([ffmpeg.tools().ffmpeg, "-loglevel", "error", "-y", "-f", "lavfi", "-i",
                         f"gradients=s=216x384:c0={c0}:c1={c1}:x0=0:y0=0:x1=216:y1=384:seed={i}", "-frames:v", "1",
                         str(poster)], check=True)
         with db.db() as conn:
@@ -133,7 +136,7 @@ def main() -> None:
                 conn.execute("INSERT INTO post_stats(post_id, fetched_at, age_hours, metrics) VALUES(?,?,?,?)",
                              (post, posted + late * 3600, round(late, 3), db.dumps(m)))
     poster = clips / "live.jpg"
-    subprocess.run(["ffmpeg", "-loglevel", "error", "-y", "-f", "lavfi", "-i",
+    subprocess.run([ffmpeg.tools().ffmpeg, "-loglevel", "error", "-y", "-f", "lavfi", "-i",
                     "gradients=s=216x384:c0=0x3a1d5c:c1=0xb06ad8:x0=0:y0=0:x1=216:y1=384:seed=99", "-frames:v", "1",
                     str(poster)], check=True)
     posted = now - 61 * 60
@@ -147,10 +150,30 @@ def main() -> None:
             "INSERT INTO posts(clip_id, project_id, platform, state, idem_key, sent, remote, created_at, updated_at,"
             " posted_at) VALUES(?,?,'instagram','posted',?,?,?,?,?,?)",
             (cid, pid, store.new_key(), db.dumps({"caption": LIVE["title"], "facts": {
-                "length_s": 16.0, "category": "how-to", "hook": "question", "voices": 1, "caption_style": "bold",
+                "length_s": 16.0, "category": "how-to", "hook": "question", "voices": 1, "caption_style": "bold", "topics": ["habits"],
                 "hook_title": True, "privacy": "public"}}),
              db.dumps({"media_id": LIVE["media_id"], "container_id": "17800000000999"}), posted, posted, posted))
+    _last_week_snapshot(now)
     print(json.dumps({"seeded": True, **LIVE}))
+
+
+def _last_week_snapshot(now: float) -> None:
+    """What the learning model knew a week ago, from the posts and readings that existed then, saved as last week's
+    snapshot (so "What changed this week" has something to compare with, as it would after a week of use)."""
+    from backend import db
+    from backend.services.insights import learn, maths
+    from backend.services.insights.data import Data
+
+    d = Data()
+    cutoff = now - 7 * 86400
+    posts = [p for p in d.posts if p["posted_at"] <= cutoff]
+    snaps = {p["id"]: [x for x in d.snaps[p["id"]] if x["fetched_at"] <= cutoff] for p in posts}
+    base = maths.baselines(posts, snaps)
+    scores = {p["id"]: sc for p in posts if (sc := maths.score(p, snaps[p["id"]], base))}
+    m = learn.build(posts, snaps, scores, {p["id"]: d.local(p)[0] for p in posts}, set(), cutoff)
+    with db.db() as conn:
+        conn.execute("INSERT OR IGNORE INTO learn_snapshots(week, taken_at, model) VALUES(?,?,?)",
+                     (learn.week_of(cutoff), cutoff, db.dumps(learn.snapshot_json(m))))
 
 
 def remove() -> None:
@@ -167,6 +190,7 @@ def remove() -> None:
             conn.execute("DELETE FROM clips WHERE project_id=?", (row["id"],))
             conn.execute("DELETE FROM projects WHERE id=?", (row["id"],))
             shutil.rmtree(storage.project_dir(dict(row)), ignore_errors=True)
+        conn.execute("DELETE FROM learn_snapshots")  # all made from the test history (test data folders only)
     print(json.dumps({"removed": True}))
 
 
