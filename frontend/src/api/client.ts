@@ -45,6 +45,11 @@ export type SnapshotOut = S["SnapshotOut"];
 export type InsightsSummary = S["SummaryOut"];
 export type Learned = S["LearnedOut"];
 export type LearnRule = S["LearnRuleOut"];
+export type Trends = S["TrendsOut"];
+export type Trend = S["TrendOut"];
+export type TrendMatch = S["MatchOut"];
+export type TrendProfile = S["ProfileOut"];
+export type RefreshCost = S["RefreshCostOut"];
 export type InsightPost = S["InsightPostOut"];
 export type InsightsFindings = S["FindingsOut"];
 export type InsightFinding = S["FindingOut"];
@@ -337,6 +342,19 @@ export const api = {
   refreshInsights: () => request<S["RefreshOut"]>("POST", "/api/insights/refresh"),
   learned: () => request<Learned>("GET", "/api/insights/learning"),
   setLearned: (body: { rule?: string; on?: boolean; explore?: number }) => request<Learned>("PUT", "/api/insights/learning", body),
+  // Trends (brief section 13): reading is free; Refresh spends YouTube searches, the briefing spends AI budget.
+  trends: () => request<Trends>("GET", "/api/trends"),
+  trendsRefreshCost: () => request<RefreshCost>("GET", "/api/trends/refresh-cost"),
+  refreshTrends: () => request<S["StartedOut"]>("POST", "/api/trends/refresh"),
+  trendBriefing: () => request<S["StartedOut"]>("POST", "/api/trends/briefing"),
+  trendProfile: () => request<TrendProfile>("GET", "/api/trends/profile"),
+  setTrendProfile: (body: { keywords?: string[]; language?: string; region?: string; alerts?: boolean; briefing_weekly?: boolean }) =>
+    request<TrendProfile>("PUT", "/api/trends/profile", body),
+  addTrendChannel: (text: string) => request<TrendProfile>("POST", "/api/trends/channels", { text }),
+  removeTrendChannel: (id: string) => request<TrendProfile>("DELETE", `/api/trends/channels/${encodeURIComponent(id)}`),
+  suggestTrendKeywords: () => request<S["KeywordSuggestOut"]>("GET", "/api/trends/suggest-keywords"),
+  makeMoment: (projectId: number, start: number, term: string) =>
+    request<S["StartedOut"]>("POST", `/api/projects/${projectId}/moment`, { start, term }),
   setPostLink: (postId: number, url: string) => request<PanelOut>("POST", `/api/posts/${postId}/link`, { url }),
   youtubePlaylists: () => request<S["PlaylistOut"][]>("GET", "/api/youtube/playlists"),
   setRights: (projectId: number, rights: Rights) => request<ProjectDetail>("PATCH", `/api/projects/${projectId}`, { rights }),

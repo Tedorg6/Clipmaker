@@ -1168,6 +1168,32 @@ def render_one(job: dict, cancel: proc.CancelToken) -> None:
     make_clip(clip_id, pdir, media, transcript, cancel, lambda f, framing: rep.update(f))
 
 
+def _moment(pid: int, transcript: Transcript, options: ClipOptions, duration: float, near: dict,
+            existing: list[Candidate]) -> list[Candidate]:
+    """A clip that starts at the sentence the user chose (a trend's library match), on whole sentences, at the
+    project's clip length. Nothing if a clip already covers most of it."""
+    from backend.pipeline import boundaries, select_free
+
+    sentences = transcript.sentences
+    if transcript.no_speech or not sentences:
+        return []
+    at = float(near.get("start") or 0.0)
+    idx = min(range(len(sentences)), key=lambda i: abs(sentences[i].start - at))
+    lo, hi = boundaries.length_bounds(options)
+    c = boundaries.snap(Candidate(start=sentences[idx].start, end=sentences[idx].end, first_sentence=idx,
+                                  last_sentence=idx), transcript, lo, hi, 0.0, duration)
+    if c is None or any(boundaries.overlap_fraction(c, e) >= 0.5 for e in existing):
+        return []
+    texts = [s.text for s in sentences[c.first_sentence:c.last_sentence + 1]]
+    term = " ".join(str(near.get("term") or "").split())[:60]
+    pdir = storage.project_dir({"id": pid, "media_dir": _media_dir(pid)})
+    why = select_free.explain(transcript, load_signals(pdir) or Signals(step=0.5), c.start, c.end, lo, hi)
+    score = why.total if why else 50.0
+    reason = f"Talks about “{term}”, rising in your niche this week." if term else "The moment you chose."
+    return [c.model_copy(update={"title": select_free.make_title(texts), "reason": reason, "score": score, "why": why,
+                                 "category": select_free.guess_category(" ".join(texts), {})})]
+
+
 def find_more(job: dict, cancel: proc.CancelToken) -> None:
     """Find extra clips using the saved transcript, avoiding the ones already made."""
     project = _project(job["project_id"])
@@ -1188,10 +1214,16 @@ def find_more(job: dict, cancel: proc.CancelToken) -> None:
         rows = conn.execute("SELECT start, end, rank FROM clips WHERE project_id=?", (pid,)).fetchall()
     existing = [Candidate(start=r["start"], end=r["end"]) for r in rows]
     max_rank = max((r["rank"] for r in rows), default=0)
-    candidates = _select(pid, pdir, media, transcript, options, settings, cancel, rep, exclude=existing, want=want)
-    if not candidates:
-        _add_notice(pid, "I couldn't find any more strong moments in this video.")
+    near = params.get("near") if isinstance(params.get("near"), dict) else None
+    if near is not None:  # Trends > Make clips from this: the moment the user chose
+        candidates = _moment(pid, transcript, options, media.duration, near, existing)
+        if not candidates:
+            _add_notice(pid, "There's already a clip of that moment, so no new one was made.")
     else:
+        candidates = _select(pid, pdir, media, transcript, options, settings, cancel, rep, exclude=existing, want=want)
+        if not candidates:
+            _add_notice(pid, "I couldn't find any more strong moments in this video.")
+    if candidates:
         _create_clips(pid, candidates, options, transcript, start_rank=max_rank + 1)
     rep.finish_stage(media_seconds=0)
     rep.stage("clips", step=STEP_LABELS["framing"])

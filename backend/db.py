@@ -386,6 +386,64 @@ MIGRATIONS: list[str] = [
         model TEXT NOT NULL
     );
     """,
+    # 15: Trends (brief section 13). Public metadata of other people's videos found by the niche searches and the
+    # watched channels (titles, descriptions, durations and numbers only: never the videos), their channels' usual
+    # numbers, each refresh (for the daily search allowance and "fetched at"), per-keyword speed for alerts, the
+    # weekly AI briefings and the alerts already sent.
+    """
+    CREATE TABLE trend_videos (
+        video_id TEXT PRIMARY KEY,
+        channel_id TEXT NOT NULL,
+        channel_title TEXT NOT NULL DEFAULT '',
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        tags TEXT NOT NULL DEFAULT '[]',
+        published_at REAL NOT NULL,
+        duration_s REAL,
+        views REAL,
+        likes REAL,
+        comments REAL,
+        found_by TEXT NOT NULL DEFAULT '[]',     -- JSON: the keywords whose search found it, and/or "channel"
+        fetched_at REAL NOT NULL
+    );
+    CREATE INDEX trend_videos_published ON trend_videos(published_at);
+    CREATE TABLE trend_channels (
+        channel_id TEXT PRIMARY KEY,
+        title TEXT NOT NULL DEFAULT '',
+        avg_views REAL,                          -- all its views / all its videos (YouTube's channel statistics)
+        median_recent REAL,                      -- median views of its recent uploads (watched channels only)
+        uploads_per_week REAL,                   -- watched channels only
+        fetched_at REAL NOT NULL
+    );
+    CREATE TABLE trend_runs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        at REAL NOT NULL,
+        manual INTEGER NOT NULL DEFAULT 0,
+        searches INTEGER NOT NULL DEFAULT 0,
+        units INTEGER NOT NULL DEFAULT 0,
+        ok INTEGER NOT NULL DEFAULT 1,
+        problem TEXT
+    );
+    CREATE TABLE trend_keyword_stats (
+        keyword TEXT NOT NULL,
+        at REAL NOT NULL,
+        videos INTEGER NOT NULL,
+        median_speed REAL NOT NULL,              -- views per hour of its top results
+        PRIMARY KEY (keyword, at)
+    );
+    CREATE TABLE trend_briefings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        at REAL NOT NULL,
+        model TEXT NOT NULL,
+        cost REAL NOT NULL,
+        searches INTEGER NOT NULL,
+        items TEXT NOT NULL                      -- JSON: [{topic, why, angle, sources: [{url, title, date}]}]
+    );
+    CREATE TABLE trend_alerts (
+        key TEXT PRIMARY KEY,
+        at REAL NOT NULL
+    );
+    """,
 ]
 
 # Before these migrations run on an existing database, a copy is kept next to it under this name.

@@ -1187,6 +1187,98 @@
     "title": "BrandUse",
     "type": "object"
    },
+   "BriefingItemOut": {
+    "properties": {
+     "angle": {
+      "title": "Angle",
+      "type": "string"
+     },
+     "sources": {
+      "items": {
+       "$ref": "#/components/schemas/SourceOut"
+      },
+      "title": "Sources",
+      "type": "array"
+     },
+     "topic": {
+      "title": "Topic",
+      "type": "string"
+     },
+     "why": {
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "topic",
+     "why",
+     "angle",
+     "sources"
+    ],
+    "title": "BriefingItemOut",
+    "type": "object"
+   },
+   "BriefingOfferOut": {
+    "properties": {
+     "available": {
+      "title": "Available",
+      "type": "boolean"
+     },
+     "cost_words": {
+      "default": "",
+      "title": "Cost Words",
+      "type": "string"
+     },
+     "reason": {
+      "default": "",
+      "title": "Reason",
+      "type": "string"
+     }
+    },
+    "required": [
+     "available",
+     "reason",
+     "cost_words"
+    ],
+    "title": "BriefingOfferOut",
+    "type": "object"
+   },
+   "BriefingOut": {
+    "properties": {
+     "at": {
+      "title": "At",
+      "type": "number"
+     },
+     "cost": {
+      "title": "Cost",
+      "type": "number"
+     },
+     "items": {
+      "items": {
+       "$ref": "#/components/schemas/BriefingItemOut"
+      },
+      "title": "Items",
+      "type": "array"
+     },
+     "model": {
+      "title": "Model",
+      "type": "string"
+     },
+     "searches": {
+      "title": "Searches",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "at",
+     "model",
+     "cost",
+     "searches",
+     "items"
+    ],
+    "title": "BriefingOut",
+    "type": "object"
+   },
    "BringOverOut": {
     "properties": {
      "can_bring_over": {
@@ -2357,6 +2449,45 @@
      "since_words"
     ],
     "title": "ChangeOut",
+    "type": "object"
+   },
+   "ChannelIn": {
+    "properties": {
+     "text": {
+      "maxLength": 200,
+      "minLength": 1,
+      "title": "Text",
+      "type": "string"
+     }
+    },
+    "required": [
+     "text"
+    ],
+    "title": "ChannelIn",
+    "type": "object"
+   },
+   "ChannelOut": {
+    "properties": {
+     "handle": {
+      "default": "",
+      "title": "Handle",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "title",
+     "handle"
+    ],
+    "title": "ChannelOut",
     "type": "object"
    },
    "Chapter": {
@@ -3775,6 +3906,49 @@
     "title": "EstimateOut",
     "type": "object"
    },
+   "EvidenceOut": {
+    "properties": {
+     "channel": {
+      "title": "Channel",
+      "type": "string"
+     },
+     "published_at": {
+      "title": "Published At",
+      "type": "number"
+     },
+     "published_words": {
+      "title": "Published Words",
+      "type": "string"
+     },
+     "ratio_words": {
+      "title": "Ratio Words",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     },
+     "views_words": {
+      "title": "Views Words",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "channel",
+     "url",
+     "published_at",
+     "published_words",
+     "views_words",
+     "ratio_words"
+    ],
+    "title": "EvidenceOut",
+    "type": "object"
+   },
    "ExportAllRequest": {
     "properties": {
      "fps": {
@@ -4599,6 +4773,24 @@
     "title": "FontMetricsOut",
     "type": "object"
    },
+   "FormatOut": {
+    "properties": {
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "words": {
+      "title": "Words",
+      "type": "string"
+     }
+    },
+    "required": [
+     "title",
+     "words"
+    ],
+    "title": "FormatOut",
+    "type": "object"
+   },
    "FramingPreviewRequest": {
     "properties": {
      "asset_id": {
@@ -4872,6 +5064,37 @@
      "value"
     ],
     "title": "HeatPoint",
+    "type": "object"
+   },
+   "IdeaOut": {
+    "properties": {
+     "hook": {
+      "title": "Hook",
+      "type": "string"
+     },
+     "length": {
+      "title": "Length",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "why": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Why",
+      "type": "array"
+     }
+    },
+    "required": [
+     "title",
+     "hook",
+     "length",
+     "why"
+    ],
+    "title": "IdeaOut",
     "type": "object"
    },
    "ImageItem": {
@@ -5435,6 +5658,22 @@
      "v"
     ],
     "title": "Keyframe",
+    "type": "object"
+   },
+   "KeywordSuggestOut": {
+    "properties": {
+     "keywords": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Keywords",
+      "type": "array"
+     }
+    },
+    "required": [
+     "keywords"
+    ],
+    "title": "KeywordSuggestOut",
     "type": "object"
    },
    "KeywordsOut": {
@@ -6078,6 +6317,51 @@
     "title": "Marker",
     "type": "object"
    },
+   "MatchOut": {
+    "properties": {
+     "clip_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Clip Id"
+     },
+     "end": {
+      "title": "End",
+      "type": "number"
+     },
+     "project_id": {
+      "title": "Project Id",
+      "type": "integer"
+     },
+     "project_title": {
+      "title": "Project Title",
+      "type": "string"
+     },
+     "quote": {
+      "title": "Quote",
+      "type": "string"
+     },
+     "start": {
+      "title": "Start",
+      "type": "number"
+     }
+    },
+    "required": [
+     "project_id",
+     "project_title",
+     "start",
+     "end",
+     "quote",
+     "clip_id"
+    ],
+    "title": "MatchOut",
+    "type": "object"
+   },
    "MeOut": {
     "properties": {
      "expires_at": {
@@ -6289,6 +6573,26 @@
      "license_name"
     ],
     "title": "ModelOut",
+    "type": "object"
+   },
+   "MomentIn": {
+    "properties": {
+     "start": {
+      "minimum": 0.0,
+      "title": "Start",
+      "type": "number"
+     },
+     "term": {
+      "default": "",
+      "maxLength": 60,
+      "title": "Term",
+      "type": "string"
+     }
+    },
+    "required": [
+     "start"
+    ],
+    "title": "MomentIn",
     "type": "object"
    },
    "MoreRequest": {
@@ -8195,6 +8499,139 @@
     "title": "PreviewRequest",
     "type": "object"
    },
+   "ProfileIn": {
+    "properties": {
+     "alerts": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Alerts"
+     },
+     "briefing_weekly": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Briefing Weekly"
+     },
+     "keywords": {
+      "anyOf": [
+       {
+        "items": {
+         "type": "string"
+        },
+        "maxItems": 50,
+        "type": "array"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Keywords"
+     },
+     "language": {
+      "anyOf": [
+       {
+        "maxLength": 2,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Language"
+     },
+     "region": {
+      "anyOf": [
+       {
+        "maxLength": 2,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Region"
+     }
+    },
+    "title": "ProfileIn",
+    "type": "object"
+   },
+   "ProfileOut": {
+    "properties": {
+     "alerts": {
+      "title": "Alerts",
+      "type": "boolean"
+     },
+     "briefing_weekly": {
+      "title": "Briefing Weekly",
+      "type": "boolean"
+     },
+     "channels": {
+      "items": {
+       "$ref": "#/components/schemas/ChannelOut"
+      },
+      "title": "Channels",
+      "type": "array"
+     },
+     "detected_language": {
+      "title": "Detected Language",
+      "type": "string"
+     },
+     "keywords": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Keywords",
+      "type": "array"
+     },
+     "language": {
+      "title": "Language",
+      "type": "string"
+     },
+     "max_channels": {
+      "default": 10,
+      "title": "Max Channels",
+      "type": "integer"
+     },
+     "max_keywords": {
+      "default": 12,
+      "title": "Max Keywords",
+      "type": "integer"
+     },
+     "region": {
+      "title": "Region",
+      "type": "string"
+     },
+     "youtube_connected": {
+      "title": "Youtube Connected",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "keywords",
+     "language",
+     "region",
+     "channels",
+     "alerts",
+     "briefing_weekly",
+     "detected_language",
+     "youtube_connected",
+     "max_keywords",
+     "max_channels"
+    ],
+    "title": "ProfileOut",
+    "type": "object"
+   },
    "ProgressItem": {
     "additionalProperties": false,
     "description": "A thin bar along the top or bottom edge that fills from left to right while the item shows.",
@@ -9063,6 +9500,37 @@
      "clip_length"
     ],
     "title": "RefindRequest",
+    "type": "object"
+   },
+   "RefreshCostOut": {
+    "properties": {
+     "keywords": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Keywords",
+      "type": "array"
+     },
+     "possible": {
+      "title": "Possible",
+      "type": "boolean"
+     },
+     "searches_left": {
+      "title": "Searches Left",
+      "type": "integer"
+     },
+     "words": {
+      "title": "Words",
+      "type": "string"
+     }
+    },
+    "required": [
+     "keywords",
+     "searches_left",
+     "words",
+     "possible"
+    ],
+    "title": "RefreshCostOut",
     "type": "object"
    },
    "RefreshOut": {
@@ -10453,6 +10921,29 @@
     "title": "SoundOut",
     "type": "object"
    },
+   "SourceOut": {
+    "properties": {
+     "date": {
+      "title": "Date",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "url": {
+      "title": "Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "url",
+     "title",
+     "date"
+    ],
+    "title": "SourceOut",
+    "type": "object"
+   },
    "Speaker": {
     "description": "A voice in the video: \"Speaker 1\", \"Speaker 2\"... until the person names it.",
     "properties": {
@@ -10522,6 +11013,19 @@
      "segments"
     ],
     "title": "SpeechOut",
+    "type": "object"
+   },
+   "StartedOut": {
+    "properties": {
+     "started": {
+      "title": "Started",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "started"
+    ],
+    "title": "StartedOut",
     "type": "object"
    },
    "StepOut": {
@@ -12077,6 +12581,205 @@
      "items"
     ],
     "title": "TranslationLayers",
+    "type": "object"
+   },
+   "TrendOut": {
+    "properties": {
+     "angle": {
+      "title": "Angle",
+      "type": "string"
+     },
+     "evidence": {
+      "items": {
+       "$ref": "#/components/schemas/EvidenceOut"
+      },
+      "title": "Evidence",
+      "type": "array"
+     },
+     "fit": {
+      "enum": [
+       "strong",
+       "good",
+       "loose"
+      ],
+      "title": "Fit",
+      "type": "string"
+     },
+     "fit_words": {
+      "title": "Fit Words",
+      "type": "string"
+     },
+     "fresh": {
+      "title": "Fresh",
+      "type": "string"
+     },
+     "hook": {
+      "title": "Hook",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "length": {
+      "title": "Length",
+      "type": "string"
+     },
+     "matches": {
+      "items": {
+       "$ref": "#/components/schemas/MatchOut"
+      },
+      "title": "Matches",
+      "type": "array"
+     },
+     "term": {
+      "title": "Term",
+      "type": "string"
+     },
+     "topic": {
+      "title": "Topic",
+      "type": "string"
+     },
+     "why": {
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "topic",
+     "term",
+     "why",
+     "fresh",
+     "fit",
+     "fit_words",
+     "angle",
+     "length",
+     "hook",
+     "evidence",
+     "matches"
+    ],
+    "title": "TrendOut",
+    "type": "object"
+   },
+   "TrendsOut": {
+    "properties": {
+     "alerts": {
+      "title": "Alerts",
+      "type": "boolean"
+     },
+     "briefing": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/BriefingOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "briefing_offer": {
+      "$ref": "#/components/schemas/BriefingOfferOut"
+     },
+     "briefing_problem": {
+      "default": "",
+      "title": "Briefing Problem",
+      "type": "string"
+     },
+     "briefing_running": {
+      "title": "Briefing Running",
+      "type": "boolean"
+     },
+     "briefing_weekly": {
+      "title": "Briefing Weekly",
+      "type": "boolean"
+     },
+     "fetched_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fetched At"
+     },
+     "formats": {
+      "items": {
+       "$ref": "#/components/schemas/FormatOut"
+      },
+      "title": "Formats",
+      "type": "array"
+     },
+     "ideas": {
+      "items": {
+       "$ref": "#/components/schemas/IdeaOut"
+      },
+      "title": "Ideas",
+      "type": "array"
+     },
+     "keywords": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Keywords",
+      "type": "array"
+     },
+     "problem": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Problem"
+     },
+     "profile_set": {
+      "title": "Profile Set",
+      "type": "boolean"
+     },
+     "refreshing": {
+      "title": "Refreshing",
+      "type": "boolean"
+     },
+     "searches_left": {
+      "title": "Searches Left",
+      "type": "integer"
+     },
+     "trends": {
+      "items": {
+       "$ref": "#/components/schemas/TrendOut"
+      },
+      "title": "Trends",
+      "type": "array"
+     },
+     "youtube_connected": {
+      "title": "Youtube Connected",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "profile_set",
+     "keywords",
+     "youtube_connected",
+     "fetched_at",
+     "problem",
+     "refreshing",
+     "searches_left",
+     "trends",
+     "formats",
+     "ideas",
+     "briefing",
+     "briefing_offer",
+     "briefing_running",
+     "briefing_problem",
+     "briefing_weekly",
+     "alerts"
+    ],
+    "title": "TrendsOut",
     "type": "object"
    },
    "UpdateOut": {
@@ -19645,6 +20348,59 @@
     ]
    }
   },
+  "/api/projects/{project_id}/moment": {
+   "post": {
+    "description": "Trends > Make clips from this: a clip starting at that moment, made like \"Find more\".",
+    "operationId": "make_moment_api_projects__project_id__moment_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MomentIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StartedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Make Moment",
+    "tags": [
+     "trends"
+    ]
+   }
+  },
   "/api/projects/{project_id}/more": {
    "post": {
     "operationId": "more_clips_api_projects__project_id__more_post",
@@ -21119,6 +21875,255 @@
     "summary": "Model Download",
     "tags": [
      "translations"
+    ]
+   }
+  },
+  "/api/trends": {
+   "get": {
+    "operationId": "get_trends_api_trends_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TrendsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Trends",
+    "tags": [
+     "trends"
+    ]
+   }
+  },
+  "/api/trends/briefing": {
+   "post": {
+    "description": "The Trend briefing, after the user has seen what it can cost (the screen asks first).",
+    "operationId": "briefing_api_trends_briefing_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StartedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Briefing",
+    "tags": [
+     "trends"
+    ]
+   }
+  },
+  "/api/trends/channels": {
+   "post": {
+    "operationId": "add_channel_api_trends_channels_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ChannelIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Add Channel",
+    "tags": [
+     "trends"
+    ]
+   }
+  },
+  "/api/trends/channels/{channel_id}": {
+   "delete": {
+    "operationId": "remove_channel_api_trends_channels__channel_id__delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "channel_id",
+      "required": true,
+      "schema": {
+       "title": "Channel Id",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Remove Channel",
+    "tags": [
+     "trends"
+    ]
+   }
+  },
+  "/api/trends/profile": {
+   "get": {
+    "operationId": "get_profile_api_trends_profile_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Profile",
+    "tags": [
+     "trends"
+    ]
+   },
+   "put": {
+    "operationId": "put_profile_api_trends_profile_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ProfileIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProfileOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Profile",
+    "tags": [
+     "trends"
+    ]
+   }
+  },
+  "/api/trends/refresh": {
+   "post": {
+    "operationId": "refresh_api_trends_refresh_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/StartedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Refresh",
+    "tags": [
+     "trends"
+    ]
+   }
+  },
+  "/api/trends/refresh-cost": {
+   "get": {
+    "operationId": "refresh_cost_api_trends_refresh_cost_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RefreshCostOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Refresh Cost",
+    "tags": [
+     "trends"
+    ]
+   }
+  },
+  "/api/trends/suggest-keywords": {
+   "get": {
+    "operationId": "suggest_keywords_api_trends_suggest_keywords_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/KeywordSuggestOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Suggest Keywords",
+    "tags": [
+     "trends"
     ]
    }
   },

@@ -125,9 +125,18 @@ class _Clip:
         return None if db.get_setting("picking_mode") != "ai" else self.got.ai()
 
 
+def _niche(words: Optional[list[str]] = None) -> list[str]:
+    """The niche profile's keywords (Settings > Your niche); with `words`, only those the clip talks about."""
+    keywords = [str(k) for k in db.get_setting("trends_keywords") or []]
+    if words is None:
+        return keywords
+    said = {post_text._content(w) for w in words} - {None, ""}
+    return [k for k in keywords if any(post_text._content(w) in said for w in k.split())]
+
+
 def _free(clip: _Clip, pid: str, part: str, tone: str, tags: list[dict]) -> object:
     if part == "hashtags":
-        return post_text.hashtags_free(clip.words, pid, clip.guessed)
+        return post_text.hashtags_free(clip.words, pid, clip.guessed, niche=_niche(clip.words))
     if part == "title":
         lim = platforms.text_limit(pid, "title")
         return post_text.title_free(clip.sentences, clip.topic, clip.title, tone, lim["value"])
@@ -209,7 +218,7 @@ def suggest_post_text(clip_id: int, platform: Platform, body: SuggestIn) -> Sugg
         try:
             value, cost = post_text.suggest_ai(body.part, pid=platform, tone=body.tone, words=" ".join(clip.words),
                                                clip_title=clip.title, room=room, count=count, want_tags=want,
-                                               model=ai[0], api_key=ai[1])
+                                               niche=_niche(), model=ai[0], api_key=ai[1])
         except select_ai.AIError as exc:
             if exc.budget:
                 from backend.services import budget

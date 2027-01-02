@@ -177,6 +177,13 @@ DEFAULT_SETTINGS: dict[str, object] = {
     "learn_from_me": True,  # rank clips by what I usually keep (brief section 6.4); never leaves the computer
     "learn_explore": 0.2,  # Try new things: the share of suggestions that try something other than the best (12.2)
     "learn_off": [],  # learned rules the user turned off (ids like "time:youtube", "length")
+    # Trends (brief section 13): the niche profile and its switches.
+    "trends_keywords": [],  # confirmed topics and keywords, searched on YouTube
+    "trends_language": "",  # ISO 639-1, e.g. "en" ("" = the language of the user's videos)
+    "trends_region": "",  # ISO 3166-1 alpha-2, e.g. "US" ("" = anywhere)
+    "trends_channels": [],  # similar public YouTube channels to watch: [{"id", "title", "handle"}]
+    "trends_alerts": False,  # a notification when a keyword rises sharply or a library match appears
+    "trends_briefing_weekly": False,  # a weekly Trend briefing by Claude with web search (costs money: off until on)
     "phone_port": 0,  # chosen the first time, then kept so the phone's bookmark keeps working
     "ai_budget": 5.0,  # dollars a month for everything that uses Claude; warned at 80%, paused at the cap
     "speech_quality": None,  # None = choose by hardware

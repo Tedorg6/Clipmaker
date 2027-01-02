@@ -670,10 +670,11 @@ def lane(stop_event) -> None:
     moved = store.interrupted()
     if moved:
         log.info("%s post(s) were being sent when ClipMaker stopped; they'll be checked first", moved)
-    from backend.services import insights, plan
+    from backend.services import insights, plan, trends
     from backend.services.plan import clock as plan_clock
 
     next_check = next_plan = 0.0
+    next_trends = time.monotonic() + 60.0
     next_stats = time.monotonic() + min(30.0, insights.EVERY * 2)  # after the first posts and checks
     while not stop_event.is_set():
         try:
@@ -687,6 +688,9 @@ def lane(stop_event) -> None:
             if time.monotonic() >= next_stats:
                 next_stats = time.monotonic() + insights.EVERY
                 insights.tick(plan_clock.now())
+            if time.monotonic() >= next_trends:
+                next_trends = time.monotonic() + trends.TICK
+                trends.start_tick(plan_clock.now())
             post = store.claim_queued()
             if post is None:
                 stop_event.wait(0.5)

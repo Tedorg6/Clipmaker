@@ -251,6 +251,33 @@ Once your posts have numbers, **Insights** shows **What ClipMaker is learning**,
 
 ![Plan with a learned best time, a "trying new" time and the suggested next clip (test data)](docs/screenshots/insights/plan-learned-dark.webp)
 
+### See what's rising in your niche
+
+**Trends** shows what is doing well in your niche on YouTube this week, and which of your own videos already talk
+about it. Set it up in **Settings > Your niche**: a few keywords (or **Suggest keywords from my videos**, then pick
+the ones that fit), your language and region, and similar YouTube channels to watch. YouTube must be connected in
+Accounts: the searches use your own account.
+
+- **This week in your niche**: topics that several channels are doing well with in the last 7 days, well above
+  their usual views, with the videos as evidence (links and dates), how fresh it is, how well it fits you, and a
+  suggested angle, length and opening.
+- **Matches in your library**: moments in your own videos where you talk about a rising topic. **Make clips from
+  this** makes a clip that starts right there.
+- **Formats that are working** (length, title style, how often the channels you watch post) and **Ideas to film
+  next**, which also use what has worked on your own posts.
+- **Refresh** shows what it uses before it runs (a few of YouTube's free daily searches, at most 10 a day). It also
+  refreshes by itself once a day. Optional **Trend alerts** tell you when a keyword suddenly speeds up.
+- The weekly **Trend briefing** (optional, needs your Anthropic key): Claude searches the web and writes a short
+  summary with dated sources. It shows the most it can cost before it runs (about $0.31 with the default AI model,
+  from your AI budget) and sends only your keywords, language and region.
+- Only public titles, descriptions, lengths and numbers are read. ClipMaker never downloads other people's videos,
+  doesn't use Google Trends (its API is invitation-only) or unofficial scrapers, and can't add trending sounds:
+  add those in the platform's own app.
+
+![Trends with a made-up cooking niche (test data from the fake YouTube used by the tests)](docs/screenshots/trends/trends-dark.webp)
+
+![Settings, Your niche (test data)](docs/screenshots/trends/settings-niche-dark.webp)
+
 ## The editor
 
 ![The editor: tools on the left, the preview in the middle, settings on the right, and the timeline below](docs/screenshots/after/editor-text-desktop-dark.webp)

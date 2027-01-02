@@ -1074,6 +1074,64 @@ learns from how *posted* clips did. All in `backend/services/insights/learn.py`,
   Plan times and their reasons, switches, next clip, the ranking part, snapshots and changes, the API, the phone,
   topics) and the learning part of `frontend/e2e/insights.spec.ts`.
 
+### Trends (brief section 13, milestone 10)
+
+- **Niche profile** (Settings > Your niche, `components/NicheSettings.tsx`): settings `trends_keywords` (at most
+  12, cleaned), `trends_language` (empty = the language of the user's own videos), `trends_region`,
+  `trends_channels` (at most 10, looked up with `channels.list` by `forHandle` or `id`; only the id, title and
+  handle are kept), `trends_alerts`, `trends_briefing_weekly` (both off by default). "Suggest keywords from my
+  videos" (`library.suggestions`: `post_text.topics` of each finished project, counted across videos, minus ones
+  already there and past tenses) only offers; a keyword is added when the user clicks it.
+- **Sources** (`backend/services/trends/`): the YouTube Data API with the user's own connected account only
+  (`youtube.py`): `search.list` (`type=video`, `order=viewCount`, `publishedAfter` = 7 days ago, `regionCode`,
+  `relevanceLanguage`, 25 results, 100 units), `channels.list` (statistics, uploads playlist), `playlistItems.list`
+  for watched channels (15 latest), `videos.list` (snippet, contentDetails, statistics). Only titles,
+  descriptions (500 characters), tags, durations and numbers are read and stored (`trend_videos`, migration 15,
+  forgotten after 35 days). No video is ever downloaded. Not used, and the screen says why: Google Trends (alpha by
+  application; no unofficial scrapers) and `chart=mostPopular` (only Music, Movies and Gaming since 2025-07-21).
+- **Search cap**: at most 10 searches a day (`youtube.DAILY_SEARCHES`, of YouTube's 100; the day is Pacific time,
+  when YouTube's allowance restarts) and 5 a refresh, rotating through the keywords searched longest ago. A
+  used-up allowance (403 quotaExceeded) is said plainly; nothing is invented. Watched channels cost 1 unit each.
+- **Refresh**: by itself once every 20 hours when a niche is set and YouTube is connected (`trends.tick`, run in
+  its own thread from the posting lane every 10 minutes), or with Refresh (which first shows what it uses:
+  `GET /api/trends/refresh-cost`). Runs are kept in `trend_runs` (searches, units, problem).
+- **Maths** (`analyse.py`, all from the stored metadata): speed = views / hours since upload; a video's ratio =
+  views / its channel's usual (the median of a watched channel's uploads at least 2 days old, else the channel's
+  lifetime average views per video), capped at 100. A trend is a title term (1–3 meaningful words, minus noise
+  words and the user's own keywords) in at least 3 videos from at least 2 channels in the last 7 days, median ratio
+  at least 1.5 and at least two videos at 2× or more; score = Σ log2(1 + ratio) × (1 + 0.1 × channels); terms
+  covering the same videos (Jaccard ≥ 0.6) fold into the best, longest phrase; at most 8. Fit: "strong" when the
+  user's transcripts mention it (whole words, plural s/es), "good" when a keyword's search found it, else
+  "loose". Angle and title templates by the videos' common title style; length = their median (Shorts only);
+  hook = what has worked on the user's posts (learned `hook` rule), else by style. Formats: the fastest quarter
+  (at least 5) of the week's videos against all of them (length, title styles at ≥ 1.2× their share, title
+  length) and the watched channels' uploads a week. Ideas: up to 5, from trends, then from learned topics.
+- **Library matches** (`library.py`): the first sentence in each finished project that mentions the topic,
+  newest projects first, 3 per topic, with an existing clip that already covers it. "Make clips from this"
+  (`POST /api/projects/{id}/moment`) queues a "more" job with `params.near`; `runner._moment` starts at that
+  sentence, snaps to whole sentences at the project's clip length, skips it if a clip overlaps it by half or more,
+  reason "Talks about “{term}”, rising in your niche this week."
+- **Alerts** (only with `trends_alerts`): a keyword whose top videos' median speed is at least 2× what it was at
+  least 20 hours earlier (needs 5 videos), once per keyword per week; a new library match without a clip, once per
+  topic and project (`trend_alerts`). Through `notify.add` (desktop notifications, which respect their settings).
+- **Trend briefing** (`briefing.py`, only with the user's key, within the AI budget): one Messages call with the
+  `web_search_20260318` tool, `max_uses` 10; `pause_turn` is resumed up to 3 times. The budget is checked against
+  the worst case (10 searches at $0.01 plus 90,000 input and 3,000 output tokens at the chosen model's prices) and
+  every response is recorded as feature "trends" (tokens plus $0.01 a search). Only the keywords, language,
+  region and today's date are sent. The answer is plain text (citations can't be combined with structured outputs)
+  in a fixed shape; a source is kept only if the search returned that exact URL and it has a date (the page age,
+  else the date the answer gives, never after today); a trend without a dated source is dropped. Manual runs ask
+  first with the cost; the weekly run is off by default. Tests use a fake client: never the real API.
+- API: `GET /api/trends` (the phone gets this only), `GET /api/trends/refresh-cost`, `POST /api/trends/refresh`,
+  `POST /api/trends/briefing`, `GET/PUT /api/trends/profile`, `POST /api/trends/channels`,
+  `DELETE /api/trends/channels/{id}`, `GET /api/trends/suggest-keywords`, `POST /api/projects/{id}/moment`.
+  Niche keywords also go into hashtag suggestions (free tags: only keywords the clip talks about; AI: as context).
+- UI: `screens/Trends.tsx` (nav "Trends"; below 768px the right-hand nav links are icons, below 520px all).
+  Sounds: the posting APIs can't attach platform sounds; the screen says to add one in the platform's app.
+- Fakes: `tests/fake_platforms.py` `trends_world` (`/_control {"trends_world": true}`): six made-up cooking
+  channels, "stew", "air fryer potatoes" and "miso butter" rising; `search.list` with `yt_search_quota` failure.
+- Tests: `tests/test_trends.py`, `frontend/e2e/trends.spec.ts`, `src/components/trendsText.test.ts`.
+
 ### Platform rules, checked 2027-01-01 (re-check before relying on them)
 
 Direct fetches of developers.facebook.com, developers.tiktok.com and v2.tauri.app are blocked in the cloud

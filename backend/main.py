@@ -30,6 +30,7 @@ from backend.api import accounts as accounts_api
 from backend.api import posts as posts_api
 from backend.api import plan as plan_api
 from backend.api import insights as insights_api
+from backend.api import trends as trends_api
 from backend.api import queue as queue_api
 from backend.api import smart as smart_api
 from backend.api import templates as templates_api
@@ -97,6 +98,8 @@ def create_app(port: Optional[int] = None, extra_hosts: tuple[str, ...] = ()) ->
     app.include_router(posts_api.router)
     app.include_router(plan_api.router)
     app.include_router(insights_api.router)
+    app.include_router(trends_api.router)
+    app.include_router(trends_api.moment_router)
 
     if config.FONTS_DIR.exists():
         app.mount("/fonts", StaticFiles(directory=config.FONTS_DIR), name="fonts")

@@ -53,12 +53,12 @@ PHONE_ROUTES: list[tuple[set[str], re.Pattern[str]]] = [
             rf"/api/exports/{_ID}(/(events|download))?", r"/api/assets", rf"/api/assets/{_ID}/(file|metrics|sound)",
             rf"/api/media/{_ID}/.+", r"/api/translate/models/[a-z]{2,3}/[a-z]{2,3}",
             r"/api/plan", r"/api/plan/attention", rf"/api/posts/{_ID}/approval",
-            r"/api/insights/(summary|posts|findings|best-times|learning)",
+            r"/api/insights/(summary|posts|findings|best-times|learning)", r"/api/trends",
         ],
         "POST": [
             r"/api/phone/(pair|signout)", r"/api/inspect", r"/api/projects", r"/api/projects/upload", r"/api/queue/links",
             r"/api/queue/order", rf"/api/queue/{_ID}/(pause|resume)",
-            rf"/api/projects/{_ID}/(cancel|resume|more|refind|estimate-length|export-all|apply)",
+            rf"/api/projects/{_ID}/(cancel|resume|more|refind|estimate-length|export-all|apply|moment)",
             rf"/api/clips/{_ID}/(render|export|export-estimate|preview-render|cover|caption-layout|caption-emoji|framing-preview"
             r"|timeline-captions|timeline-speech|timeline-swears|timeline-translation|translate|hook-titles|keywords|emphasis|find-fillers"
             r"|find-pauses|fit-length|reversed|voice-sample|teaser)",

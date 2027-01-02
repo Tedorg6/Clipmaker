@@ -2571,6 +2571,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects/{project_id}/moment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Moment
+         * @description Trends > Make clips from this: a clip starting at that moment, made like "Find more".
+         */
+        post: operations["make_moment_api_projects__project_id__moment_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/{project_id}/more": {
         parameters: {
             query?: never;
@@ -3160,6 +3180,146 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Trends */
+        get: operations["get_trends_api_trends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trends/briefing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Briefing
+         * @description The Trend briefing, after the user has seen what it can cost (the screen asks first).
+         */
+        post: operations["briefing_api_trends_briefing_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trends/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add Channel */
+        post: operations["add_channel_api_trends_channels_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trends/channels/{channel_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove Channel */
+        delete: operations["remove_channel_api_trends_channels__channel_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trends/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Profile */
+        get: operations["get_profile_api_trends_profile_get"];
+        /** Put Profile */
+        put: operations["put_profile_api_trends_profile_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trends/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Refresh */
+        post: operations["refresh_api_trends_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trends/refresh-cost": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Refresh Cost */
+        get: operations["refresh_cost_api_trends_refresh_cost_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/trends/suggest-keywords": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggest Keywords */
+        get: operations["suggest_keywords_api_trends_suggest_keywords_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/watch-folder": {
         parameters: {
             query?: never;
@@ -3712,6 +3872,45 @@ export interface components {
             /** Project Id */
             project_id: number;
         };
+        /** BriefingItemOut */
+        BriefingItemOut: {
+            /** Angle */
+            angle: string;
+            /** Sources */
+            sources: components["schemas"]["SourceOut"][];
+            /** Topic */
+            topic: string;
+            /** Why */
+            why: string;
+        };
+        /** BriefingOfferOut */
+        BriefingOfferOut: {
+            /** Available */
+            available: boolean;
+            /**
+             * Cost Words
+             * @default
+             */
+            cost_words: string;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+        };
+        /** BriefingOut */
+        BriefingOut: {
+            /** At */
+            at: number;
+            /** Cost */
+            cost: number;
+            /** Items */
+            items: components["schemas"]["BriefingItemOut"][];
+            /** Model */
+            model: string;
+            /** Searches */
+            searches: number;
+        };
         /** BringOverOut */
         BringOverOut: {
             /** Can Bring Over */
@@ -4221,6 +4420,23 @@ export interface components {
             since_words: string;
             /** Views */
             views: number | null;
+        };
+        /** ChannelIn */
+        ChannelIn: {
+            /** Text */
+            text: string;
+        };
+        /** ChannelOut */
+        ChannelOut: {
+            /**
+             * Handle
+             * @default
+             */
+            handle: string;
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
         };
         /** Chapter */
         Chapter: {
@@ -4804,6 +5020,23 @@ export interface components {
             /** Width */
             width: number;
         };
+        /** EvidenceOut */
+        EvidenceOut: {
+            /** Channel */
+            channel: string;
+            /** Published At */
+            published_at: number;
+            /** Published Words */
+            published_words: string;
+            /** Ratio Words */
+            ratio_words: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+            /** Views Words */
+            views_words: string;
+        };
         /** ExportAllRequest */
         ExportAllRequest: {
             /**
@@ -5104,6 +5337,13 @@ export interface components {
             /** Url */
             url: string;
         };
+        /** FormatOut */
+        FormatOut: {
+            /** Title */
+            title: string;
+            /** Words */
+            words: string;
+        };
         /** FramingPreviewRequest */
         FramingPreviewRequest: {
             /** Asset Id */
@@ -5212,6 +5452,17 @@ export interface components {
             start: number;
             /** Value */
             value: number;
+        };
+        /** IdeaOut */
+        IdeaOut: {
+            /** Hook */
+            hook: string;
+            /** Length */
+            length: string;
+            /** Title */
+            title: string;
+            /** Why */
+            why: string[];
         };
         /** ImageItem */
         ImageItem: {
@@ -5385,6 +5636,11 @@ export interface components {
             t: number;
             /** V */
             v: number;
+        };
+        /** KeywordSuggestOut */
+        KeywordSuggestOut: {
+            /** Keywords */
+            keywords: string[];
         };
         /** KeywordsOut */
         KeywordsOut: {
@@ -5633,6 +5889,21 @@ export interface components {
             /** T */
             t: number;
         };
+        /** MatchOut */
+        MatchOut: {
+            /** Clip Id */
+            clip_id: number | null;
+            /** End */
+            end: number;
+            /** Project Id */
+            project_id: number;
+            /** Project Title */
+            project_title: string;
+            /** Quote */
+            quote: string;
+            /** Start */
+            start: number;
+        };
         /** MeOut */
         MeOut: {
             /** Expires At */
@@ -5753,6 +6024,16 @@ export interface components {
             state: "missing" | "running" | "done" | "failed";
             /** Total */
             total: number | null;
+        };
+        /** MomentIn */
+        MomentIn: {
+            /** Start */
+            start: number;
+            /**
+             * Term
+             * @default
+             */
+            term?: string;
         };
         /** MoreRequest */
         MoreRequest: {
@@ -6518,6 +6799,48 @@ export interface components {
             /** Watermark */
             watermark?: boolean | null;
         };
+        /** ProfileIn */
+        ProfileIn: {
+            /** Alerts */
+            alerts?: boolean | null;
+            /** Briefing Weekly */
+            briefing_weekly?: boolean | null;
+            /** Keywords */
+            keywords?: string[] | null;
+            /** Language */
+            language?: string | null;
+            /** Region */
+            region?: string | null;
+        };
+        /** ProfileOut */
+        ProfileOut: {
+            /** Alerts */
+            alerts: boolean;
+            /** Briefing Weekly */
+            briefing_weekly: boolean;
+            /** Channels */
+            channels: components["schemas"]["ChannelOut"][];
+            /** Detected Language */
+            detected_language: string;
+            /** Keywords */
+            keywords: string[];
+            /** Language */
+            language: string;
+            /**
+             * Max Channels
+             * @default 10
+             */
+            max_channels: number;
+            /**
+             * Max Keywords
+             * @default 12
+             */
+            max_keywords: number;
+            /** Region */
+            region: string;
+            /** Youtube Connected */
+            youtube_connected: boolean;
+        };
         /**
          * ProgressItem
          * @description A thin bar along the top or bottom edge that fills from left to right while the item shows.
@@ -6820,6 +7143,17 @@ export interface components {
             clip_length: components["schemas"]["AutoLength"] | components["schemas"]["TargetLength"] | components["schemas"]["RangeLength"];
             /** Count */
             count?: "auto" | number | null;
+        };
+        /** RefreshCostOut */
+        RefreshCostOut: {
+            /** Keywords */
+            keywords: string[];
+            /** Possible */
+            possible: boolean;
+            /** Searches Left */
+            searches_left: number;
+            /** Words */
+            words: string;
         };
         /** RefreshOut */
         RefreshOut: {
@@ -7306,6 +7640,15 @@ export interface components {
             /** Step */
             step: number;
         };
+        /** SourceOut */
+        SourceOut: {
+            /** Date */
+            date: string;
+            /** Title */
+            title: string;
+            /** Url */
+            url: string;
+        };
         /**
          * Speaker
          * @description A voice in the video: "Speaker 1", "Speaker 2"... until the person names it.
@@ -7348,6 +7691,11 @@ export interface components {
                 number,
                 number
             ][];
+        };
+        /** StartedOut */
+        StartedOut: {
+            /** Started */
+            started: boolean;
         };
         /** StepOut */
         StepOut: {
@@ -8035,6 +8383,72 @@ export interface components {
         TranslationLayers: {
             /** Items */
             items: components["schemas"]["TextItem"][];
+        };
+        /** TrendOut */
+        TrendOut: {
+            /** Angle */
+            angle: string;
+            /** Evidence */
+            evidence: components["schemas"]["EvidenceOut"][];
+            /**
+             * Fit
+             * @enum {string}
+             */
+            fit: "strong" | "good" | "loose";
+            /** Fit Words */
+            fit_words: string;
+            /** Fresh */
+            fresh: string;
+            /** Hook */
+            hook: string;
+            /** Id */
+            id: string;
+            /** Length */
+            length: string;
+            /** Matches */
+            matches: components["schemas"]["MatchOut"][];
+            /** Term */
+            term: string;
+            /** Topic */
+            topic: string;
+            /** Why */
+            why: string;
+        };
+        /** TrendsOut */
+        TrendsOut: {
+            /** Alerts */
+            alerts: boolean;
+            briefing: components["schemas"]["BriefingOut"] | null;
+            briefing_offer: components["schemas"]["BriefingOfferOut"];
+            /**
+             * Briefing Problem
+             * @default
+             */
+            briefing_problem: string;
+            /** Briefing Running */
+            briefing_running: boolean;
+            /** Briefing Weekly */
+            briefing_weekly: boolean;
+            /** Fetched At */
+            fetched_at: number | null;
+            /** Formats */
+            formats: components["schemas"]["FormatOut"][];
+            /** Ideas */
+            ideas: components["schemas"]["IdeaOut"][];
+            /** Keywords */
+            keywords: string[];
+            /** Problem */
+            problem: string | null;
+            /** Profile Set */
+            profile_set: boolean;
+            /** Refreshing */
+            refreshing: boolean;
+            /** Searches Left */
+            searches_left: number;
+            /** Trends */
+            trends: components["schemas"]["TrendOut"][];
+            /** Youtube Connected */
+            youtube_connected: boolean;
         };
         /** UpdateOut */
         UpdateOut: {
@@ -13193,6 +13607,41 @@ export interface operations {
             };
         };
     };
+    make_moment_api_projects__project_id__moment_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MomentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     more_clips_api_projects__project_id__more_post: {
         parameters: {
             query?: never;
@@ -14278,6 +14727,223 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trends_api_trends_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrendsOut"];
+                };
+            };
+        };
+    };
+    briefing_api_trends_briefing_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedOut"];
+                };
+            };
+        };
+    };
+    add_channel_api_trends_channels_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChannelIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_channel_api_trends_channels__channel_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_profile_api_trends_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+        };
+    };
+    put_profile_api_trends_profile_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    refresh_api_trends_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StartedOut"];
+                };
+            };
+        };
+    };
+    refresh_cost_api_trends_refresh_cost_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefreshCostOut"];
+                };
+            };
+        };
+    };
+    suggest_keywords_api_trends_suggest_keywords_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KeywordSuggestOut"];
                 };
             };
         };

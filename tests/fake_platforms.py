@@ -75,6 +75,10 @@ class State:
         # reach, engaged_views, avg_watch_s, avg_view_pct, skip_rate); each fake answers in its platform's format
         self.stats: dict[str, dict] = {}
         self.tt_videos: list[dict] = []  # TikTok's latest videos (id, create_time, video_description)
+        # trends (milestone 10): other people's public channels and videos, made up (see trends_world)
+        self.yt_public_channels: dict[str, dict] = {}
+        self.yt_public_videos: list[dict] = []
+        self.yt_searches: list[dict] = []  # the query of every search.list call
 
 
 STATE = State()
@@ -278,9 +282,116 @@ def _google_user(h) -> bool:
 def youtube_channels(h, path, q, f):
     if not _google_user(h):
         return
+    if q.get("id") or q.get("forHandle"):  # public channels (trends)
+        wanted = q.get("id", "").split(",") if q.get("id") else []
+        handle = q.get("forHandle", "").lstrip("@").lower()
+        items = [_public_channel(c) for c in STATE.yt_public_channels.values()
+                 if c["id"] in wanted or (handle and c["handle"].lower() == handle)]
+        h._json(200, {"kind": "youtube#channelListResponse", "items": items})
+        return
     items = [] if STATE.no_channel else [{"id": "UCfakechannel0001", "snippet": {"title": "Maker Studio"},
                                           "contentDetails": {"relatedPlaylists": {"uploads": "UUfakechannel0001"}}}]
     h._json(200, {"kind": "youtube#channelListResponse", "items": items})
+
+
+def _public_channel(c: dict) -> dict:
+    return {"kind": "youtube#channel", "id": c["id"], "snippet": {"title": c["title"], "customUrl": "@" + c["handle"]},
+            "statistics": {"viewCount": str(c["views"]), "videoCount": str(c["videos"]), "hiddenSubscriberCount": False},
+            "contentDetails": {"relatedPlaylists": {"uploads": "UU" + c["id"][2:]}}}
+
+
+def _public_video(v: dict, parts: str) -> dict:
+    c = STATE.yt_public_channels[v["channel"]]
+    item: dict = {"kind": "youtube#video", "id": v["id"]}
+    if "snippet" in parts:
+        item["snippet"] = {"publishedAt": _iso(v["at"]), "channelId": c["id"], "channelTitle": c["title"],
+                           "title": v["title"], "description": v["description"], "tags": v["tags"]}
+    if "contentDetails" in parts:
+        secs = int(v["seconds"])
+        item["contentDetails"] = {"duration": f"PT{secs // 60}M{secs % 60}S" if secs >= 60 else f"PT{secs}S"}
+    if "statistics" in parts:
+        item["statistics"] = {"viewCount": str(int(v["views"])), "likeCount": str(int(v["views"] * 0.04)),
+                              "commentCount": str(int(v["views"] * 0.002))}
+    return item
+
+
+def yt_search(h, path, q, f):
+    """search.list: the public videos whose title, description or tags have every word of q, published after
+    publishedAfter, by view count."""
+    if not _google_user(h):
+        return
+    if _take_fail("yt_search_quota"):
+        h._json(403, {"error": {"code": 403, "message": "The request cannot be completed because you have exceeded "
+                                "your quota.", "errors": [{"reason": "quotaExceeded", "domain": "youtube.quota"}]}})
+        return
+    import calendar
+    import time as _t
+
+    STATE.yt_searches.append(dict(q))
+    words = [w for w in q.get("q", "").lower().split() if w]
+    after = q.get("publishedAfter")
+    since = calendar.timegm(_t.strptime(after, "%Y-%m-%dT%H:%M:%SZ")) if after else 0
+    hits = [v for v in STATE.yt_public_videos if v["at"] >= since
+            and all(w in " ".join([v["title"], v["description"], *v["tags"]]).lower() for w in words)]
+    hits.sort(key=lambda v: -v["views"])
+    items = [{"kind": "youtube#searchResult", "id": {"kind": "youtube#video", "videoId": v["id"]},
+              "snippet": {"publishedAt": _iso(v["at"]), "channelId": v["channel"], "title": v["title"],
+                          "description": v["description"][:160],
+                          "channelTitle": STATE.yt_public_channels[v["channel"]]["title"]}}
+             for v in hits[: int(q.get("maxResults") or 5)]]
+    h._json(200, {"kind": "youtube#searchListResponse", "items": items, "regionCode": q.get("regionCode", "")})
+
+
+def trends_world() -> None:
+    """A made-up cooking niche for the trends tests: six channels, their last month of uploads, and three topics
+    rising this week ("stew", "air fryer potatoes", "miso butter") among ordinary videos. Fixed, relative to now."""
+    import random
+    import time as _t
+
+    now = _t.time()
+    rng = random.Random(7)
+    chans = [("UCstewstreet000000000001", "Stew Street Kitchen", "stewstreet", 40_000),
+             ("UCweeknightpots000000002", "Weeknight Pots", "weeknightpots", 25_000),
+             ("UCcrumbandco000000000003", "Crumb & Co", "crumbandco", 60_000),
+             ("UCsaucelabhome0000000004", "Sauce Lab Home", "saucelabhome", 18_000),
+             ("UCtinyovenclub0000000005", "Tiny Oven Club", "tinyovenclub", 32_000),
+             ("UCpantoplate000000000006", "Pan to Plate", "pantoplate", 50_000)]
+    STATE.yt_public_channels = {cid: {"id": cid, "title": t, "handle": hd, "views": usual * 120, "videos": 120,
+                                      "usual": usual} for cid, t, hd, usual in chans}
+    ids = iter(f"pub{n:08d}" for n in range(1, 10_000))
+    vids: list[dict] = []
+
+    def add(ch: int, title: str, days: float, times: float, seconds: int, tags: tuple = ()) -> None:
+        cid = chans[ch][0]
+        vids.append({"id": next(ids), "channel": cid, "title": title, "at": now - days * 86400,
+                     "views": STATE.yt_public_channels[cid]["usual"] * times, "seconds": seconds,
+                     "description": f"{title}. Easy home cooking for busy evenings.",
+                     "tags": ["cooking", "dinner", *tags]})
+
+    # rising this week
+    add(0, "One-pot stew in 45 seconds", 1.5, 5.5, 45, ("stew",))
+    add(1, "Is this the easiest stew ever?", 2.2, 4.8, 52, ("stew",))
+    add(2, "I tried a 3-ingredient stew", 3.0, 3.6, 38, ("stew",))
+    add(4, "Winter stew that costs $5", 0.8, 4.1, 41, ("stew",))
+    add(0, "Why your stew is watery", 4.5, 3.0, 49, ("stew",))
+    add(3, "Crispy air fryer potatoes (no oil?)", 1.2, 3.9, 35, ("air fryer",))
+    add(5, "Air fryer potatoes 3 ways", 2.8, 3.1, 58, ("air fryer",))
+    add(1, "I tested air fryer potatoes vs oven", 3.6, 2.7, 55, ("air fryer",))
+    add(4, "Air fryer potatoes in 60 seconds", 5.0, 2.4, 60, ("air fryer",))
+    add(2, "Miso butter pasta", 2.0, 2.9, 44)
+    add(5, "Miso butter on everything?", 3.3, 2.6, 39)
+    add(3, "Miso butter noodles in 5 minutes", 4.1, 2.5, 47)
+    # ordinary this week
+    for ch, title in enumerate(["Knife skills basics", "Sunday meal prep plan", "Lemon drizzle cake", "Breakfast burrito hack",
+                                "Pancake flipping tips", "Fridge clean-out soup", "Garlic bread upgrade", "Homemade pizza dough",
+                                "Chicken thigh marinade", "Quick pickled onions", "Rice cooker tricks", "Chocolate mug cake"]):
+        add(ch % 6, title, rng.uniform(0.5, 6.5), rng.uniform(0.5, 1.3), rng.choice([30, 45, 58, 240, 600]))
+    # earlier uploads (the channels' usual level and how often they post)
+    for ch in range(6):
+        for k in range(10):
+            add(ch, f"{['Roast', 'Salad', 'Curry', 'Tacos', 'Soup'][k % 5]} night #{k + 1}", 8 + k * 2.2 + rng.uniform(0, 1),
+                rng.uniform(0.7, 1.3), rng.choice([40, 55, 300]))
+    STATE.yt_public_videos = vids
 
 
 def youtube_analytics(h, path, q, f):
@@ -590,7 +701,7 @@ def yt_videos(h, path, q, f):
     if len(ids) > 50:
         h._json(400, {"error": {"code": 400, "message": "Too many ids."}})
         return
-    items = []
+    items = [_public_video(v, q.get("part", "")) for v in STATE.yt_public_videos if v["id"] in ids]
     for v in STATE.yt_videos:
         if v["id"] in ids:
             item = _yt_video(v)
@@ -604,6 +715,15 @@ def yt_videos(h, path, q, f):
 
 def yt_playlist_items(h, path, q, f):
     if not _google_user(h):
+        return
+    public = "UC" + q.get("playlistId", "")[2:]
+    if public in STATE.yt_public_channels:
+        mine = sorted((v for v in STATE.yt_public_videos if v["channel"] == public), key=lambda v: -v["at"])
+        items = [{"kind": "youtube#playlistItem", "snippet": {"title": v["title"], "publishedAt": _iso(v["at"]),
+                  "channelId": public, "resourceId": {"kind": "youtube#video", "videoId": v["id"]}},
+                  "contentDetails": {"videoId": v["id"], "videoPublishedAt": _iso(v["at"])}}
+                 for v in mine[: int(q.get("maxResults") or 5)]]
+        h._json(200, {"items": items})
         return
     if q.get("playlistId") != "UUfakechannel0001":
         h._json(404, {"error": {"code": 404, "message": "Playlist not found"}})
@@ -855,6 +975,8 @@ def control(h, path, q, f):
                 STATE.reset()
             elif key == "publish_scheduled":  # the platforms' own scheduled publishing, done now
                 publish_scheduled()
+            elif key == "trends_world":
+                trends_world()
             elif key == "revoke_all":
                 STATE.refresh.clear()
                 STATE.access.clear()
@@ -892,6 +1014,7 @@ ROUTES = {
     ("PUT", "/www.googleapis.com/upload/youtube/v3/videos"): yt_upload_put,
     ("GET", "/www.googleapis.com/youtube/v3/videos"): yt_videos,
     ("GET", "/www.googleapis.com/youtube/v3/playlistItems"): yt_playlist_items,
+    ("GET", "/www.googleapis.com/youtube/v3/search"): yt_search,
     ("GET", "/www.googleapis.com/youtube/v3/playlists"): yt_playlists,
     ("POST", "/www.googleapis.com/upload/youtube/v3/thumbnails/set"): yt_thumbnail,
 }

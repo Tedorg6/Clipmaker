@@ -18,6 +18,7 @@ import AiBudget from "../components/AiBudget";
 import PhoneSettings from "../components/PhoneSettings";
 import LearningSettings from "../components/LearningSettings";
 import CleanLanguageSettings from "../components/CleanLanguageSettings";
+import { NicheSettings } from "../components/NicheSettings";
 
 /** Bring-over in Settings: only while the desktop app has no projects of its own. */
 function SettingsBringOver() {
@@ -233,6 +234,14 @@ export default function Settings() {
           <LearningSettings settings={s} save={save} />
         </Group>
 
+        <Group
+          id="niche"
+          title="Your niche"
+          description="What your videos are about, so Trends can show what's rising in your niche on YouTube. Searches use your own connected YouTube account."
+        >
+          <NicheSettings />
+        </Group>
+
         <Group title="Listening" description="How ClipMaker turns speech into words. Better quality is slower and needs a bigger download the first time.">
           <Segmented
             label="Speech quality"
@@ -419,7 +428,9 @@ export default function Settings() {
             Everything stays on this computer. ClipMaker only connects to the internet to download the videos you paste, to download its tools, listening model and voice models the
             first time (and the offline translation models you choose), to update the downloader when you ask,{isDesktop && " to check GitHub for a new version of the app once a day,"} and, only in AI mode, to send the
             video's transcript text (not the video) to Anthropic. If you connect accounts on the Accounts screen, it talks to those platforms (YouTube, Instagram, Facebook, TikTok) through your own developer app, and
-            their sign-ins stay in your system's keychain. There is no tracking or analytics, and what ClipMaker learns from the clips you keep never leaves this computer. If you turn on phone access, your phone reaches ClipMaker over your home network
+            their sign-ins stay in your system's keychain. With Trends set up, it searches YouTube for your niche keywords with your own account and reads the public titles
+            and numbers of recent videos (never the videos themselves); the Trend briefing, only with your key, sends your niche keywords, language and region to Anthropic, which
+            searches the web for you. There is no tracking or analytics, and what ClipMaker learns from the clips you keep never leaves this computer. If you turn on phone access, your phone reaches ClipMaker over your home network
             only; ClipMaker is never made reachable from outside your home.
           </p>
           <p className="text-sm text-muted">

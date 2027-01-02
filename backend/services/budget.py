@@ -24,6 +24,7 @@ FEATURES = {
     "emphasis": "Key words",
     "post_text": "Post text",
     "translate": "Translations",
+    "trends": "Trend briefing",
     "other": "Other",
 }
 _lock = threading.Lock()  # checks and records from several requests at once add up in order
