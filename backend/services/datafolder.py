@@ -31,7 +31,7 @@ log = logging.getLogger(__name__)
 DB_NAME = "clipmaker.db"
 INCOMING = DB_NAME + ".incoming"
 FOLDERS = ("projects", "models", "shared", "sounds")  # copied as they are
-FILES = (".api_key",)  # the API key file, when the system keychain wasn't available
+FILES = (".api_key", ".secrets.json")  # the API key and account tokens, when the system keychain wasn't available
 PATH_COLUMNS = (
     ("projects", "media_dir"),
     ("transcripts", "path"),
@@ -200,7 +200,7 @@ def copy_folder(src: Path, dst: Path, db_name: str, progress: Callable[[int], No
             progress(p.stat().st_size)  # a speech model file that's already there
             continue
         shutil.copy2(p, out)
-        if p.name == ".api_key" and os.name != "nt":
+        if p.name in FILES and os.name != "nt":
             out.chmod(0o600)
         progress(p.stat().st_size)
     rewrite_paths(tmp, src, dst)

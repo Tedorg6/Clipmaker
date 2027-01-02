@@ -6,8 +6,8 @@ import { mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { FAKE_PLATFORMS_PORT, PORT } from "./e2e/ports";
 
-const PORT = 8791;
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 // One data folder for the whole run, emptied at the start (workers inherit it through the environment).
 if (!process.env.CLIPMAKER_E2E_DATA) {
@@ -36,7 +36,7 @@ export default defineConfig({
     cwd: ROOT,
     url: `http://127.0.0.1:${PORT}/api/setup`,
     // Phone access binds this second loopback address in the tests (a real phone needs a home network address).
-    env: { CLIPMAKER_PORT: String(PORT), HF_HUB_DISABLE_XET: "1", CLIPMAKER_PHONE_ADDRESS: "127.0.0.2" },
+    env: { CLIPMAKER_PORT: String(PORT), HF_HUB_DISABLE_XET: "1", CLIPMAKER_PHONE_ADDRESS: "127.0.0.2", CLIPMAKER_FAKE_PLATFORMS_PORT: String(FAKE_PLATFORMS_PORT) },
     timeout: 600_000,
     reuseExistingServer: false,
     stdout: "ignore",

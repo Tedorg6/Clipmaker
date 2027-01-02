@@ -123,6 +123,33 @@ Press **Edit** on a clip to change anything about it. The editor is described ne
 
 ![The editor's Smart tools: a teaser opening added before the clip, and swear words set to bleep and starred](docs/screenshots/picking/editor-teaser-added.webp)
 
+### Connect your accounts
+
+**Accounts** (in the top bar) connects YouTube, Instagram, a Facebook Page and TikTok. Each card says what
+ClipMaker may do there, the platform's limits, and how long the sign-in lasts. Posting from ClipMaker is the next
+step being built; for now a connected account can be tested and kept signed in.
+
+- **You use your own developer app**, made for free at each platform's developer site. **Connect** walks you
+  through it step by step, with links to the official pages and a box to tick at each step.
+- **YouTube and TikTok** then sign in through your browser. **Instagram and Facebook** only send sign-ins to https
+  web addresses, which an app on your computer doesn't have, so you make a token in their dashboard and paste it
+  once.
+- **Test connection** checks the permissions, the account type and how many posts are left today where the
+  platform says. **Disconnect** cancels ClipMaker's access where the platform allows it and deletes the sign-in
+  from your computer.
+- Sign-ins renew themselves. If a platform stops accepting one, the card says **Reconnect**, a dot appears on
+  Accounts, you get one notification, and Autopilot pauses for that platform. A sign-in that can't renew itself
+  is flagged a week before it ends.
+- Sign-ins and app secrets stay in your system's keychain (or a private file only your user can read, if there is
+  no keychain). They are never logged, never shown again, and go only to the platform they belong to. ClipMaker
+  never likes, follows, comments or messages, and never posts to accounts you don't own.
+
+![Accounts: YouTube and Instagram connected with their last test, Facebook Page and TikTok still to connect](docs/screenshots/accounts/accounts-connected.webp)
+
+![Connect YouTube: the setup steps with boxes to tick and links to Google Cloud Console, then the app's details](docs/screenshots/accounts/connect-youtube-guide.webp)
+
+![An Instagram sign-in that stopped working: the card says Reconnect and Accounts in the top bar has a red dot](docs/screenshots/accounts/accounts-reconnect.webp)
+
 ## The editor
 
 ![The editor: tools on the left, the preview in the middle, settings on the right, and the timeline below](docs/screenshots/after/editor-text-desktop-dark.webp)

@@ -418,7 +418,8 @@ export default function Settings() {
           <p className="max-w-prose text-base">
             Everything stays on this computer. ClipMaker only connects to the internet to download the videos you paste, to download its tools, listening model and voice models the
             first time (and the offline translation models you choose), to update the downloader when you ask,{isDesktop && " to check GitHub for a new version of the app once a day,"} and, only in AI mode, to send the
-            video's transcript text (not the video) to Anthropic. There is no tracking or analytics, and what ClipMaker learns from the clips you keep never leaves this computer. If you turn on phone access, your phone reaches ClipMaker over your home network
+            video's transcript text (not the video) to Anthropic. If you connect accounts on the Accounts screen, it talks to those platforms (YouTube, Instagram, Facebook, TikTok) through your own developer app, and
+            their sign-ins stay in your system's keychain. There is no tracking or analytics, and what ClipMaker learns from the clips you keep never leaves this computer. If you turn on phone access, your phone reaches ClipMaker over your home network
             only; ClipMaker is never made reachable from outside your home.
           </p>
           <p className="text-sm text-muted">

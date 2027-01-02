@@ -42,6 +42,12 @@ def main() -> None:
     os.environ["CLIPMAKER_NO_BROWSER"] = "1"
     os.environ["CLIPMAKER_NO_KEYRING"] = "1"
     os.environ["CLIPMAKER_TEST_LOCAL_LINKS"] = "1"
+    # The browser tests never reach a real platform: a fake YouTube, Instagram, Facebook and TikTok on this
+    # computer stands in for them (frontend/e2e/accounts.spec.ts drives it through its /_control address).
+    from tests.fake_platforms import FakePlatforms
+
+    fake = FakePlatforms(int(os.environ.get("CLIPMAKER_FAKE_PLATFORMS_PORT") or 0)).start()
+    os.environ["CLIPMAKER_TEST_PLATFORMS"] = fake.url
     prepare(data)
     from backend import main as app
 

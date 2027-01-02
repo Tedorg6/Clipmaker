@@ -26,6 +26,7 @@ from backend.api import desktop as desktop_api
 from backend.api import exports as exports_api
 from backend.api import post_text as post_text_api
 from backend.api import watermark as watermark_api, translate as translate_api, budget as budget_api, phone as phone_api, learning as learning_api, clean as clean_api
+from backend.api import accounts as accounts_api
 from backend.api import queue as queue_api
 from backend.api import smart as smart_api
 from backend.api import templates as templates_api
@@ -89,6 +90,7 @@ def create_app(port: Optional[int] = None, extra_hosts: tuple[str, ...] = ()) ->
     app.include_router(phone_api.router)
     app.include_router(learning_api.router)
     app.include_router(clean_api.router)
+    app.include_router(accounts_api.router)
 
     if config.FONTS_DIR.exists():
         app.mount("/fonts", StaticFiles(directory=config.FONTS_DIR), name="fonts")
@@ -228,6 +230,8 @@ def run() -> None:
         datafolder.remember_browser_folder()
     if os.environ.get("CLIPMAKER_TEST_LOCAL_LINKS") == "1":
         logging.getLogger("clipmaker").warning("Test setting on: links to this computer are allowed.")
+    if os.environ.get("CLIPMAKER_TEST_PLATFORMS"):
+        logging.getLogger("clipmaker").warning("Test setting on: platforms are replaced by a fake one on this computer.")
     port = int(os.environ.get("CLIPMAKER_PORT") or 0) or _pick_port()
     url = _url = f"http://{config.HOST}:{port}/"
 
@@ -280,11 +284,15 @@ def run() -> None:
             phone.start(app)
         except ClipMakerError as exc:
             log.warning("phone access couldn't start: %s", exc.friendly.message)
+    from backend.services import accounts
+
+    accounts.start_health()  # keeps connected accounts' sign-ins alive while the app runs (brief section 7.3)
     try:
         server.run()
     except KeyboardInterrupt:
         pass  # Ctrl+C: the server already stopped cleanly and passed the key press on; no error to show
     finally:
+        accounts.stop_health()
         phone.stop()
         try:
             if worker.stdin:

@@ -41,6 +41,162 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Accounts */
+        get: operations["list_accounts_api_accounts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/facebook/page": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Choose Page */
+        post: operations["choose_page_api_accounts_facebook_page_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{pid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Account */
+        get: operations["get_account_api_accounts__pid__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{pid}/app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save App */
+        put: operations["save_app_api_accounts__pid__app_put"];
+        post?: never;
+        /** Forget App */
+        delete: operations["forget_app_api_accounts__pid__app_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{pid}/disconnect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Disconnect */
+        post: operations["disconnect_api_accounts__pid__disconnect_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{pid}/sign-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sign In Status */
+        get: operations["sign_in_status_api_accounts__pid__sign_in_get"];
+        put?: never;
+        /** Start Sign In */
+        post: operations["start_sign_in_api_accounts__pid__sign_in_post"];
+        /** Cancel Sign In */
+        delete: operations["cancel_sign_in_api_accounts__pid__sign_in_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{pid}/steps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Save Steps */
+        put: operations["save_steps_api_accounts__pid__steps_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{pid}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Test Connection */
+        post: operations["test_connection_api_accounts__pid__test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/accounts/{pid}/token": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Paste Token */
+        post: operations["paste_token_api_accounts__pid__token_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assets": {
         parameters: {
             query?: never;
@@ -2491,6 +2647,78 @@ export interface components {
              */
             version: string;
         };
+        /** AccountOut */
+        AccountOut: {
+            /** Account Name */
+            account_name: string;
+            /** Account Type */
+            account_type: string;
+            /** Allowed */
+            allowed: string[];
+            /** Autopilot Paused */
+            autopilot_paused: boolean;
+            /** Client Id */
+            client_id: string;
+            /** Client Id Label */
+            client_id_label: string;
+            /** Client Secret Label */
+            client_secret_label: string;
+            /** Connected At */
+            connected_at: number | null;
+            console: components["schemas"]["LinkOut"];
+            /** Has Client Secret */
+            has_client_secret: boolean;
+            /** Last Check */
+            last_check: components["schemas"]["CheckOut"][] | null;
+            /** Last Check At */
+            last_check_at: number | null;
+            /** Limits */
+            limits: string;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "sign_in" | "paste";
+            /** Name */
+            name: string;
+            /** Paste Label */
+            paste_label: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            /** Problem */
+            problem: string;
+            /** Redirect Hint */
+            redirect_hint: string;
+            /** Scopes */
+            scopes: components["schemas"]["ScopeOut"][];
+            /** Signing In */
+            signing_in: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "off" | "connected" | "reconnect";
+            /** Steps */
+            steps: components["schemas"]["StepOut"][];
+            token: components["schemas"]["TokenOut"];
+        };
+        /** AccountsOut */
+        AccountsOut: {
+            /** About */
+            about: string;
+            /** Accounts */
+            accounts: components["schemas"]["AccountOut"][];
+            /** Attention */
+            attention: number;
+            /**
+             * Storage
+             * @enum {string}
+             */
+            storage: "keychain" | "file";
+        };
         /** ActionResult */
         ActionResult: {
             /**
@@ -2534,6 +2762,13 @@ export interface components {
         ApiKeyRequest: {
             /** Key */
             key: string;
+        };
+        /** AppIn */
+        AppIn: {
+            /** Client Id */
+            client_id?: string | null;
+            /** Client Secret */
+            client_secret?: string | null;
         };
         /** ApplyPreview */
         ApplyPreview: {
@@ -3305,6 +3540,20 @@ export interface components {
              */
             title: string;
         };
+        /** CheckOut */
+        CheckOut: {
+            /** Detail */
+            detail: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "warn" | "fail" | "info";
+        };
         /**
          * CleanChoice
          * @description Swear words in a clip (brief section 6.5): left, muted or bleeped in the sound, and starred in the captions.
@@ -3642,6 +3891,14 @@ export interface components {
             last_seen: number;
             /** Name */
             name: string;
+        };
+        /** DisconnectOut */
+        DisconnectOut: {
+            account: components["schemas"]["AccountOut"];
+            /** Message */
+            message: string;
+            /** Revoked */
+            revoked: boolean;
         };
         /** DocRequest */
         DocRequest: {
@@ -4352,6 +4609,13 @@ export interface components {
             /** Value */
             value: number | null;
         };
+        /** LinkOut */
+        LinkOut: {
+            /** Label */
+            label: string;
+            /** Url */
+            url: string;
+        };
         /** LinkProblem */
         LinkProblem: {
             /** Message */
@@ -4569,6 +4833,18 @@ export interface components {
              */
             name?: string;
         };
+        /** PageIn */
+        PageIn: {
+            /** Page Id */
+            page_id: string;
+        };
+        /** PageOut */
+        PageOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
         /** PairRequest */
         PairRequest: {
             /**
@@ -4578,6 +4854,17 @@ export interface components {
             name?: string;
             /** Pin */
             pin: string;
+        };
+        /** PasteIn */
+        PasteIn: {
+            /** Token */
+            token: string;
+        };
+        /** PasteOut */
+        PasteOut: {
+            account: components["schemas"]["AccountOut"];
+            /** Pages */
+            pages: components["schemas"]["PageOut"][];
         };
         /** PauseOut */
         PauseOut: {
@@ -5150,6 +5437,15 @@ export interface components {
             /** Start */
             start: number;
         };
+        /** ScopeOut */
+        ScopeOut: {
+            /** Granted */
+            granted: boolean;
+            /** Means */
+            means: string;
+            /** Scope */
+            scope: string;
+        };
         /** Sentence */
         Sentence: {
             /** End */
@@ -5411,6 +5707,23 @@ export interface components {
              */
             width?: number;
         };
+        /** SignInOut */
+        SignInOut: {
+            account: components["schemas"]["AccountOut"];
+            /** Auth Url */
+            auth_url: string;
+            /** Expires At */
+            expires_at: number | null;
+            /** Message */
+            message: string;
+            /** Redirect Uri */
+            redirect_uri: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "waiting" | "finishing" | "done" | "failed" | "cancelled" | "expired";
+        };
         /** SnapshotOut */
         SnapshotOut: {
             /** Created At */
@@ -5478,6 +5791,22 @@ export interface components {
                 number,
                 number
             ][];
+        };
+        /** StepOut */
+        StepOut: {
+            /** Done */
+            done: boolean;
+            /** Id */
+            id: string;
+            /** Links */
+            links: components["schemas"]["LinkOut"][];
+            /** Text */
+            text: string;
+        };
+        /** StepsIn */
+        StepsIn: {
+            /** Steps */
+            steps?: string[];
         };
         /**
          * StickerItem
@@ -5704,6 +6033,12 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** TestOut */
+        TestOut: {
+            account: components["schemas"]["AccountOut"];
+            /** Checks */
+            checks: components["schemas"]["CheckOut"][];
+        };
         /**
          * TextBox
          * @description A box behind the whole text block, with padding and rounded corners. `tail` adds a callout pointer.
@@ -5880,6 +6215,25 @@ export interface components {
              * @default false
              */
             free?: boolean;
+        };
+        /** TokenOut */
+        TokenOut: {
+            /** Access Expires At */
+            access_expires_at: number | null;
+            /** Ends At */
+            ends_at: number | null;
+            /**
+             * Estimated
+             * @default false
+             */
+            estimated: boolean;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "expiring" | "reconnect" | "off";
+            /** Text */
+            text: string;
         };
         /** Transcript */
         Transcript: {
@@ -6504,6 +6858,381 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["LicenseOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_accounts_api_accounts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountsOut"];
+                };
+            };
+        };
+    };
+    choose_page_api_accounts_facebook_page_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_account_api_accounts__pid__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_app_api_accounts__pid__app_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_app_api_accounts__pid__app_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disconnect_api_accounts__pid__disconnect_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DisconnectOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sign_in_status_api_accounts__pid__sign_in_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_sign_in_api_accounts__pid__sign_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_sign_in_api_accounts__pid__sign_in_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_steps_api_accounts__pid__steps_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StepsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_connection_api_accounts__pid__test_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    paste_token_api_accounts__pid__token_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pid: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PasteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasteOut"];
                 };
             };
             /** @description Validation Error */

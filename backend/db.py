@@ -265,6 +265,32 @@ MIGRATIONS: list[str] = [
     );
     CREATE INDEX feedback_clip ON feedback(clip_id);
     """,
+    # 10 is for connected accounts (brief section 7). No secret is ever kept here: tokens and app secrets live in
+    # the system keychain (services/secrets.py). The client ID is the app's public identifier, not a secret.
+    """
+    CREATE TABLE accounts (
+        platform TEXT PRIMARY KEY,              -- youtube, instagram, facebook, tiktok
+        client_id TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'off',     -- off, connected, reconnect
+        account_id TEXT NOT NULL DEFAULT '',
+        account_name TEXT NOT NULL DEFAULT '',
+        account_type TEXT NOT NULL DEFAULT '',
+        scopes TEXT NOT NULL DEFAULT '[]',      -- what the platform says it allowed (JSON list)
+        access_expires_at REAL,                 -- NULL: doesn't expire, or not known
+        refresh_expires_at REAL,                -- NULL: doesn't expire, or not known
+        expiry_estimated INTEGER NOT NULL DEFAULT 0,
+        token_made_at REAL,                     -- when the current long-lived token was made or last refreshed
+        connected_at REAL,
+        last_refresh_at REAL,
+        last_check_at REAL,
+        last_check TEXT,                        -- the last Test connection (JSON)
+        problem TEXT NOT NULL DEFAULT '',       -- in plain words, shown on the card
+        problem_notified INTEGER NOT NULL DEFAULT 0,
+        expiry_warned_at REAL,
+        autopilot_paused INTEGER NOT NULL DEFAULT 0,
+        steps TEXT NOT NULL DEFAULT '[]'        -- the setup guide's ticked steps (JSON list)
+    );
+    """,
 ]
 
 # Before these migrations run on an existing database, a copy is kept next to it under this name.

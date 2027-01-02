@@ -91,6 +91,11 @@ export type WatchFolderOut = S["WatchFolderOut"];
 export type PhoneOut = S["PhoneOut"];
 export type PhoneDevice = S["DeviceOut"];
 export type PhoneMe = S["MeOut"];
+export type AccountOut = S["AccountOut"];
+export type AccountsOut = S["AccountsOut"];
+export type AccountCheck = S["CheckOut"];
+export type SignInOut = S["SignInOut"];
+export type PlatformId = AccountOut["platform"];
 
 export class ApiError extends Error {
   friendly: FriendlyError;
@@ -254,6 +259,18 @@ export const api = {
   rateClip: (id: number, rating: number) => request<ActionResult>("PUT", `/api/clips/${id}/rating`, { rating }),
   learning: () => request<S["LearningOut"]>("GET", "/api/learning"),
   resetLearning: () => request<S["ResetOut"]>("POST", "/api/learning/reset"),
+  accounts: () => request<AccountsOut>("GET", "/api/accounts"),
+  account: (p: PlatformId) => request<AccountOut>("GET", `/api/accounts/${p}`),
+  saveAccountApp: (p: PlatformId, body: S["AppIn"]) => request<AccountOut>("PUT", `/api/accounts/${p}/app`, body),
+  forgetAccountApp: (p: PlatformId) => request<AccountOut>("DELETE", `/api/accounts/${p}/app`),
+  saveAccountSteps: (p: PlatformId, steps: string[]) => request<AccountOut>("PUT", `/api/accounts/${p}/steps`, { steps }),
+  startSignIn: (p: PlatformId) => request<SignInOut>("POST", `/api/accounts/${p}/sign-in`),
+  signInStatus: (p: PlatformId) => request<SignInOut>("GET", `/api/accounts/${p}/sign-in`),
+  cancelSignIn: (p: PlatformId) => request<SignInOut>("DELETE", `/api/accounts/${p}/sign-in`),
+  pasteAccountToken: (p: PlatformId, token: string) => request<S["PasteOut"]>("POST", `/api/accounts/${p}/token`, { token }),
+  chooseFacebookPage: (page_id: string) => request<AccountOut>("POST", "/api/accounts/facebook/page", { page_id }),
+  testAccount: (p: PlatformId) => request<S["TestOut"]>("POST", `/api/accounts/${p}/test`),
+  disconnectAccount: (p: PlatformId) => request<S["DisconnectOut"]>("POST", `/api/accounts/${p}/disconnect`),
   teaser: (id: number, document: S["TimelineDoc"]) => request<S["TeaserOut"]>("POST", `/api/clips/${id}/teaser`, { document }),
   findFillers: (id: number, document: S["TimelineDoc"]) => request<S["FillersOut"]>("POST", `/api/clips/${id}/find-fillers`, { document }),
   findPauses: (id: number, document: S["TimelineDoc"], minLength: number) =>

@@ -10,6 +10,9 @@ os.environ["CLIPMAKER_DATA"] = str(_DATA)
 os.environ["CLIPMAKER_NO_KEYRING"] = "1"
 os.environ["CLIPMAKER_NO_BROWSER"] = "1"
 os.environ.pop("ANTHROPIC_API_KEY", None)
+# No test may reach a real platform (brief section 20): every platform call goes to a closed port on this computer,
+# unless a test starts the fake platforms (tests/fake_platforms.py) and points ClipMaker there instead.
+os.environ["CLIPMAKER_TEST_PLATFORMS"] = "http://127.0.0.1:9"
 
 import pytest  # noqa: E402
 

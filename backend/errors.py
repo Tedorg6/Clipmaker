@@ -171,6 +171,21 @@ CATALOGUE: dict[str, tuple[str, str, str, str]] = {
         "Something needs to change first.",
         "back", "OK",
     ),
+    "platform_refused": (
+        "The platform said no.",
+        "Check the setup steps and try again.",
+        "none", "",
+    ),
+    "platform_unreachable": (
+        "Couldn't reach the platform.",
+        "Check your internet connection and try again.",
+        "retry", "Try again",
+    ),
+    "account_setup": (
+        "A setup step is missing.",
+        "Follow the steps on the card first.",
+        "none", "",
+    ),
     "cancelled": (
         "Stopped.",
         "You cancelled this. Everything finished so far is kept, so carrying on picks up where it stopped.",

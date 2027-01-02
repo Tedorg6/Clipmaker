@@ -805,6 +805,56 @@ See `desktop/README.md` for the architecture, the build and the tests. What to k
   WebAudio (`SoundMixer.gate`) and plays an oscillator. The platform rows take effect when ClipMaker prepares a clip
   for a platform (milestone 6).
 
+### Connected accounts (brief section 7, milestone 5)
+
+- `backend/services/accounts/`: one module per platform (`youtube`, `instagram`, `facebook`, `tiktok`) on the
+  `base.Platform` class; `core.py` has the shared HTTP call, token storage, health and notifications; `signin.py`
+  the loopback sign-in; `__init__.py` the actions the API calls (`backend/api/accounts.py`, screen
+  `frontend/src/screens/Accounts.tsx`). Accounts are not on the phone allow-list.
+- **Secrets**: `services/secrets.py` `get/put/delete(name)`, names like `youtube.access_token`,
+  `youtube.client_secret`. Keychain service "ClipMaker"; without a keychain, `DATA_DIR/.secrets.json` (0600, atomic
+  write), and the screen says so. The `accounts` table (migration 10) holds no secret: only names, scopes, expiry
+  times, the last test and the checked setup steps. The API never returns a secret (`has_client_secret` only).
+  `logsetup.redact` hides tokens, codes and secrets in query strings, Bearer headers, JSON and tracebacks; platform
+  error text goes through it too, and error messages never include URLs.
+- **YouTube**: installed-app OAuth, loopback `http://127.0.0.1:{random port}` (no path) with S256 PKCE and a state
+  check (`hmac.compare_digest`), `access_type=offline`, `prompt=consent`. Scopes youtube.upload, youtube.readonly,
+  yt-analytics.readonly. Google sends `refresh_token_expires_in` only while the app is in Testing (7-day sign-ins):
+  the card then warns to press Publish app. The access token is refreshed just before use (`access_token()`, 5 min
+  ahead), not on a timer.
+- **Instagram (safer reading)**: Business Login needs exact https redirect URIs, so a loopback sign-in isn't
+  possible. The user makes a token in the App Dashboard (Instagram API with Instagram Login, "Generate token") and
+  pastes it. ClipMaker tries `refresh_access_token` at once to learn the real expiry; if the token is too new (Meta
+  refuses refreshes in its first 24 h), the expiry is an estimate (60 days, `expiry_estimated`) and the refresh is
+  tried again after 25 h, then weekly. Personal accounts are refused. There is no revoke endpoint: Disconnect
+  deletes locally and says where to remove access (Instagram settings, Apps and websites).
+- **Facebook Page (safer reading)**: same https rule, so: App ID and secret, then a user token from the Graph API
+  Explorer. `fb_exchange_token` makes it long-lived, `/me/accounts` gives the Page token (which doesn't expire while
+  the long-lived user token was used to get it), and `debug_token` gives scopes and `data_access_expires_at` (90
+  days), stored as `refresh_expires_at`: it can't be renewed by the app, so the card warns a week ahead. Several
+  Pages: the user picks one (`POST /api/accounts/facebook/page`). Disconnect calls `DELETE /me/permissions`.
+- **TikTok**: Login Kit for Desktop, redirect `http://127.0.0.1:{port}/callback`, register
+  `http://127.0.0.1:*/callback` (the wildcard-port format in TikTok's docs could not be fetched from the cloud, so
+  it is unconfirmed; the guide shows it with a Copy button). PKCE is **hex** SHA-256 for TikTok. Scopes
+  user.info.basic and video.list, for statistics only; posting stays manual. Rotating refresh tokens are stored
+  each time.
+- Graph API version constant `VERSION = "v25.0"` in `instagram.py` (checked 2027-01-02). Update it when Meta
+  retires it.
+- **Health** (`accounts.health_tick`, a daemon thread started in `main.run()`: first after 20 s, then every 30 min):
+  refreshes what is due, checks each connected account once a day, marks Reconnect when a platform refuses the
+  sign-in (401, revoked, invalid grant), and then pauses that platform's Autopilot (`autopilot_paused`, for milestone
+  11) and notifies once. Being offline is logged, never a Reconnect. A sign-in that can't be renewed (Facebook data
+  access, YouTube in Testing) gets one "ends soon" notice a week ahead. Reconnecting clears all of it.
+- **Test connection** checks permissions (scopes), account type, the posting limit where the API reports it
+  (Instagram `content_publishing_limit`) and the sign-in's lifetime. The "private test upload" from section 7.1
+  moves to milestone 6, where uploading exists; it isn't faked here.
+- **Tests never reach a platform**: `core.endpoint()` rewrites every platform URL to
+  `$CLIPMAKER_TEST_PLATFORMS/{host}{path}` when that variable is set (and then ignores proxy settings). `conftest.py`
+  sets it to the closed port `http://127.0.0.1:9`; `tests/fake_platforms.py` is a fake Google, Instagram, Facebook
+  and TikTok (consent pages with Allow and Deny, PKCE and secret checks, `/_control` to revoke tokens or change
+  quotas). `tests/e2e_serve.py` starts it on `CLIPMAKER_FAKE_PLATFORMS_PORT` (8793, `frontend/e2e/ports.ts`; the Python tests use 8797 and 8799) for
+  `frontend/e2e/accounts.spec.ts`. The server logs a warning when the variable is set.
+
 ### Platform rules, checked 2027-01-01 (re-check before relying on them)
 
 Direct fetches of developers.facebook.com, developers.tiktok.com and v2.tauri.app are blocked in the cloud

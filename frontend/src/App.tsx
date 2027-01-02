@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from "react";
+import { CircleUserRound, Settings as SettingsIcon, type LucideIcon } from "lucide-react";
 import { api, type PhoneMe, type SetupStatus } from "./api/client";
 import { Link, navigate, usePath } from "./router";
 import { EmptyState, LinkButton, ScreenErrorBoundary, Spinner, Toasts } from "./ui";
 import Home from "./screens/Home";
 import Library from "./screens/Library";
 import Settings from "./screens/Settings";
+import Accounts from "./screens/Accounts";
 import SetupCheck from "./screens/SetupCheck";
 import About from "./screens/About";
 import FirstRun from "./screens/FirstRun";
@@ -57,12 +59,42 @@ function ConnectionBanner() {
   );
 }
 
+/** How many account cards need the user (Reconnect, or a sign-in ending within a week): a dot on Accounts. */
+function useAccountsAttention(path: string): number {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    if (onPhone()) return;
+    let alive = true;
+    const check = () =>
+      api
+        .accounts()
+        .then((a) => alive && setCount(a.attention))
+        .catch(() => undefined);
+    void check();
+    const timer = setInterval(check, 5 * 60_000);
+    window.addEventListener("clipmaker:accounts-changed", check);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      window.removeEventListener("clipmaker:accounts-changed", check);
+    };
+  }, [path]);
+  return count;
+}
+
 function TopBar({ path, onSignOut }: { path: string; onSignOut: () => void }) {
   const phone = onPhone();
-  const links = [
-    { href: "/", label: "New", active: path === "/" },
-    { href: "/library", label: "Library", active: path.startsWith("/library") || path.startsWith("/project") },
-    ...(phone ? [] : [{ href: "/settings", label: "Settings", active: path.startsWith("/settings") }]),
+  const attention = useAccountsAttention(path);
+  // On a narrow window, Accounts and Settings shrink to their icons so the bar still fits.
+  const links: { href: string; label: string; active: boolean; dot: boolean; icon?: LucideIcon }[] = [
+    { href: "/", label: "New", active: path === "/", dot: false },
+    { href: "/library", label: "Library", active: path.startsWith("/library") || path.startsWith("/project"), dot: false },
+    ...(phone
+      ? []
+      : [
+          { href: "/accounts", label: "Accounts", active: path.startsWith("/accounts"), dot: attention > 0, icon: CircleUserRound },
+          { href: "/settings", label: "Settings", active: path.startsWith("/settings"), dot: false, icon: SettingsIcon },
+        ]),
   ];
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-bay">
@@ -80,8 +112,16 @@ function TopBar({ path, onSignOut }: { path: string; onSignOut: () => void }) {
             className={`relative inline-flex h-14 shrink-0 items-center whitespace-nowrap px-2.5 text-sm font-semibold transition-colors duration-150 sm:px-3 ${
               l.active ? "text-paper" : "text-muted hover:text-paper"
             }`}
+            title={l.icon ? l.label : undefined}
           >
-            {l.label}
+            {l.icon && <l.icon aria-hidden size={20} className="sm:hidden" />}
+            <span className={l.icon ? "max-sm:sr-only" : undefined}>{l.label}</span>
+            {l.dot && (
+              <>
+                <span aria-hidden className="ml-1.5 h-2 w-2 rounded-full bg-danger max-sm:absolute max-sm:top-3.5 max-sm:right-1.5 max-sm:ml-0" />
+                <span className="sr-only"> (needs you)</span>
+              </>
+            )}
             {l.active && <span aria-hidden className="absolute inset-x-2.5 bottom-0 h-0.5 rounded-full bg-amber sm:inset-x-3" />}
           </Link>
         ))}
@@ -107,6 +147,15 @@ function Routes({ path }: { path: string }) {
         </EmptyState>
       </div>
     );
+  if (path === "/accounts" && onPhone())
+    return (
+      <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+        <EmptyState page title="Accounts are on your computer." action={<LinkButton href="/">Go to the start page</LinkButton>}>
+          Connect and manage your YouTube, Instagram, Facebook and TikTok accounts in ClipMaker on your computer.
+        </EmptyState>
+      </div>
+    );
+  if (path === "/accounts") return <Accounts />;
   if (path === "/settings") return <Settings />;
   if (path === "/settings/check") return <SetupCheck />;
   if (path === "/settings/about") return <About />;

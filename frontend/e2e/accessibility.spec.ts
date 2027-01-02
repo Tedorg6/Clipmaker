@@ -7,6 +7,7 @@ const SCREENS: [string, string][] = [
   ["Home", "/"],
   ["Library (empty)", "/library"],
   ["Settings", "/settings"],
+  ["Accounts", "/accounts"],
   ["Check my setup", "/settings/check"],
   ["A video that isn't there", "/project/999999"],
   ["A clip that isn't there", "/clip/999999"],
