@@ -23,6 +23,9 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   workers: 1,
   fullyParallel: false,
+  // On the shared CI machines a test sometimes runs out of time under load (a different one each run, all passing
+  // locally); one retry there tells those apart from real failures, which fail twice. Locally: no retries.
+  retries: process.env.CI ? 1 : 0,
   reporter: [["list"]],
   use: {
     baseURL: `http://127.0.0.1:${PORT}`,
