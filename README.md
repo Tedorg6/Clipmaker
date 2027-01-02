@@ -126,8 +126,7 @@ Press **Edit** on a clip to change anything about it. The editor is described ne
 ### Connect your accounts
 
 **Accounts** (in the top bar) connects YouTube, Instagram, a Facebook Page and TikTok. Each card says what
-ClipMaker may do there, the platform's limits, and how long the sign-in lasts. Posting from ClipMaker is the next
-step being built; for now a connected account can be tested and kept signed in.
+ClipMaker may do there, the platform's limits, and how long the sign-in lasts.
 
 - **You use your own developer app**, made for free at each platform's developer site. **Connect** walks you
   through it step by step, with links to the official pages and a box to tick at each step.
@@ -135,7 +134,9 @@ step being built; for now a connected account can be tested and kept signed in.
   web addresses, which an app on your computer doesn't have, so you make a token in their dashboard and paste it
   once.
 - **Test connection** checks the permissions, the account type and how many posts are left today where the
-  platform says. **Disconnect** cancels ClipMaker's access where the platform allows it and deletes the sign-in
+  platform says. **Try a test upload** (asked first) sends a 3-second grey video that nobody else sees: private on
+  YouTube (delete it in YouTube Studio), never published on Instagram, never published and then deleted on
+  Facebook. **Disconnect** cancels ClipMaker's access where the platform allows it and deletes the sign-in
   from your computer.
 - Sign-ins renew themselves. If a platform stops accepting one, the card says **Reconnect**, a dot appears on
   Accounts, you get one notification, and Autopilot pauses for that platform. A sign-in that can't renew itself
@@ -149,6 +150,38 @@ step being built; for now a connected account can be tested and kept signed in.
 ![Connect YouTube: the setup steps with boxes to tick and links to Google Cloud Console, then the app's details](docs/screenshots/accounts/connect-youtube-guide.webp)
 
 ![An Instagram sign-in that stopped working: the card says Reconnect and Accounts in the top bar has a red dot](docs/screenshots/accounts/accounts-reconnect.webp)
+
+### Post a clip
+
+Press **Post** on the best clip (or **Post…** in a clip's **⋯** menu). There is a tab for each platform.
+
+- **The preview is the exact file that goes out**, made for that platform (your logo and language settings for
+  it; never a logo on TikTok). The dashed box shows where the platform draws its name, caption and buttons.
+- Write the **title, caption and hashtags**, choose a **cover** frame (YouTube can add words to it), who can watch,
+  and the platform's own options. The **disclosure** questions (paid promotion, AI-made or altered, made for kids)
+  start at No; you confirm them the first time you post to each platform.
+- **Before it goes out** checks the file and the text against the platform's limits: length, size, frame rate,
+  bitrate, colours, sound and loudness, a blank first frame, captions in the safe area, text lengths, and whether
+  it was posted before. Most problems have a **Fix** button.
+- **Post now** asks once, then ClipMaker sends it and checks that it arrived. It never posts the same clip, the
+  same file, or a clip that looks or sounds the same, to the same place twice. If the connection drops at the
+  wrong moment, it looks on the platform before doing anything else, and tells you what it found.
+- **TikTok** only lets audited apps post, so you finish that one: **Export pack**, **Open TikTok's upload page**,
+  paste the caption, then **I posted it**.
+- **Export pack** works for every platform: a folder (and a .zip) with the video, cover, caption, title, captions
+  file and a short README, to upload yourself.
+- On the video's page, **Who owns this video?** records whether it's yours, licensed to you, or not yours. Only post
+  videos you own or have permission to use: posting other people's content can get your account penalized or
+  removed. Autopilot will only ever post videos marked as yours or licensed.
+
+To try a real upload once, close ClipMaker and run `uv run python scripts/sandbox_post.py` (add `--desktop` for the
+desktop app's data). It asks before each platform and never makes anything public.
+
+![The Post panel for YouTube: the file with its safe area, the post text, settings, disclosures and the checks before it goes out](docs/screenshots/posting/post-youtube-checks.webp)
+
+![Posted to YouTube: the status with a link to the video, and a copy to keep](docs/screenshots/posting/post-youtube-posted.webp)
+
+![TikTok: the export pack, TikTok's upload page and "I posted it"](docs/screenshots/posting/post-tiktok-helper.webp)
 
 ## The editor
 

@@ -2620,6 +2620,13 @@
       ],
       "title": "Poster Url"
      },
+     "posts": {
+      "items": {
+       "$ref": "#/components/schemas/ClipPostMark"
+      },
+      "title": "Posts",
+      "type": "array"
+     },
      "project_id": {
       "title": "Project Id",
       "type": "integer"
@@ -2744,9 +2751,51 @@
      "draft",
      "speakers",
      "why",
-     "rating"
+     "rating",
+     "posts"
     ],
     "title": "ClipOut",
+    "type": "object"
+   },
+   "ClipPostMark": {
+    "description": "Where a clip went out, or is going (for the clip card).",
+    "properties": {
+     "platform": {
+      "enum": [
+       "youtube",
+       "instagram",
+       "facebook",
+       "tiktok"
+      ],
+      "title": "Platform",
+      "type": "string"
+     },
+     "state": {
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "platform",
+     "state"
+    ],
+    "title": "ClipPostMark",
+    "type": "object"
+   },
+   "ClipPostsOut": {
+    "properties": {
+     "posts": {
+      "items": {
+       "$ref": "#/components/schemas/PostOut"
+      },
+      "title": "Posts",
+      "type": "array"
+     }
+    },
+    "required": [
+     "posts"
+    ],
+    "title": "ClipPostsOut",
     "type": "object"
    },
    "ClipSpeaker": {
@@ -2765,6 +2814,37 @@
      "share"
     ],
     "title": "ClipSpeaker",
+    "type": "object"
+   },
+   "CoverOut": {
+    "properties": {
+     "status": {
+      "enum": [
+       "none",
+       "making",
+       "ready",
+       "failed"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     }
+    },
+    "required": [
+     "status",
+     "url"
+    ],
+    "title": "CoverOut",
     "type": "object"
    },
    "CoverRequest": {
@@ -3089,6 +3169,37 @@
      "expires_at"
     ],
     "title": "DeviceOut",
+    "type": "object"
+   },
+   "Disclosures": {
+    "properties": {
+     "branded": {
+      "default": false,
+      "title": "Branded",
+      "type": "boolean"
+     },
+     "made_for_kids": {
+      "default": false,
+      "title": "Made For Kids",
+      "type": "boolean"
+     },
+     "own_brand": {
+      "default": false,
+      "title": "Own Brand",
+      "type": "boolean"
+     },
+     "paid": {
+      "default": false,
+      "title": "Paid",
+      "type": "boolean"
+     },
+     "synthetic": {
+      "default": false,
+      "title": "Synthetic",
+      "type": "boolean"
+     }
+    },
+    "title": "Disclosures",
     "type": "object"
    },
    "DisconnectOut": {
@@ -3789,6 +3900,72 @@
     "title": "FeatureSpend",
     "type": "object"
    },
+   "FileOut": {
+    "properties": {
+     "error": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Error"
+     },
+     "poster_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Poster Url"
+     },
+     "progress": {
+      "title": "Progress",
+      "type": "number"
+     },
+     "same_as_download": {
+      "default": false,
+      "title": "Same As Download",
+      "type": "boolean"
+     },
+     "status": {
+      "enum": [
+       "making",
+       "ready",
+       "failed",
+       "fixing"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     }
+    },
+    "required": [
+     "status",
+     "progress",
+     "url",
+     "poster_url",
+     "error",
+     "same_as_download"
+    ],
+    "title": "FileOut",
+    "type": "object"
+   },
    "FillerOut": {
     "properties": {
      "after": {
@@ -3939,6 +4116,31 @@
      "document"
     ],
     "title": "FitRequest",
+    "type": "object"
+   },
+   "FixIn": {
+    "properties": {
+     "fix": {
+      "enum": [
+       "fps",
+       "size",
+       "bitrate",
+       "sdr",
+       "loudness",
+       "first_frame",
+       "safe_area",
+       "title",
+       "caption",
+       "hashtags"
+      ],
+      "title": "Fix",
+      "type": "string"
+     }
+    },
+    "required": [
+     "fix"
+    ],
+    "title": "FixIn",
     "type": "object"
    },
    "FolderIn": {
@@ -4969,6 +5171,24 @@
     "title": "Look",
     "type": "object"
    },
+   "ManualDoneIn": {
+    "properties": {
+     "url": {
+      "anyOf": [
+       {
+        "maxLength": 500,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Url"
+     }
+    },
+    "title": "ManualDoneIn",
+    "type": "object"
+   },
    "Marker": {
     "additionalProperties": false,
     "properties": {
@@ -5355,6 +5575,24 @@
     "title": "OverlayTrack",
     "type": "object"
    },
+   "PackOut": {
+    "properties": {
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "zip_url": {
+      "title": "Zip Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "folder",
+     "zip_url"
+    ],
+    "title": "PackOut",
+    "type": "object"
+   },
    "PageIn": {
     "properties": {
      "page_id": {
@@ -5405,6 +5643,113 @@
      "pin"
     ],
     "title": "PairRequest",
+    "type": "object"
+   },
+   "PanelOut": {
+    "properties": {
+     "can_playlist": {
+      "default": false,
+      "title": "Can Playlist",
+      "type": "boolean"
+     },
+     "checks": {
+      "items": {
+       "$ref": "#/components/schemas/PostCheckOut"
+      },
+      "title": "Checks",
+      "type": "array"
+     },
+     "cover": {
+      "$ref": "#/components/schemas/CoverOut"
+     },
+     "disclosures_asked_before": {
+      "title": "Disclosures Asked Before",
+      "type": "boolean"
+     },
+     "file": {
+      "$ref": "#/components/schemas/FileOut"
+     },
+     "notes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Notes",
+      "type": "array"
+     },
+     "post": {
+      "$ref": "#/components/schemas/PostOut"
+     },
+     "project_id": {
+      "title": "Project Id",
+      "type": "integer"
+     },
+     "questions": {
+      "items": {
+       "$ref": "#/components/schemas/QuestionOut"
+      },
+      "title": "Questions",
+      "type": "array"
+     },
+     "ready": {
+      "title": "Ready",
+      "type": "boolean"
+     },
+     "reminder": {
+      "default": "Only post videos you own or have permission to use. Posting other people's content without permission can get your account penalized or removed.",
+      "title": "Reminder",
+      "type": "string"
+     },
+     "rights": {
+      "enum": [
+       "unset",
+       "mine",
+       "licensed",
+       "not_mine"
+      ],
+      "title": "Rights",
+      "type": "string"
+     },
+     "route": {
+      "$ref": "#/components/schemas/RouteOut"
+     },
+     "safe_area": {
+      "$ref": "#/components/schemas/SafeAreaOut"
+     },
+     "upload_page": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Upload Page"
+     },
+     "waiting": {
+      "title": "Waiting",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "post",
+     "route",
+     "file",
+     "cover",
+     "checks",
+     "ready",
+     "waiting",
+     "questions",
+     "disclosures_asked_before",
+     "upload_page",
+     "can_playlist",
+     "notes",
+     "safe_area",
+     "project_id",
+     "rights",
+     "reminder"
+    ],
+    "title": "PanelOut",
     "type": "object"
    },
    "PasteIn": {
@@ -5834,6 +6179,407 @@
      "platforms"
     ],
     "title": "PlatformsOut",
+    "type": "object"
+   },
+   "PlaylistOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "name"
+    ],
+    "title": "PlaylistOut",
+    "type": "object"
+   },
+   "PostCheckOut": {
+    "properties": {
+     "detail": {
+      "title": "Detail",
+      "type": "string"
+     },
+     "fix": {
+      "anyOf": [
+       {
+        "enum": [
+         "fps",
+         "size",
+         "bitrate",
+         "sdr",
+         "loudness",
+         "first_frame",
+         "safe_area",
+         "title",
+         "caption",
+         "hashtags"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Fix"
+     },
+     "fix_label": {
+      "default": "",
+      "title": "Fix Label",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "state": {
+      "enum": [
+       "ok",
+       "warn",
+       "fail",
+       "info",
+       "wait"
+      ],
+      "title": "State",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label",
+     "state",
+     "detail",
+     "fix",
+     "fix_label"
+    ],
+    "title": "PostCheckOut",
+    "type": "object"
+   },
+   "PostOptions": {
+    "properties": {
+     "comments": {
+      "default": true,
+      "title": "Comments",
+      "type": "boolean"
+     },
+     "cover_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cover At"
+     },
+     "cover_text": {
+      "default": "",
+      "title": "Cover Text",
+      "type": "string"
+     },
+     "disclosures": {
+      "additionalProperties": {
+       "type": "boolean"
+      },
+      "title": "Disclosures",
+      "type": "object"
+     },
+     "disclosures_confirmed": {
+      "default": false,
+      "title": "Disclosures Confirmed",
+      "type": "boolean"
+     },
+     "fixes": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Fixes",
+      "type": "array"
+     },
+     "playlist": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Playlist"
+     },
+     "privacy": {
+      "default": "public",
+      "enum": [
+       "public",
+       "unlisted",
+       "private"
+      ],
+      "title": "Privacy",
+      "type": "string"
+     },
+     "share_to_feed": {
+      "default": true,
+      "title": "Share To Feed",
+      "type": "boolean"
+     }
+    },
+    "required": [
+     "privacy",
+     "disclosures",
+     "disclosures_confirmed",
+     "share_to_feed",
+     "comments",
+     "cover_at",
+     "cover_text",
+     "playlist",
+     "fixes"
+    ],
+    "title": "PostOptions",
+    "type": "object"
+   },
+   "PostOptionsIn": {
+    "properties": {
+     "clear_cover": {
+      "default": false,
+      "title": "Clear Cover",
+      "type": "boolean"
+     },
+     "comments": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Comments"
+     },
+     "cover_at": {
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cover At"
+     },
+     "cover_text": {
+      "anyOf": [
+       {
+        "maxLength": 120,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Cover Text"
+     },
+     "disclosures": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Disclosures"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "disclosures_confirmed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Disclosures Confirmed"
+     },
+     "playlist": {
+      "anyOf": [
+       {
+        "maxLength": 64,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Playlist"
+     },
+     "privacy": {
+      "anyOf": [
+       {
+        "enum": [
+         "public",
+         "unlisted",
+         "private"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Privacy"
+     },
+     "share_to_feed": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Share To Feed"
+     }
+    },
+    "title": "PostOptionsIn",
+    "type": "object"
+   },
+   "PostOut": {
+    "properties": {
+     "can_say_not_there": {
+      "default": false,
+      "title": "Can Say Not There",
+      "type": "boolean"
+     },
+     "can_stop": {
+      "default": false,
+      "title": "Can Stop",
+      "type": "boolean"
+     },
+     "clip_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Clip Id"
+     },
+     "created_at": {
+      "title": "Created At",
+      "type": "number"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "message": {
+      "default": "",
+      "title": "Message",
+      "type": "string"
+     },
+     "options": {
+      "$ref": "#/components/schemas/PostOptions"
+     },
+     "platform": {
+      "enum": [
+       "youtube",
+       "instagram",
+       "facebook",
+       "tiktok"
+      ],
+      "title": "Platform",
+      "type": "string"
+     },
+     "posted_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Posted At"
+     },
+     "reconnect": {
+      "default": false,
+      "title": "Reconnect",
+      "type": "boolean"
+     },
+     "remote_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Remote Url"
+     },
+     "started_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Started At"
+     },
+     "state": {
+      "enum": [
+       "draft",
+       "queued",
+       "publishing",
+       "processing",
+       "unknown",
+       "posted",
+       "uploaded_private",
+       "scheduled",
+       "sent_to_drafts",
+       "posted_manual",
+       "failed",
+       "cancelled"
+      ],
+      "title": "State",
+      "type": "string"
+     },
+     "updated_at": {
+      "title": "Updated At",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "clip_id",
+     "platform",
+     "state",
+     "message",
+     "remote_url",
+     "options",
+     "created_at",
+     "updated_at",
+     "started_at",
+     "posted_at",
+     "can_stop",
+     "can_say_not_there",
+     "reconnect"
+    ],
+    "title": "PostOut",
     "type": "object"
    },
    "PostTag-Input": {
@@ -6337,6 +7083,17 @@
       ],
       "title": "Preview Url"
      },
+     "rights": {
+      "default": "unset",
+      "enum": [
+       "unset",
+       "mine",
+       "licensed",
+       "not_mine"
+      ],
+      "title": "Rights",
+      "type": "string"
+     },
      "size_bytes": {
       "title": "Size Bytes",
       "type": "integer"
@@ -6444,6 +7201,7 @@
      "created_at",
      "updated_at",
      "clip_posters",
+     "rights",
      "options",
      "error",
      "notices",
@@ -6491,6 +7249,17 @@
      "id": {
       "title": "Id",
       "type": "integer"
+     },
+     "rights": {
+      "default": "unset",
+      "enum": [
+       "unset",
+       "mine",
+       "licensed",
+       "not_mine"
+      ],
+      "title": "Rights",
+      "type": "string"
      },
      "size_bytes": {
       "title": "Size Bytes",
@@ -6553,9 +7322,28 @@
      "size_bytes",
      "created_at",
      "updated_at",
-     "clip_posters"
+     "clip_posters",
+     "rights"
     ],
     "title": "ProjectSummary",
+    "type": "object"
+   },
+   "QuestionOut": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "label"
+    ],
+    "title": "QuestionOut",
     "type": "object"
    },
    "QueueItem": {
@@ -6883,16 +7671,37 @@
    },
    "RenameRequest": {
     "properties": {
+     "rights": {
+      "anyOf": [
+       {
+        "enum": [
+         "unset",
+         "mine",
+         "licensed",
+         "not_mine"
+        ],
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Rights"
+     },
      "title": {
-      "maxLength": 200,
-      "minLength": 1,
-      "title": "Title",
-      "type": "string"
+      "anyOf": [
+       {
+        "maxLength": 200,
+        "minLength": 1,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Title"
      }
     },
-    "required": [
-     "title"
-    ],
     "title": "RenameRequest",
     "type": "object"
    },
@@ -6950,6 +7759,69 @@
      "end"
     ],
     "title": "ReversedRequest",
+    "type": "object"
+   },
+   "RouteOut": {
+    "properties": {
+     "account": {
+      "default": "",
+      "title": "Account",
+      "type": "string"
+     },
+     "connected": {
+      "title": "Connected",
+      "type": "boolean"
+     },
+     "how": {
+      "enum": [
+       "auto",
+       "manual",
+       "off"
+      ],
+      "title": "How",
+      "type": "string"
+     },
+     "words": {
+      "title": "Words",
+      "type": "string"
+     }
+    },
+    "required": [
+     "how",
+     "connected",
+     "account",
+     "words"
+    ],
+    "title": "RouteOut",
+    "type": "object"
+   },
+   "SafeAreaOut": {
+    "description": "Where the platforms draw their buttons and text, as shares of the picture (platforms.json).",
+    "properties": {
+     "bottom": {
+      "title": "Bottom",
+      "type": "number"
+     },
+     "left": {
+      "title": "Left",
+      "type": "number"
+     },
+     "right": {
+      "title": "Right",
+      "type": "number"
+     },
+     "top": {
+      "title": "Top",
+      "type": "number"
+     }
+    },
+    "required": [
+     "top",
+     "bottom",
+     "left",
+     "right"
+    ],
+    "title": "SafeAreaOut",
     "type": "object"
    },
    "ScopeOut": {
@@ -8485,6 +9357,30 @@
      "account"
     ],
     "title": "TestOut",
+    "type": "object"
+   },
+   "TestUploadIn": {
+    "properties": {
+     "confirm": {
+      "default": false,
+      "title": "Confirm",
+      "type": "boolean"
+     }
+    },
+    "title": "TestUploadIn",
+    "type": "object"
+   },
+   "TestUploadOut": {
+    "properties": {
+     "message": {
+      "title": "Message",
+      "type": "string"
+     }
+    },
+    "required": [
+     "message"
+    ],
+    "title": "TestUploadOut",
     "type": "object"
    },
    "TextBox": {
@@ -10739,6 +11635,65 @@
     ]
    }
   },
+  "/api/accounts/{platform}/test-upload": {
+   "post": {
+    "description": "A short test video, uploaded without publishing it (private on YouTube). Only when you confirm.",
+    "operationId": "test_upload_api_accounts__platform__test_upload_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "platform",
+      "required": true,
+      "schema": {
+       "enum": [
+        "youtube",
+        "instagram",
+        "facebook",
+        "tiktok"
+       ],
+       "title": "Platform",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/TestUploadIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TestUploadOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Test Upload",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
   "/api/assets": {
    "get": {
     "operationId": "list_assets_api_assets_get",
@@ -12744,6 +13699,107 @@
     "summary": "Suggest Post Text",
     "tags": [
      "post text"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/post/{platform}": {
+   "get": {
+    "description": "The Post panel's tab for one platform. Opening it asks for the platform's file and checks everything.",
+    "operationId": "get_panel_api_clips__clip_id__post__platform__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "platform",
+      "required": true,
+      "schema": {
+       "enum": [
+        "youtube",
+        "instagram",
+        "facebook",
+        "tiktok"
+       ],
+       "title": "Platform",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PanelOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Panel",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/posts": {
+   "get": {
+    "description": "Where the clip has been posted (or is on its way), for the clip cards.",
+    "operationId": "clip_posts_api_clips__clip_id__posts_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ClipPostsOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Clip Posts",
+    "tags": [
+     "posts"
     ]
    }
   },
@@ -14883,6 +15939,417 @@
     ]
    }
   },
+  "/api/posts/{post_id}/check-now": {
+   "post": {
+    "operationId": "check_now_api_posts__post_id__check_now_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PanelOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Check Now",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
+  "/api/posts/{post_id}/fix": {
+   "post": {
+    "description": "Put one problem right: encode the file again, shorten the text, or move captions into the safe area.",
+    "operationId": "post_fix_api_posts__post_id__fix_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/FixIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PanelOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Post Fix",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
+  "/api/posts/{post_id}/manual-done": {
+   "post": {
+    "description": "The manual post helper's \"I posted it\".",
+    "operationId": "manual_done_api_posts__post_id__manual_done_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ManualDoneIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PanelOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Manual Done",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
+  "/api/posts/{post_id}/not-there": {
+   "post": {
+    "description": "You looked on the platform after ClipMaker couldn't tell, and the post isn't there.",
+    "operationId": "not_there_api_posts__post_id__not_there_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PanelOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Not There",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
+  "/api/posts/{post_id}/options": {
+   "put": {
+    "operationId": "put_options_api_posts__post_id__options_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PostOptionsIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PanelOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Options",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
+  "/api/posts/{post_id}/pack": {
+   "post": {
+    "description": "Export pack: a folder with the video, cover, caption.txt, title.txt, captions (.srt) and upload tips.",
+    "operationId": "make_pack_api_posts__post_id__pack_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PackOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Make Pack",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
+  "/api/posts/{post_id}/pack.zip": {
+   "get": {
+    "operationId": "pack_zip_api_posts__post_id__pack_zip_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Pack Zip",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
+  "/api/posts/{post_id}/publish": {
+   "post": {
+    "description": "Post now: everything is checked again, then the post waits for the worker, which sends it.",
+    "operationId": "publish_api_posts__post_id__publish_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PanelOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Publish",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
+  "/api/posts/{post_id}/stop": {
+   "post": {
+    "operationId": "stop_api_posts__post_id__stop_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PanelOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Stop",
+    "tags": [
+     "posts"
+    ]
+   }
+  },
   "/api/projects": {
    "get": {
     "operationId": "list_projects_api_projects_get",
@@ -15106,6 +16573,7 @@
     ]
    },
    "patch": {
+    "description": "Rename the video, or say who owns it (the rights switch, on the computer only: Autopilot relies on it).",
     "operationId": "rename_project_api_projects__project_id__patch",
     "parameters": [
      {
@@ -16997,6 +18465,31 @@
     "summary": "Put Watermark",
     "tags": [
      "watermark"
+    ]
+   }
+  },
+  "/api/youtube/playlists": {
+   "get": {
+    "operationId": "youtube_playlists_api_youtube_playlists_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/PlaylistOut"
+         },
+         "title": "Response Youtube Playlists Api Youtube Playlists Get",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Youtube Playlists",
+    "tags": [
+     "posts"
     ]
    }
   }

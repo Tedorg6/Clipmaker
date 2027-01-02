@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Captions, Check, Copy, Download, MessageSquareText, MoreHorizontal, Pencil, Play, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import { Captions, Check, Copy, Download, MessageSquareText, MoreHorizontal, Pencil, Play, Send, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { api, toFriendly, type ClipOut, type ExportOut, type Speaker } from "../api/client";
 import { useExportChanges } from "../hooks/useExports";
 import { CATEGORY_LABELS, formatDuration } from "../format";
@@ -7,6 +7,28 @@ import { AnchorButton, Button, ErrorPanel, IconButton, LinkButton, Menu, Spinner
 import { PostTextDialog } from "./PostText";
 import { SpeakerDots } from "./Speakers";
 import { WhyDialog } from "./WhyClip";
+import { navigate } from "../router";
+import { onPhone } from "../phone/mode";
+
+const WHERE: Record<string, string> = { youtube: "YouTube", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
+const GONE_OUT = new Set(["posted", "uploaded_private", "scheduled", "sent_to_drafts", "posted_manual"]);
+
+/** "Posted on YouTube · Sending to Instagram": where this clip went (brief section 8). */
+function PostMarks({ posts }: { posts: ClipOut["posts"] }) {
+  if (!posts?.length) return null;
+  const out = posts.filter((p) => GONE_OUT.has(p.state)).map((p) => WHERE[p.platform]);
+  const going = posts.filter((p) => !GONE_OUT.has(p.state)).map((p) => WHERE[p.platform]);
+  return (
+    <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+      <Send aria-hidden size={14} className="shrink-0" />
+      <span>
+        {out.length > 0 && `Posted on ${out.join(", ")}`}
+        {out.length > 0 && going.length > 0 && " · "}
+        {going.length > 0 && `On its way to ${going.join(", ")}`}
+      </span>
+    </p>
+  );
+}
 
 const PLAY_EVENT = "cm-play";
 
@@ -130,7 +152,9 @@ export default function ClipCard({
   const titleId = `clip-title-${clip.id}`;
   const title = clip.title || `Clip ${clip.rank}`;
 
+  const canPost = !onPhone(); // posting is on the computer only
   const more: MenuItem[] = [
+    ...(canPost && !feature ? [{ label: "Post…", icon: Send, onSelect: () => navigate(`/clip/${clip.id}/post`) }] : []),
     { label: "Post text…", icon: MessageSquareText, onSelect: () => setPostText(true) },
     ...(clip.srt_url ? [{ label: "Download captions file", icon: Captions, onSelect: () => (window.location.href = clip.srt_url!) }] : []),
     {
@@ -217,14 +241,21 @@ export default function ClipCard({
   );
 
   const actions = ready ? (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       <LinkButton href={`/clip/${clip.id}`} variant={feature ? "primary" : "secondary"} size={feature ? "md" : "sm"} icon={Pencil} className={feature ? "" : "flex-1"}>
         Edit
       </LinkButton>
       {feature ? (
-        <AnchorButton href={clip.download_url!} download={clip.file_name ?? undefined} icon={Download}>
-          Download
-        </AnchorButton>
+        <>
+          <AnchorButton href={clip.download_url!} download={clip.file_name ?? undefined} icon={Download}>
+            Download
+          </AnchorButton>
+          {canPost && (
+            <LinkButton href={`/clip/${clip.id}/post`} variant="secondary" icon={Send}>
+              Post
+            </LinkButton>
+          )}
+        </>
       ) : (
         <AnchorButton href={clip.download_url!} download={clip.file_name ?? undefined} size="sm" iconOnly icon={Download} aria-label={`Download ${title}`} title="Download" />
       )}
@@ -271,6 +302,7 @@ export default function ClipCard({
             {clip.category && <span>{CATEGORY_LABELS[clip.category] ?? clip.category}</span>}
             <SpeakerDots shares={clip.speakers ?? []} speakers={speakers} />
           </div>
+          <PostMarks posts={clip.posts} />
           {clip.reason && <p className="mt-4 max-w-prose text-lg">{clip.reason}</p>}
           {whyButton}
           {failure}
@@ -298,6 +330,7 @@ export default function ClipCard({
             <SpeakerDots shares={clip.speakers ?? []} speakers={speakers} />
           </div>
         )}
+        <PostMarks posts={clip.posts} />
         {clip.reason && <p className="mt-2 line-clamp-3 text-sm text-muted">{clip.reason}</p>}
         {whyButton}
         {failure}

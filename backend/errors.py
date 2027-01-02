@@ -186,6 +186,17 @@ CATALOGUE: dict[str, tuple[str, str, str, str]] = {
         "Follow the steps on the card first.",
         "none", "",
     ),
+    "post_blocked": (
+        "Not ready to post.",
+        "Some checks need attention first. They're listed in the Post panel.",
+        "none", "",
+    ),
+    "already_posted": (
+        "Already posted.",
+        "This clip, or the same video, is already out there (or on its way) on this platform. ClipMaker never posts "
+        "the same thing twice.",
+        "none", "",
+    ),
     "cancelled": (
         "Stopped.",
         "You cancelled this. Everything finished so far is kept, so carrying on picks up where it stopped.",

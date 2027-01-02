@@ -96,6 +96,13 @@ export type AccountsOut = S["AccountsOut"];
 export type AccountCheck = S["CheckOut"];
 export type SignInOut = S["SignInOut"];
 export type PlatformId = AccountOut["platform"];
+export type PanelOut = S["PanelOut"];
+export type PostOut = S["PostOut"];
+export type PostCheck = S["PostCheckOut"];
+export type PostOptionsIn = S["PostOptionsIn"];
+export type PostFix = S["FixIn"]["fix"];
+export type PackOut = S["PackOut"];
+export type Rights = ProjectDetail["rights"];
 
 export class ApiError extends Error {
   friendly: FriendlyError;
@@ -271,6 +278,20 @@ export const api = {
   chooseFacebookPage: (page_id: string) => request<AccountOut>("POST", "/api/accounts/facebook/page", { page_id }),
   testAccount: (p: PlatformId) => request<S["TestOut"]>("POST", `/api/accounts/${p}/test`),
   disconnectAccount: (p: PlatformId) => request<S["DisconnectOut"]>("POST", `/api/accounts/${p}/disconnect`),
+  testUpload: (p: PlatformId) => request<S["TestUploadOut"]>("POST", `/api/accounts/${p}/test-upload`, { confirm: true }),
+  // Posting (brief section 8). Only the worker talks to the platforms; these set up, check and queue.
+  postPanel: (clipId: number, p: PlatformId) => request<PanelOut>("GET", `/api/clips/${clipId}/post/${p}`),
+  clipPosts: (clipId: number) => request<S["ClipPostsOut"]>("GET", `/api/clips/${clipId}/posts`),
+  postOptions: (postId: number, body: PostOptionsIn) => request<PanelOut>("PUT", `/api/posts/${postId}/options`, body),
+  postFix: (postId: number, fix: PostFix) => request<PanelOut>("POST", `/api/posts/${postId}/fix`, { fix }),
+  postNow: (postId: number) => request<PanelOut>("POST", `/api/posts/${postId}/publish`),
+  stopPost: (postId: number) => request<PanelOut>("POST", `/api/posts/${postId}/stop`),
+  manualDone: (postId: number, url: string | null) => request<PanelOut>("POST", `/api/posts/${postId}/manual-done`, { url }),
+  notThere: (postId: number) => request<PanelOut>("POST", `/api/posts/${postId}/not-there`),
+  checkPostNow: (postId: number) => request<PanelOut>("POST", `/api/posts/${postId}/check-now`),
+  makePack: (postId: number) => request<PackOut>("POST", `/api/posts/${postId}/pack`),
+  youtubePlaylists: () => request<S["PlaylistOut"][]>("GET", "/api/youtube/playlists"),
+  setRights: (projectId: number, rights: Rights) => request<ProjectDetail>("PATCH", `/api/projects/${projectId}`, { rights }),
   teaser: (id: number, document: S["TimelineDoc"]) => request<S["TeaserOut"]>("POST", `/api/clips/${id}/teaser`, { document }),
   findFillers: (id: number, document: S["TimelineDoc"]) => request<S["FillersOut"]>("POST", `/api/clips/${id}/find-fillers`, { document }),
   findPauses: (id: number, document: S["TimelineDoc"], minLength: number) =>

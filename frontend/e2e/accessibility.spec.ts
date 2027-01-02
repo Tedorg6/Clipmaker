@@ -11,6 +11,7 @@ const SCREENS: [string, string][] = [
   ["Check my setup", "/settings/check"],
   ["A video that isn't there", "/project/999999"],
   ["A clip that isn't there", "/clip/999999"],
+  ["Posting a clip that isn't there", "/clip/999999/post"],
   ["A page that doesn't exist", "/no-such-page"],
 ];
 

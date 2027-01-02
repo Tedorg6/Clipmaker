@@ -58,6 +58,19 @@ class State:
         self.fb_data_access_days = 90
         self.refresh_fails = False
         self.seen_headers: list[dict] = []
+        # posting (milestone 6)
+        self.fail = ""  # one-shot failure to inject, e.g. "yt_drop_last" (see the handlers below)
+        self.yt_force_private = False  # YouTube locks uploads from unaudited Google projects to private
+        self.yt_quiet = False  # upload sessions stop answering status questions
+        self.yt_sessions: dict[str, dict] = {}
+        self.yt_videos: list[dict] = []  # newest last
+        self.yt_thumbnails: list[str] = []
+        self.ig_containers: dict[str, dict] = {}
+        self.ig_media: list[dict] = []
+        self.fb_videos: dict[str, dict] = {}
+        self.fb_deleted: list[str] = []
+        self.published: list[tuple[str, str]] = []  # (platform, id) of everything that went out
+        self.counter = 0
 
 
 STATE = State()
@@ -104,6 +117,28 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return {}
         return {k: v[0] for k, v in parse_qs(raw).items()}
 
+    def _raw(self) -> bytes:
+        """The request body as bytes, whether it came with a length or in chunks."""
+        if "chunked" in (self.headers.get("Transfer-Encoding") or "").lower():
+            out = bytearray()
+            while True:
+                size = int(self.rfile.readline().strip().split(b";")[0] or b"0", 16)
+                if size == 0:
+                    self.rfile.readline()
+                    return bytes(out)
+                out += self.rfile.read(size)
+                self.rfile.readline()
+        n = int(self.headers.get("Content-Length") or 0)
+        return self.rfile.read(n) if n else b""
+
+    def _drop(self) -> None:
+        """Hang up without answering (the request was done, but the caller can't know)."""
+        self.close_connection = True
+        try:
+            self.connection.shutdown(2)
+        except OSError:
+            pass
+
     def _bearer(self) -> Optional[str]:
         auth = self.headers.get("Authorization") or ""
         return auth[7:] if auth.startswith("Bearer ") else None
@@ -115,7 +150,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         with STATE.lock:
             STATE.calls.append(f"{method} {path.lstrip('/')}")
             STATE.seen_headers.append({k.lower(): v for k, v in self.headers.items()})
-        body = self._form() if method in ("POST", "PUT", "DELETE") else {}
+        if method in ("POST", "PUT") and (path.startswith("/rupload.facebook.com/") or "/upload/youtube/v3/videos" in path
+                                           and "upload_id" in query or "/thumbnails/set" in path):
+            body = {"_raw": self._raw()}
+        else:
+            body = self._form() if method in ("POST", "PUT", "DELETE") else {}
         handler = ROUTES.get((method, path))
         if handler is None:
             for (m, prefix), fn in PREFIX_ROUTES.items():
@@ -135,6 +174,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def do_DELETE(self) -> None:  # noqa: N802
         self._route("DELETE")
+
+    def do_PUT(self) -> None:  # noqa: N802
+        self._route("PUT")
 
 
 # --- consent pages -------------------------------------------------------------------------------------------------
@@ -232,7 +274,8 @@ def _google_user(h) -> bool:
 def youtube_channels(h, path, q, f):
     if not _google_user(h):
         return
-    items = [] if STATE.no_channel else [{"id": "UCfakechannel0001", "snippet": {"title": "Maker Studio"}}]
+    items = [] if STATE.no_channel else [{"id": "UCfakechannel0001", "snippet": {"title": "Maker Studio"},
+                                          "contentDetails": {"relatedPlaylists": {"uploads": "UUfakechannel0001"}}}]
     h._json(200, {"kind": "youtube#channelListResponse", "items": items})
 
 
@@ -395,6 +438,300 @@ def tiktok_videos(h, path, q, f):
                   "error": {"code": "ok", "message": ""}})
 
 
+# --- posting (milestone 6) -----------------------------------------------------------------------------------------
+
+def _next_id(prefix: str) -> str:
+    STATE.counter += 1
+    return f"{prefix}{STATE.counter:06d}"
+
+
+def _take_fail(name: str) -> bool:
+    with STATE.lock:
+        if STATE.fail == name:
+            STATE.fail = ""
+            return True
+    return False
+
+
+def _iso(t: float) -> str:
+    import time
+
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(t))
+
+
+def yt_upload_start(h, path, q, f):
+    if not _google_user(h):
+        return
+    if q.get("uploadType") != "resumable" or "status" not in q.get("part", ""):
+        h._json(400, {"error": {"code": 400, "message": "Bad upload request"}})
+        return
+    if _take_fail("yt_refuse_start"):
+        h._json(403, {"error": {"code": 403, "message": "The request cannot be completed because you have exceeded your quota."}})
+        return
+    size = int(h.headers.get("X-Upload-Content-Length") or 0)
+    sid = secrets.token_urlsafe(12)
+    with STATE.lock:
+        STATE.yt_sessions[sid] = {"size": size, "got": 0, "meta": f, "video": None}
+    h.send_response(200)
+    h.send_header("Location", f"https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&upload_id={sid}")
+    h.send_header("Content-Length", "0")
+    h.end_headers()
+
+
+def _yt_video(v: dict) -> dict:
+    return {"kind": "youtube#video", "id": v["id"], "snippet": {"title": v["title"], "description": v["description"],
+            "publishedAt": _iso(v["at"])}, "status": {"uploadStatus": "uploaded", "privacyStatus": v["privacy"],
+            **({"publishAt": v["publish_at"]} if v.get("publish_at") else {})}}
+
+
+def yt_upload_put(h, path, q, f):
+    if not _google_user(h):
+        return
+    import time
+
+    sess = STATE.yt_sessions.get(q.get("upload_id", ""))
+    if sess is None:
+        h._json(404, {"error": {"code": 404, "message": "Upload session not found"}})
+        return
+    rng = h.headers.get("Content-Range") or ""
+    data = f.get("_raw", b"")
+    if rng.startswith("bytes */"):
+        if STATE.yt_quiet:
+            h._drop()
+            return
+        if sess["video"]:
+            h._json(200, _yt_video(sess["video"]))
+            return
+        h.send_response(308)
+        if sess["got"]:
+            h.send_header("Range", f"bytes=0-{sess['got'] - 1}")
+        h.send_header("Content-Length", "0")
+        h.end_headers()
+        return
+    first = int(rng.split(" ")[1].split("-")[0])
+    if first != sess["got"]:
+        h._json(400, {"error": {"code": 400, "message": "Wrong offset"}})
+        return
+    last = sess["got"] + len(data) >= sess["size"]
+    if not last and _take_fail("yt_drop_middle"):
+        h._drop()
+        return
+    sess["got"] += len(data)
+    if not last:
+        h.send_response(308)
+        h.send_header("Range", f"bytes=0-{sess['got'] - 1}")
+        h.send_header("Content-Length", "0")
+        h.end_headers()
+        return
+    meta = sess["meta"]
+    status = meta.get("status") or {}
+    privacy = "private" if STATE.yt_force_private else status.get("privacyStatus", "public")
+    v = {"id": _next_id("vid"), "title": (meta.get("snippet") or {}).get("title", ""), "at": time.time(),
+         "description": (meta.get("snippet") or {}).get("description", ""), "privacy": privacy,
+         "publish_at": status.get("publishAt"), "status": status,
+         "paid": (meta.get("paidProductPlacementDetails") or {}).get("hasPaidProductPlacement")}
+    with STATE.lock:
+        sess["video"] = v
+        STATE.yt_videos.append(v)
+        STATE.published.append(("youtube", v["id"]))
+    if _take_fail("yt_drop_last"):  # it went out, but the answer never arrives
+        h._drop()
+        return
+    if _take_fail("yt_drop_last_quiet"):  # ...and the upload session stops answering too
+        STATE.yt_quiet = True
+        h._drop()
+        return
+    if _take_fail("yt_error_last"):
+        h._json(503, {"error": {"code": 503, "message": "Backend Error"}})
+        return
+    h._json(200, _yt_video(v))
+
+
+def yt_videos(h, path, q, f):
+    if not _google_user(h):
+        return
+    ids = set(q.get("id", "").split(","))
+    h._json(200, {"items": [_yt_video(v) for v in STATE.yt_videos if v["id"] in ids]})
+
+
+def yt_playlist_items(h, path, q, f):
+    if not _google_user(h):
+        return
+    if q.get("playlistId") != "UUfakechannel0001":
+        h._json(404, {"error": {"code": 404, "message": "Playlist not found"}})
+        return
+    items = [{"snippet": {"title": v["title"], "publishedAt": _iso(v["at"]), "resourceId": {"kind": "youtube#video", "videoId": v["id"]}},
+              "status": {"privacyStatus": v["privacy"]}} for v in reversed(STATE.yt_videos)]
+    h._json(200, {"items": items[: int(q.get("maxResults") or 5)]})
+
+
+def yt_thumbnail(h, path, q, f):
+    if not _google_user(h):
+        return
+    if not any(v["id"] == q.get("videoId") for v in STATE.yt_videos):
+        h._json(404, {"error": {"code": 404, "message": "Video not found"}})
+        return
+    with STATE.lock:
+        STATE.yt_thumbnails.append(q.get("videoId", ""))
+    h._json(200, {"items": [{"default": {"url": "https://i.ytimg.com/vi/x/default.jpg"}}]})
+
+
+def yt_playlists(h, path, q, f):
+    if not _google_user(h):
+        return
+    h._json(200, {"items": [{"id": "PLfake01", "snippet": {"title": "Shorts"}}]})
+
+
+# Instagram: containers, the upload server, publishing
+
+IG_USER = "17841400000000001"
+
+
+def _ig_post(h, path, q, f):
+    if f.get("access_token") not in STATE.ig_tokens:
+        h._json(400, {"error": {"message": "Invalid OAuth access token", "type": "OAuthException", "code": 190}})
+        return
+    rest = path[len("/graph.instagram.com/v25.0/"):]
+    if rest == f"{IG_USER}/media":
+        if f.get("media_type") != "REELS" or f.get("upload_type") != "resumable":
+            h._json(400, {"error": {"message": "Invalid parameter", "code": 100}})
+            return
+        cid = _next_id("1790")
+        with STATE.lock:
+            STATE.ig_containers[cid] = {"status": "IN_PROGRESS", "caption": f.get("caption", ""), "uploaded": 0,
+                                        "share_to_feed": f.get("share_to_feed"), "thumb_offset": f.get("thumb_offset"),
+                                        "polls": 0, "media": None}
+        h._json(200, {"id": cid})
+        return
+    if rest == f"{IG_USER}/media_publish":
+        c = STATE.ig_containers.get(f.get("creation_id", ""))
+        if c is None or c["status"] not in ("FINISHED",):
+            h._json(400, {"error": {"message": "Media ID is not available", "code": 9007}})
+            return
+        import time
+
+        mid = _next_id("1800")
+        with STATE.lock:
+            c["status"] = "PUBLISHED"
+            c["media"] = mid
+            STATE.ig_media.append({"id": mid, "caption": c["caption"], "at": time.time(), "comments": True})
+            STATE.published.append(("instagram", mid))
+        if _take_fail("ig_drop_publish"):
+            h._drop()
+            return
+        h._json(200, {"id": mid})
+        return
+    m = next((x for x in STATE.ig_media if x["id"] == rest), None)
+    if m is not None and "comment_enabled" in f:
+        m["comments"] = f["comment_enabled"] == "true"
+        h._json(200, {"success": True})
+        return
+    h._json(404, {"error": {"message": f"No fake for POST {rest}", "code": 100}})
+
+
+def _ig_get(h, path, q, f):
+    if not _ig_user(h, q):
+        return
+    rest = path[len("/graph.instagram.com/v25.0/"):]
+    if rest.endswith("/content_publishing_limit"):
+        ig_limit(h, path, q, f)
+        return
+    if rest == f"{IG_USER}/media":
+        h._json(200, {"data": [{"id": m["id"], "caption": m["caption"], "timestamp": _iso(m["at"])} for m in reversed(STATE.ig_media)]})
+        return
+    c = STATE.ig_containers.get(rest)
+    if c is not None:
+        if c["status"] == "IN_PROGRESS" and c["uploaded"]:
+            c["polls"] += 1
+            if c["polls"] >= 2:
+                c["status"] = "FINISHED"
+        h._json(200, {"id": rest, "status_code": c["status"]})
+        return
+    m = next((x for x in STATE.ig_media if x["id"] == rest), None)
+    if m is not None:
+        h._json(200, {"id": rest, "permalink": f"https://www.instagram.com/reel/FAKE{rest}/"})
+        return
+    h._json(404, {"error": {"message": f"No fake for GET {rest}", "code": 100}})
+
+
+def ig_rupload(h, path, q, f):
+    token = (h.headers.get("Authorization") or "").removeprefix("OAuth ")
+    if token not in STATE.ig_tokens:
+        h._json(400, {"error": {"message": "Invalid OAuth access token", "code": 190}})
+        return
+    cid = path.rsplit("/", 1)[1]
+    c = STATE.ig_containers.get(cid)
+    data = f.get("_raw", b"")
+    if c is None or int(h.headers.get("file_size") or -1) != len(data) or h.headers.get("offset") != "0":
+        h._json(400, {"debug_info": {"type": "ProcessingFailedError", "message": "Bad upload"}, "success": False})
+        return
+    c["uploaded"] = len(data)
+    h._json(200, {"success": True, "message": "Upload successful."})
+
+
+# Facebook Page Reels
+
+def _fb_page_of(token: str) -> Optional[str]:
+    return next((pid for pid, t in STATE.fb_page_tokens.items() if t == token), None)
+
+
+def _fb_post(h, path, q, f):
+    rest = path[len("/graph.facebook.com/v25.0/"):]
+    page = _fb_page_of(f.get("access_token", ""))
+    if page is None:
+        h._json(400, {"error": {"message": "Invalid OAuth access token.", "type": "OAuthException", "code": 190}})
+        return
+    if rest != f"{page}/video_reels":
+        h._json(404, {"error": {"message": f"No fake for POST {rest}", "code": 100}})
+        return
+    if f.get("upload_phase") == "start":
+        vid = _next_id("9100")
+        with STATE.lock:
+            STATE.fb_videos[vid] = {"page": page, "uploaded": 0, "phase": "not_started", "description": ""}
+        h._json(200, {"video_id": vid, "upload_url": f"https://rupload.facebook.com/video-upload/v25.0/{vid}"})
+        return
+    if f.get("upload_phase") == "finish":
+        v = STATE.fb_videos.get(f.get("video_id", ""))
+        if v is None or not v["uploaded"] or f.get("video_state") != "PUBLISHED":
+            h._json(400, {"error": {"message": "The video wasn't uploaded", "code": 100}})
+            return
+        with STATE.lock:
+            v["phase"] = "complete"
+            v["description"] = f.get("description", "")
+            STATE.published.append(("facebook", f["video_id"]))
+        if _take_fail("fb_drop_finish"):
+            h._drop()
+            return
+        h._json(200, {"success": True})
+        return
+    h._json(400, {"error": {"message": "Unknown upload_phase", "code": 100}})
+
+
+def _fb_get(h, path, q, f):
+    rest = path[len("/graph.facebook.com/v25.0/"):]
+    v = STATE.fb_videos.get(rest)
+    if v is None or _fb_page_of(q.get("access_token", "")) != v["page"]:
+        h._json(400, {"error": {"message": "Unsupported get request.", "code": 100}})
+        return
+    if "permalink_url" in q.get("fields", ""):
+        h._json(200, {"id": rest, "permalink_url": f"/reel/{rest}"})
+        return
+    h._json(200, {"id": rest, "status": {"video_status": "ready", "uploading_phase": {"status": "complete" if v["uploaded"] else "not_started"},
+                                         "publishing_phase": {"status": v["phase"]}}})
+
+
+def fb_rupload(h, path, q, f):
+    token = (h.headers.get("Authorization") or "").removeprefix("OAuth ")
+    vid = path.rsplit("/", 1)[1]
+    v = STATE.fb_videos.get(vid)
+    data = f.get("_raw", b"")
+    if v is None or _fb_page_of(token) != v["page"] or int(h.headers.get("file_size") or -1) != len(data):
+        h._json(400, {"success": False, "debug_info": {"message": "Bad upload"}})
+        return
+    v["uploaded"] = len(data)
+    h._json(200, {"success": True})
+
+
 # --- control (tests only) ------------------------------------------------------------------------------------------
 
 def control(h, path, q, f):
@@ -409,7 +746,10 @@ def control(h, path, q, f):
                 STATE.fb_page_tokens.clear()
             elif hasattr(STATE, key):
                 setattr(STATE, key, set(value) if isinstance(getattr(STATE, key), set) else value)
-    h._json(200, {"ok": True, "calls": STATE.calls[-50:], "revoked": len(STATE.revoked)})
+    h._json(200, {"ok": True, "calls": STATE.calls[-50:], "revoked": len(STATE.revoked),
+                  "published": [list(p) for p in STATE.published], "yt_thumbnails": STATE.yt_thumbnails,
+                  "yt_videos": [{k: v for k, v in x.items() if k != "at"} for x in STATE.yt_videos],
+                  "ig_media": [{k: v for k, v in x.items() if k != "at"} for x in STATE.ig_media]})
 
 
 ROUTES = {
@@ -431,9 +771,35 @@ ROUTES = {
     ("GET", "/open.tiktokapis.com/v2/user/info/"): tiktok_user,
     ("POST", "/open.tiktokapis.com/v2/video/list/"): tiktok_videos,
     ("POST", "/_control"): control,
+    ("POST", "/www.googleapis.com/upload/youtube/v3/videos"): yt_upload_start,
+    ("PUT", "/www.googleapis.com/upload/youtube/v3/videos"): yt_upload_put,
+    ("GET", "/www.googleapis.com/youtube/v3/videos"): yt_videos,
+    ("GET", "/www.googleapis.com/youtube/v3/playlistItems"): yt_playlist_items,
+    ("GET", "/www.googleapis.com/youtube/v3/playlists"): yt_playlists,
+    ("POST", "/www.googleapis.com/upload/youtube/v3/thumbnails/set"): yt_thumbnail,
 }
+def _fb_delete(h, path, q, f):
+    vid = path[len("/graph.facebook.com/v25.0/"):]
+    token = q.get("access_token") or f.get("access_token", "")
+    page = _fb_page_of(token)
+    v = STATE.fb_videos.get(vid)
+    if page is None or v is None or v["page"] != page:
+        h._json(400, {"error": {"message": f"Can't delete {vid}", "code": 100}})
+        return
+    with STATE.lock:
+        STATE.fb_videos.pop(vid, None)
+        STATE.fb_deleted.append(vid)
+    h._json(200, {"success": True})
+
+
 PREFIX_ROUTES = {
-    ("GET", "/graph.instagram.com/v25.0/"): ig_limit,  # /{ig-user-id}/content_publishing_limit
+    ("DELETE", "/graph.facebook.com/v25.0/"): _fb_delete,
+    ("GET", "/graph.instagram.com/v25.0/"): _ig_get,  # limits, containers, media
+    ("POST", "/graph.instagram.com/v25.0/"): _ig_post,
+    ("POST", "/rupload.facebook.com/ig-api-upload/v25.0/"): ig_rupload,
+    ("POST", "/rupload.facebook.com/video-upload/v25.0/"): fb_rupload,
+    ("POST", "/graph.facebook.com/v25.0/"): _fb_post,
+    ("GET", "/graph.facebook.com/v25.0/"): _fb_get,
 }
 
 

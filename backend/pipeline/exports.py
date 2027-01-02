@@ -46,8 +46,9 @@ PREVIEW_SHORT_SIDE = 540
 PREVIEW_SECONDS = 5.0
 HIGH_AUDIO = "256k"
 
-EXPORT_KINDS = ("export",)
-QUICK_KINDS = ("preview", "cover", "still")  # still: a small picture (Apply to all shows three first)
+EXPORT_KINDS = ("export", "post")  # post: the file made for one platform (backend/services/posting/media.py)
+QUICK_KINDS = ("preview", "cover", "still", "post_cover")  # still: a small picture (Apply to all shows three first);
+# post_cover: the cover picture of one post (kept with the post, never tidied away)
 ACTIVE = ("queued", "running")
 
 # Draft: fast. Standard: the full settings of the first brief (the hardware encoder when it's on and works).
@@ -216,10 +217,11 @@ def resume_interrupted() -> None:
     """When the worker starts: exports that were cut off start again from the beginning; previews and covers
     were for a moment that has passed, so they're dropped."""
     with db.db() as conn:
-        conn.execute("UPDATE exports SET status='queued', progress=0, started_at=NULL WHERE status='running' AND kind='export'")
+        conn.execute("UPDATE exports SET status='queued', progress=0, started_at=NULL WHERE status='running'"
+                     " AND kind IN ('export','post')")
         err = db.dumps(friendly("interrupted").model_dump())
         conn.execute("UPDATE exports SET status='failed', error=?, finished_at=? WHERE status IN ('queued','running')"
-                     " AND kind != 'export'", (err, db.now()))
+                     " AND kind NOT IN ('export','post')", (err, db.now()))
     for pdir in storage.project_dirs():
         shutil.rmtree(pdir / "exports" / ".work", ignore_errors=True)
 
@@ -364,7 +366,7 @@ def _run(row: dict, cancel: proc.CancelToken) -> None:
         from backend.pipeline import watermark
 
         doc = watermark.apply(doc, params["watermark"], project)
-    if kind == "cover" and params.get("title"):
+    if kind in ("cover", "post_cover") and params.get("title"):
         doc = with_title(doc, params["title"], float(params.get("t", 0)), params.get("font") or "anton",
                          params.get("color") or "#FFFFFF", params.get("font_library_id"))
     report = _Progress(row["id"])
@@ -373,7 +375,7 @@ def _run(row: dict, cancel: proc.CancelToken) -> None:
     work.mkdir(parents=True, exist_ok=True)
     try:
         prep = runner.prepare(doc, clip["project_id"], pdir, media, transcript, work, cancel,
-                              lambda f, framing: report(0.15 * f))
+                              lambda f, framing: report(0.15 * f), platform=params.get("platform"))
         t_prep = time.monotonic() - t0
         on = lambda f: report(0.15 + 0.85 * f)  # noqa: E731
         out_dir = folder(pdir, clip["id"])
@@ -389,7 +391,7 @@ def _run(row: dict, cancel: proc.CancelToken) -> None:
                     min(PREVIEW_SECONDS, doc.duration - start))
             drop_older(clip["id"], "preview", row["id"])
             return
-        if kind in ("cover", "still"):
+        if kind in ("cover", "still", "post_cover"):
             t = max(0.0, min(float(params.get("t", 0)), max(0.0, doc.duration - 1 / doc.canvas.fps)))
             size = (doc.canvas.width, doc.canvas.height)
             if kind == "still":
@@ -399,13 +401,22 @@ def _run(row: dict, cancel: proc.CancelToken) -> None:
             final = out_dir / f"{kind}-{row['id']}.jpg"
             shutil.move(str(done.path), final)
             _finish(row, final, None, size, done, {"prepare": t_prep, "total": time.monotonic() - t0}, 0.0)
-            drop_older(clip["id"], kind, row["id"])
+            if kind != "post_cover":
+                drop_older(clip["id"], kind, row["id"])
             return
         quality = row["quality"] if row["quality"] in QUALITIES else "standard"
         size = output_size(doc, quality)
         done = render.render_export(doc, prep.ctx, work, cancel, on, encoder_attempts(quality),
                                     scale=size if size != (doc.canvas.width, doc.canvas.height) else None,
                                     audio_bitrate=HIGH_AUDIO if quality == "high" else config.AUDIO_BITRATE)
+        if kind == "post":  # the file for one platform: kept with the post, not as a version of the clip
+            final = out_dir / f"post-{row['id']}-{params.get('platform') or 'any'}.mp4"
+            shutil.move(str(done.path), final)
+            srt = final.with_suffix(".srt")
+            srt.write_text(prep.srt, encoding="utf-8", newline="\n")
+            render.poster(final, final.with_suffix(".jpg"))
+            _finish(row, final, srt, size, done, {"prepare": t_prep, "total": time.monotonic() - t0}, doc.duration)
+            return
         name = Path(storage.clip_filename(clip["rank"], clip["title"] or f"Clip {clip['rank']}")).stem
         final = out_dir / f"{name} v{row['version']}.mp4"
         shutil.move(str(done.path), final)

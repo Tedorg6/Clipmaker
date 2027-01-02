@@ -291,6 +291,47 @@ MIGRATIONS: list[str] = [
         steps TEXT NOT NULL DEFAULT '[]'        -- the setup guide's ticked steps (JSON list)
     );
     """,
+    # 11 is for posting (brief sections 8 and 16). Each project says who owns the video (Autopilot needs "mine" or
+    # "licensed"). A post is saved as 'publishing' with its idempotency key before any platform is called, so a
+    # crash or an unclear answer is always checked against the platform before anything is tried again.
+    """
+    ALTER TABLE projects ADD COLUMN rights TEXT NOT NULL DEFAULT 'unset';  -- unset | mine | licensed | not_mine
+    CREATE TABLE posts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        clip_id INTEGER REFERENCES clips(id) ON DELETE SET NULL,
+        project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+        platform TEXT NOT NULL,                -- youtube | instagram | facebook | tiktok
+        state TEXT NOT NULL DEFAULT 'draft',   -- see backend/services/posting/store.py
+        idem_key TEXT NOT NULL UNIQUE,
+        options TEXT NOT NULL DEFAULT '{}',    -- privacy, platform options, disclosures, cover (JSON)
+        sent TEXT,                             -- exactly what was sent: title, caption, options (JSON)
+        export_id INTEGER REFERENCES exports(id) ON DELETE SET NULL,  -- the file made for this platform
+        file_path TEXT,
+        file_hash TEXT,                        -- SHA-256 of the file sent
+        frame_hash TEXT,                       -- perceptual hashes of a few frames (hex, space separated)
+        words TEXT,                            -- the clip's words, for the near-duplicate check
+        checks TEXT,                           -- the last pre-flight (JSON)
+        remote TEXT NOT NULL DEFAULT '{}',     -- ids the platform gave back (never a token)
+        remote_url TEXT,
+        message TEXT NOT NULL DEFAULT '',      -- in plain words, shown with the state
+        error TEXT,                            -- a friendly error (JSON)
+        attempts INTEGER NOT NULL DEFAULT 0,
+        created_at REAL NOT NULL,
+        updated_at REAL NOT NULL,
+        started_at REAL,                       -- when the platform was first called for this attempt
+        posted_at REAL,
+        next_check_at REAL                     -- when to ask the platform again about an unclear post
+    );
+    CREATE INDEX posts_by_clip ON posts(clip_id, platform);
+    CREATE INDEX posts_by_state ON posts(state);
+    CREATE INDEX posts_by_hash ON posts(platform, file_hash);
+    -- Duplicate protection the database itself enforces: while a post of a clip (or of the same file) is out there
+    -- or on its way to a platform, a second one can't be started, whatever the app does.
+    CREATE UNIQUE INDEX posts_live_clip ON posts(clip_id, platform) WHERE state IN
+        ('queued','publishing','processing','unknown','posted','uploaded_private','scheduled','sent_to_drafts','posted_manual');
+    CREATE UNIQUE INDEX posts_live_file ON posts(platform, file_hash) WHERE state IN
+        ('queued','publishing','processing','unknown','posted','uploaded_private','scheduled','sent_to_drafts','posted_manual');
+    """,
 ]
 
 # Before these migrations run on an existing database, a copy is kept next to it under this name.

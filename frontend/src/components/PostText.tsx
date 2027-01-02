@@ -39,9 +39,19 @@ function Counter({ n, max, unit, id }: { n: number; max: number | null; unit: st
 
 const platformShort: Record<PlatformId, string> = { youtube: "YouTube", instagram: "Instagram", facebook: "Facebook", tiktok: "TikTok" };
 
-export function PostTextPanel({ clipId }: { clipId: number }) {
+/** The post's title, caption and hashtags. `platform` pins it to one platform (the Post panel's tab); `onSaved` hears
+ * each save, and a new `refreshKey` reads the text again (after a Fix changed it). */
+export function PostTextPanel({ clipId, platform: fixed, onSaved, refreshKey = 0 }: {
+  clipId: number;
+  platform?: PlatformId;
+  onSaved?: () => void;
+  refreshKey?: number;
+}) {
   const [platforms, setPlatforms] = useState<PlatformOut[] | null>(null);
-  const [pid, setPid] = useState<PlatformId>(() => (localStorage.getItem("clipmaker.postPlatform") as PlatformId) || "youtube");
+  const [pid, setPid] = useState<PlatformId>(() => fixed ?? ((localStorage.getItem("clipmaker.postPlatform") as PlatformId) || "youtube"));
+  useEffect(() => {
+    if (fixed) setPid(fixed);
+  }, [fixed]);
   const [text, setText] = useState<PostTextOut | null>(null);
   const [tone, setTone] = useState<Tone>("plain");
   const [busy, setBusy] = useState<Part | null>(null);
@@ -63,7 +73,7 @@ export function PostTextPanel({ clipId }: { clipId: number }) {
     setText(null);
     setMade(null);
     setError(null);
-    localStorage.setItem("clipmaker.postPlatform", pid);
+    if (!fixed) localStorage.setItem("clipmaker.postPlatform", pid);
     api.postText(clipId, pid).then(
       (t) => {
         if (!live) return;
@@ -75,7 +85,7 @@ export function PostTextPanel({ clipId }: { clipId: number }) {
     return () => {
       live = false;
     };
-  }, [clipId, pid]);
+  }, [clipId, pid, refreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flush = async () => {
     const p = pending.current;
@@ -86,6 +96,7 @@ export function PostTextPanel({ clipId }: { clipId: number }) {
     try {
       await api.savePostText(clipId, pid, p.patch);
       setSaved("saved");
+      onSaved?.();
     } catch (e) {
       setError(toFriendly(e).title);
       setSaved(null);
@@ -120,6 +131,7 @@ export function PostTextPanel({ clipId }: { clipId: number }) {
       setText((t) => (t ? { ...t, [part]: r.text[part], tone: r.text.tone } : r.text));
       setMade({ source: r.source, cost: r.cost_usd, part });
       setSaved("saved");
+      onSaved?.();
     } catch (e) {
       setError(toFriendly(e).message ?? toFriendly(e).title);
     } finally {
@@ -140,7 +152,7 @@ export function PostTextPanel({ clipId }: { clipId: number }) {
   if (!platforms || !platform || !limits || !text) {
     return (
       <div className="space-y-4">
-        {platforms && <PlatformPicker platforms={platforms} value={pid} onChange={setPid} />}
+        {platforms && !fixed && <PlatformPicker platforms={platforms} value={pid} onChange={setPid} />}
         <p className="text-sm text-muted">Writing the first version from the clip's words…</p>
       </div>
     );
@@ -153,11 +165,11 @@ export function PostTextPanel({ clipId }: { clipId: number }) {
 
   return (
     <div className="space-y-5">
-      <PlatformPicker platforms={platforms} value={pid} onChange={(v) => void flush().then(() => setPid(v))} />
-      {platform.manual && (
+      {!fixed && <PlatformPicker platforms={platforms} value={pid} onChange={(v) => void flush().then(() => setPid(v))} />}
+      {platform.manual && !fixed && (
         <p className="text-sm text-muted">You post to TikTok yourself: copy this, then paste it into TikTok when you upload the clip.</p>
       )}
-      {platform.needs && <p className="text-sm text-muted">Posting here needs {platform.needs}.</p>}
+      {platform.needs && !fixed && <p className="text-sm text-muted">Posting here needs {platform.needs}.</p>}
 
       <div className="flex flex-wrap items-end justify-between gap-3">
         <Segmented label="Tone for new suggestions" value={tone} options={TONES} onChange={setTone} size="sm" />

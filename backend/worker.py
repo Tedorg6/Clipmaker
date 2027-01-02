@@ -13,7 +13,7 @@ import time
 
 from backend import config, db, logsetup
 from backend.pipeline import exports, runner
-from backend.services import proc, storage, watch
+from backend.services import posting, proc, storage, watch
 
 log = logging.getLogger("clipmaker.worker")
 stop = threading.Event()
@@ -63,6 +63,8 @@ def main() -> None:
         threading.Thread(target=exports.lane, args=(exports.EXPORT_KINDS, stop), name="exports", daemon=True),
         threading.Thread(target=exports.lane, args=(exports.QUICK_KINDS, stop), name="quick-previews", daemon=True),
         threading.Thread(target=watch.run, args=(stop,), name="watch-folder", daemon=True),
+        # Posting: one post at a time, and the checks on posts whose outcome wasn't clear (brief section 16).
+        threading.Thread(target=posting.lane, args=(stop,), name="posting", daemon=True),
     ]
     for t in lanes:
         t.start()

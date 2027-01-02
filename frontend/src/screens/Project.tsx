@@ -12,6 +12,7 @@ import { useProject } from "../hooks/useProject";
 import { navigate } from "../router";
 import { onPhone } from "../phone/mode";
 import { useIsDesktop } from "../desktop";
+import { RightsSwitch } from "../components/Rights";
 
 const STEPS = ["Getting the video", "Listening to it", "Finding the best moments", "Framing the shots", "Making your clips"];
 
@@ -288,6 +289,7 @@ function Results({ project, onAction, actionError, onChanged }: { project: Proje
             {done.length} clip{done.length === 1 ? "" : "s"} ready{working ? ", more on the way" : ""}
             {project.duration > 0 && ` · from a ${formatDuration(project.duration)} video`}
           </p>
+          {!phone && <RightsSwitch project={project} onChange={onChanged} />}
         </div>
         <div className="flex flex-wrap gap-2">
           {done.length > 0 && (

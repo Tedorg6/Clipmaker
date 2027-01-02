@@ -197,6 +197,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/accounts/{platform}/test-upload": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test Upload
+         * @description A short test video, uploaded without publishing it (private on YouTube). Only when you confirm.
+         */
+        post: operations["test_upload_api_accounts__platform__test_upload_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assets": {
         parameters: {
             query?: never;
@@ -895,6 +915,46 @@ export interface paths {
          *     AI writes it, for a little money; otherwise it's made from the clip's words, for free.
          */
         post: operations["suggest_post_text_api_clips__clip_id__post_text__platform__suggest_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/post/{platform}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Panel
+         * @description The Post panel's tab for one platform. Opening it asks for the platform's file and checks everything.
+         */
+        get: operations["get_panel_api_clips__clip_id__post__platform__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Clip Posts
+         * @description Where the clip has been posted (or is on its way), for the clip cards.
+         */
+        get: operations["clip_posts_api_clips__clip_id__posts_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1820,6 +1880,174 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/posts/{post_id}/check-now": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check Now */
+        post: operations["check_now_api_posts__post_id__check_now_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/posts/{post_id}/fix": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Fix
+         * @description Put one problem right: encode the file again, shorten the text, or move captions into the safe area.
+         */
+        post: operations["post_fix_api_posts__post_id__fix_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/posts/{post_id}/manual-done": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Manual Done
+         * @description The manual post helper's "I posted it".
+         */
+        post: operations["manual_done_api_posts__post_id__manual_done_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/posts/{post_id}/not-there": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Not There
+         * @description You looked on the platform after ClipMaker couldn't tell, and the post isn't there.
+         */
+        post: operations["not_there_api_posts__post_id__not_there_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/posts/{post_id}/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Options */
+        put: operations["put_options_api_posts__post_id__options_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/posts/{post_id}/pack": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Pack
+         * @description Export pack: a folder with the video, cover, caption.txt, title.txt, captions (.srt) and upload tips.
+         */
+        post: operations["make_pack_api_posts__post_id__pack_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/posts/{post_id}/pack.zip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Pack Zip */
+        get: operations["pack_zip_api_posts__post_id__pack_zip_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/posts/{post_id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish
+         * @description Post now: everything is checked again, then the post waits for the worker, which sends it.
+         */
+        post: operations["publish_api_posts__post_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/posts/{post_id}/stop": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop */
+        post: operations["stop_api_posts__post_id__stop_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects": {
         parameters: {
             query?: never;
@@ -1873,7 +2101,10 @@ export interface paths {
         delete: operations["delete_project_api_projects__project_id__delete"];
         options?: never;
         head?: never;
-        /** Rename Project */
+        /**
+         * Rename Project
+         * @description Rename the video, or say who owns it (the rights switch, on the computer only: Autopilot relies on it).
+         */
         patch: operations["rename_project_api_projects__project_id__patch"];
         trace?: never;
     };
@@ -2596,6 +2827,23 @@ export interface paths {
         get: operations["get_watermark_api_watermark_get"];
         /** Put Watermark */
         put: operations["put_watermark_api_watermark_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/youtube/playlists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Youtube Playlists */
+        get: operations["youtube_playlists_api_youtube_playlists_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -3705,6 +3953,8 @@ export interface components {
             orig_start: number;
             /** Poster Url */
             poster_url: string | null;
+            /** Posts */
+            posts: components["schemas"]["ClipPostMark"][];
             /** Project Id */
             project_id: number;
             /** Rank */
@@ -3743,12 +3993,40 @@ export interface components {
             video_url: string | null;
             why: components["schemas"]["Why"] | null;
         };
+        /**
+         * ClipPostMark
+         * @description Where a clip went out, or is going (for the clip card).
+         */
+        ClipPostMark: {
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            /** State */
+            state: string;
+        };
+        /** ClipPostsOut */
+        ClipPostsOut: {
+            /** Posts */
+            posts: components["schemas"]["PostOut"][];
+        };
         /** ClipSpeaker */
         ClipSpeaker: {
             /** Id */
             id: number;
             /** Share */
             share: number;
+        };
+        /** CoverOut */
+        CoverOut: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "making" | "ready" | "failed";
+            /** Url */
+            url: string | null;
         };
         /** CoverRequest */
         CoverRequest: {
@@ -3891,6 +4169,34 @@ export interface components {
             last_seen: number;
             /** Name */
             name: string;
+        };
+        /** Disclosures */
+        Disclosures: {
+            /**
+             * Branded
+             * @default false
+             */
+            branded?: boolean;
+            /**
+             * Made For Kids
+             * @default false
+             */
+            made_for_kids?: boolean;
+            /**
+             * Own Brand
+             * @default false
+             */
+            own_brand?: boolean;
+            /**
+             * Paid
+             * @default false
+             */
+            paid?: boolean;
+            /**
+             * Synthetic
+             * @default false
+             */
+            synthetic?: boolean;
         };
         /** DisconnectOut */
         DisconnectOut: {
@@ -4166,6 +4472,27 @@ export interface components {
             /** Requests */
             requests: number;
         };
+        /** FileOut */
+        FileOut: {
+            /** Error */
+            error: string | null;
+            /** Poster Url */
+            poster_url: string | null;
+            /** Progress */
+            progress: number;
+            /**
+             * Same As Download
+             * @default false
+             */
+            same_as_download: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "making" | "ready" | "failed" | "fixing";
+            /** Url */
+            url: string | null;
+        };
         /** FillerOut */
         FillerOut: {
             /** After */
@@ -4228,6 +4555,14 @@ export interface components {
              * @default false
              */
             use_ai?: boolean;
+        };
+        /** FixIn */
+        FixIn: {
+            /**
+             * Fix
+             * @enum {string}
+             */
+            fix: "fps" | "size" | "bitrate" | "sdr" | "loudness" | "first_frame" | "safe_area" | "title" | "caption" | "hashtags";
         };
         /** FolderIn */
         FolderIn: {
@@ -4633,6 +4968,11 @@ export interface components {
              */
             strength?: number;
         };
+        /** ManualDoneIn */
+        ManualDoneIn: {
+            /** Url */
+            url?: string | null;
+        };
         /** Marker */
         Marker: {
             /**
@@ -4833,6 +5173,13 @@ export interface components {
              */
             name?: string;
         };
+        /** PackOut */
+        PackOut: {
+            /** Folder */
+            folder: string;
+            /** Zip Url */
+            zip_url: string;
+        };
         /** PageIn */
         PageIn: {
             /** Page Id */
@@ -4854,6 +5201,45 @@ export interface components {
             name?: string;
             /** Pin */
             pin: string;
+        };
+        /** PanelOut */
+        PanelOut: {
+            /**
+             * Can Playlist
+             * @default false
+             */
+            can_playlist: boolean;
+            /** Checks */
+            checks: components["schemas"]["PostCheckOut"][];
+            cover: components["schemas"]["CoverOut"];
+            /** Disclosures Asked Before */
+            disclosures_asked_before: boolean;
+            file: components["schemas"]["FileOut"];
+            /** Notes */
+            notes: string[];
+            post: components["schemas"]["PostOut"];
+            /** Project Id */
+            project_id: number;
+            /** Questions */
+            questions: components["schemas"]["QuestionOut"][];
+            /** Ready */
+            ready: boolean;
+            /**
+             * Reminder
+             * @default Only post videos you own or have permission to use. Posting other people's content without permission can get your account penalized or removed.
+             */
+            reminder: string;
+            /**
+             * Rights
+             * @enum {string}
+             */
+            rights: "unset" | "mine" | "licensed" | "not_mine";
+            route: components["schemas"]["RouteOut"];
+            safe_area: components["schemas"]["SafeAreaOut"];
+            /** Upload Page */
+            upload_page: string | null;
+            /** Waiting */
+            waiting: boolean;
         };
         /** PasteIn */
         PasteIn: {
@@ -5052,6 +5438,144 @@ export interface components {
             /** Platforms */
             platforms: components["schemas"]["PlatformOut"][];
         };
+        /** PlaylistOut */
+        PlaylistOut: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /** PostCheckOut */
+        PostCheckOut: {
+            /** Detail */
+            detail: string;
+            /** Fix */
+            fix: ("fps" | "size" | "bitrate" | "sdr" | "loudness" | "first_frame" | "safe_area" | "title" | "caption" | "hashtags") | null;
+            /**
+             * Fix Label
+             * @default
+             */
+            fix_label: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ok" | "warn" | "fail" | "info" | "wait";
+        };
+        /** PostOptions */
+        PostOptions: {
+            /**
+             * Comments
+             * @default true
+             */
+            comments: boolean;
+            /** Cover At */
+            cover_at: number | null;
+            /**
+             * Cover Text
+             * @default
+             */
+            cover_text: string;
+            /** Disclosures */
+            disclosures: {
+                [key: string]: boolean;
+            };
+            /**
+             * Disclosures Confirmed
+             * @default false
+             */
+            disclosures_confirmed: boolean;
+            /** Fixes */
+            fixes: string[];
+            /** Playlist */
+            playlist: string | null;
+            /**
+             * Privacy
+             * @default public
+             * @enum {string}
+             */
+            privacy: "public" | "unlisted" | "private";
+            /**
+             * Share To Feed
+             * @default true
+             */
+            share_to_feed: boolean;
+        };
+        /** PostOptionsIn */
+        PostOptionsIn: {
+            /**
+             * Clear Cover
+             * @default false
+             */
+            clear_cover?: boolean;
+            /** Comments */
+            comments?: boolean | null;
+            /** Cover At */
+            cover_at?: number | null;
+            /** Cover Text */
+            cover_text?: string | null;
+            disclosures?: components["schemas"]["Disclosures"] | null;
+            /** Disclosures Confirmed */
+            disclosures_confirmed?: boolean | null;
+            /** Playlist */
+            playlist?: string | null;
+            /** Privacy */
+            privacy?: ("public" | "unlisted" | "private") | null;
+            /** Share To Feed */
+            share_to_feed?: boolean | null;
+        };
+        /** PostOut */
+        PostOut: {
+            /**
+             * Can Say Not There
+             * @default false
+             */
+            can_say_not_there: boolean;
+            /**
+             * Can Stop
+             * @default false
+             */
+            can_stop: boolean;
+            /** Clip Id */
+            clip_id: number | null;
+            /** Created At */
+            created_at: number;
+            /** Id */
+            id: number;
+            /**
+             * Message
+             * @default
+             */
+            message: string;
+            options: components["schemas"]["PostOptions"];
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            /** Posted At */
+            posted_at: number | null;
+            /**
+             * Reconnect
+             * @default false
+             */
+            reconnect: boolean;
+            /** Remote Url */
+            remote_url: string | null;
+            /** Started At */
+            started_at: number | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "draft" | "queued" | "publishing" | "processing" | "unknown" | "posted" | "uploaded_private" | "scheduled" | "sent_to_drafts" | "posted_manual" | "failed" | "cancelled";
+            /** Updated At */
+            updated_at: number;
+        };
         /** PostTag */
         "PostTag-Input": {
             /**
@@ -5244,6 +5768,12 @@ export interface components {
             options: components["schemas"]["ClipOptions"];
             /** Preview Url */
             preview_url: string | null;
+            /**
+             * Rights
+             * @default unset
+             * @enum {string}
+             */
+            rights: "unset" | "mine" | "licensed" | "not_mine";
             /** Size Bytes */
             size_bytes: number;
             /** Source Type */
@@ -5288,6 +5818,12 @@ export interface components {
             duration: number;
             /** Id */
             id: number;
+            /**
+             * Rights
+             * @default unset
+             * @enum {string}
+             */
+            rights: "unset" | "mine" | "licensed" | "not_mine";
             /** Size Bytes */
             size_bytes: number;
             /** Source Type */
@@ -5304,6 +5840,13 @@ export interface components {
             title: string;
             /** Updated At */
             updated_at: number;
+        };
+        /** QuestionOut */
+        QuestionOut: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
         };
         /** QueueItem */
         QueueItem: {
@@ -5415,8 +5958,10 @@ export interface components {
         };
         /** RenameRequest */
         RenameRequest: {
+            /** Rights */
+            rights?: ("unset" | "mine" | "licensed" | "not_mine") | null;
             /** Title */
-            title: string;
+            title?: string | null;
         };
         /** ResetOut */
         ResetOut: {
@@ -5436,6 +5981,37 @@ export interface components {
             end: number;
             /** Start */
             start: number;
+        };
+        /** RouteOut */
+        RouteOut: {
+            /**
+             * Account
+             * @default
+             */
+            account: string;
+            /** Connected */
+            connected: boolean;
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "auto" | "manual" | "off";
+            /** Words */
+            words: string;
+        };
+        /**
+         * SafeAreaOut
+         * @description Where the platforms draw their buttons and text, as shares of the picture (platforms.json).
+         */
+        SafeAreaOut: {
+            /** Bottom */
+            bottom: number;
+            /** Left */
+            left: number;
+            /** Right */
+            right: number;
+            /** Top */
+            top: number;
         };
         /** ScopeOut */
         ScopeOut: {
@@ -6038,6 +6614,19 @@ export interface components {
             account: components["schemas"]["AccountOut"];
             /** Checks */
             checks: components["schemas"]["CheckOut"][];
+        };
+        /** TestUploadIn */
+        TestUploadIn: {
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm?: boolean;
+        };
+        /** TestUploadOut */
+        TestUploadOut: {
+            /** Message */
+            message: string;
         };
         /**
          * TextBox
@@ -7233,6 +7822,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PasteOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    test_upload_api_accounts__platform__test_upload_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TestUploadIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TestUploadOut"];
                 };
             };
             /** @description Validation Error */
@@ -8583,6 +9207,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SuggestOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_panel_api_clips__clip_id__post__platform__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+                platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clip_posts_api_clips__clip_id__posts_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClipPostsOut"];
                 };
             };
             /** @description Validation Error */
@@ -10200,6 +10887,297 @@ export interface operations {
             };
         };
     };
+    check_now_api_posts__post_id__check_now_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_fix_api_posts__post_id__fix_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FixIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    manual_done_api_posts__post_id__manual_done_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualDoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    not_there_api_posts__post_id__not_there_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_options_api_posts__post_id__options_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostOptionsIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    make_pack_api_posts__post_id__pack_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PackOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pack_zip_api_posts__post_id__pack_zip_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    publish_api_posts__post_id__publish_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    stop_api_posts__post_id__stop_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_projects_api_projects_get: {
         parameters: {
             query?: {
@@ -11751,6 +12729,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    youtube_playlists_api_youtube_playlists_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaylistOut"][];
                 };
             };
         };

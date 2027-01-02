@@ -52,7 +52,22 @@ function AccountCard({ a, onChange, onConnect, busy }: { a: AccountOut; onChange
   const [confirm, setConfirm] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const [error, setError] = useState<FriendlyError | null>(null);
+  const [trial, setTrial] = useState<"ask" | "sending" | null>(null);
+  const [trialDone, setTrialDone] = useState<string | null>(null);
   const headingId = `account-${a.platform}`;
+
+  const testUpload = async () => {
+    setTrial("sending");
+    setError(null);
+    try {
+      const out = await api.testUpload(a.platform);
+      setTrialDone(out.message);
+    } catch (e) {
+      setError(toFriendly(e));
+    } finally {
+      setTrial(null);
+    }
+  };
 
   const test = async () => {
     setTesting(true);
@@ -130,6 +145,12 @@ function AccountCard({ a, onChange, onConnect, busy }: { a: AccountOut; onChange
       )}
 
       {error && <ErrorPanel compact error={error} onAction={() => setError(null)} />}
+      {trialDone && (
+        <p role="status" className="flex gap-2 text-sm">
+          <Check aria-hidden size={16} className="mt-0.5 shrink-0 text-ok" />
+          <span>{trialDone}</span>
+        </p>
+      )}
 
       <div className="mt-auto flex flex-wrap gap-2 pt-1">
         {a.status === "off" && (
@@ -147,6 +168,11 @@ function AccountCard({ a, onChange, onConnect, busy }: { a: AccountOut; onChange
             {a.status === "connected" && (
               <Button onClick={test} busy={testing}>
                 Test connection
+              </Button>
+            )}
+            {a.status === "connected" && a.platform !== "tiktok" && (
+              <Button variant="quiet" onClick={() => setTrial("ask")} busy={trial === "sending"}>
+                Try a test upload
               </Button>
             )}
             <Button variant="quiet" icon={Unplug} onClick={() => setConfirm(true)}>
@@ -175,9 +201,34 @@ function AccountCard({ a, onChange, onConnect, busy }: { a: AccountOut; onChange
           ClipMaker cancels its access at {a.name} where the platform allows that, and deletes the sign-in from this computer. Your app's details stay, so connecting again is quick.
         </p>
       </Dialog>
+      <Dialog
+        open={trial === "ask"}
+        title={`Try a test upload to ${a.name}?`}
+        onClose={() => setTrial(null)}
+        actions={
+          <>
+            <Button variant="quiet" onClick={() => setTrial(null)}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={() => void testUpload()}>
+              Upload the test video
+            </Button>
+          </>
+        }
+      >
+        <p>{TRIAL_WORDS[a.platform]}</p>
+        <p className="mt-3 text-sm text-muted">Use this once, to see that posting works before you post a real clip.</p>
+      </Dialog>
     </section>
   );
 }
+
+const TRIAL_WORDS: Record<PlatformId, string> = {
+  youtube: "ClipMaker makes a 3-second grey test video and uploads it to your channel as private: only you can see it. Delete it in YouTube Studio afterwards.",
+  instagram: "ClipMaker makes a 3-second grey test video and uploads it to Instagram without publishing it. Nobody sees it, and Instagram throws it away after a day.",
+  facebook: "ClipMaker makes a 3-second grey test video, uploads it to your Page without publishing it, then deletes it. Nobody sees it.",
+  tiktok: "",
+};
 
 function CopyText({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);

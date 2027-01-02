@@ -56,8 +56,9 @@ export function Segmented<T extends string | number>({
         className={`inline-flex max-w-full gap-1 self-start rounded-md border border-control-edge bg-bay p-0.5 ${wrap ? "flex-wrap" : ""}`}
         onMouseLeave={onPreview ? () => onPreview(null) : undefined}
       >
-        {options.map((o) => {
+        {options.map((o, i) => {
           const on = o.value === value;
+          const none = !values.includes(value); // nothing chosen yet: the first one takes the Tab key
           return (
             <button
               key={String(o.value)}
@@ -65,7 +66,7 @@ export function Segmented<T extends string | number>({
               role="radio"
               aria-checked={on}
               title={o.title}
-              tabIndex={on ? 0 : -1}
+              tabIndex={on || (none && i === 0) ? 0 : -1}
               onClick={() => {
                 onPreview?.(null);
                 onChange(o.value);

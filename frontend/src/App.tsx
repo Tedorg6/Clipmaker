@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { CircleUserRound, Settings as SettingsIcon, type LucideIcon } from "lucide-react";
-import { api, type PhoneMe, type SetupStatus } from "./api/client";
+import { api, type PhoneMe, type PlatformId, type SetupStatus } from "./api/client";
 import { Link, navigate, usePath } from "./router";
 import { EmptyState, LinkButton, ScreenErrorBoundary, Spinner, Toasts } from "./ui";
 import Home from "./screens/Home";
@@ -11,6 +11,7 @@ import SetupCheck from "./screens/SetupCheck";
 import About from "./screens/About";
 import FirstRun from "./screens/FirstRun";
 import ProjectScreen from "./screens/Project";
+import PostScreen from "./screens/Post";
 import Studio from "./studio/Studio";
 import { ExportQueue, ExportToasts } from "./components/ExportQueue";
 import PairScreen from "./phone/PairScreen";
@@ -160,6 +161,17 @@ function Routes({ path }: { path: string }) {
   if (path === "/settings/check") return <SetupCheck />;
   if (path === "/settings/about") return <About />;
   if ((m = path.match(/^\/project\/(\d+)$/))) return <ProjectScreen key={m[1]} id={Number(m[1])} />;
+  if ((m = path.match(/^\/clip\/(\d+)\/post(?:\/(youtube|instagram|facebook|tiktok))?$/))) {
+    if (onPhone())
+      return (
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <EmptyState page title="Posting is on your computer." action={<LinkButton href="/">Go to the start page</LinkButton>}>
+            Check and post clips from ClipMaker on your computer. From a phone you can make clips and see results.
+          </EmptyState>
+        </div>
+      );
+    return <PostScreen key={m[1]} clipId={Number(m[1])} initial={m[2] as PlatformId | undefined} />;
+  }
   if (Styleguide && path === "/styleguide")
     return (
       <Suspense fallback={<Spinner label="Loading" />}>

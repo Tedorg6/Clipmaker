@@ -846,14 +846,75 @@ See `desktop/README.md` for the architecture, the build and the tests. What to k
   11) and notifies once. Being offline is logged, never a Reconnect. A sign-in that can't be renewed (Facebook data
   access, YouTube in Testing) gets one "ends soon" notice a week ahead. Reconnecting clears all of it.
 - **Test connection** checks permissions (scopes), account type, the posting limit where the API reports it
-  (Instagram `content_publishing_limit`) and the sign-in's lifetime. The "private test upload" from section 7.1
-  moves to milestone 6, where uploading exists; it isn't faked here.
+  (Instagram `content_publishing_limit`) and the sign-in's lifetime. "Try a test upload" (milestone 6, needs
+  `{confirm: true}`) uploads a 3-second grey video that nobody else sees; see Posting below.
 - **Tests never reach a platform**: `core.endpoint()` rewrites every platform URL to
   `$CLIPMAKER_TEST_PLATFORMS/{host}{path}` when that variable is set (and then ignores proxy settings). `conftest.py`
   sets it to the closed port `http://127.0.0.1:9`; `tests/fake_platforms.py` is a fake Google, Instagram, Facebook
   and TikTok (consent pages with Allow and Deny, PKCE and secret checks, `/_control` to revoke tokens or change
   quotas). `tests/e2e_serve.py` starts it on `CLIPMAKER_FAKE_PLATFORMS_PORT` (8793, `frontend/e2e/ports.ts`; the Python tests use 8797 and 8799) for
   `frontend/e2e/accounts.spec.ts`. The server logs a warning when the variable is set.
+
+### Posting (brief sections 8 and 16, milestone 6)
+
+- `backend/services/posting/`: `store.py` (the `posts` table and its states), `media.py` (the platform file,
+  measuring, hashes, re-encode fixes), `preflight.py` (the checks), `base.py` (`Publisher`, `NotPosted`, `Unclear`,
+  host check), `youtube.py`, `meta.py` (Instagram and Facebook), `__init__.py` (the orchestration and the worker
+  lane). API `backend/api/posts.py`, screen `frontend/src/screens/Post.tsx` at `/clip/{id}/post[/{platform}]`,
+  project rights switch `frontend/src/components/Rights.tsx`. Posting routes are not on the phone allow-list, and
+  `PATCH /api/projects/{id}` refuses `rights` from a phone.
+- **States** (migration 11): draft, queued, publishing, processing, unknown, posted, uploaded_private, scheduled,
+  sent_to_drafts, posted_manual, failed, cancelled. Partial UNIQUE indexes on the live states per (clip, platform)
+  and per (platform, file SHA-256) make a second live post impossible even if the code were wrong. `idem_key` is
+  UNIQUE. Post now only moves draft or failed to queued (after running pre-flight again); only the worker lane talks
+  to a platform: it claims queued to publishing atomically (`UPDATE ... RETURNING`), then the publisher raises
+  `NotPosted` (safe: failed), `Unclear` (unknown, reconciled with `check()`) or anything else (unknown, and that
+  platform's Autopilot is paused with the error as its problem). A crash leaves publishing; at start
+  `store.interrupted()` turns it into unknown. Unknown is never sent again: `check()` looks it up (backing off
+  20 s doubling to 15 min); only a confirmed "not there" makes it failed, and then Post now is allowed again. After
+  24 h unknown the screen asks the user to look, with "I looked: it isn't there".
+- **uploaded_private** means YouTube made it *more* private than asked (the audit lock for unaudited Google projects).
+  Unlisted or private as asked is "posted", with the privacy in the message.
+- **The file** is export kind `post` with params {platform, recipe hash, watermark}: the clip's own export is reused
+  when the recipe (clean language, watermark, captions language for that platform) is identical. Post covers are
+  export kind `post_cover` (never pruned). Fixes (fps, size, bitrate, sdr, loudness, first_frame) re-encode to
+  `post-{id}-{platform}-fixed.mp4` in a thread; text fixes edit `post_texts`; the safe-area fix moves captions and
+  text inside the margins and asks for the file again.
+- **Pre-flight** (`preflight.py`): length, picture size, frame rate, file size, bitrate, SDR, sound, loudness near
+  -14 LUFS, first frame not blank, safe area, title/caption/hashtag limits (from `platforms.json`), rights (a
+  warning here; Autopilot will require it), not posted before, disclosures answered, posts left today.
+- **Duplicates**: against posts that are live or out there on the same platform: same clip, same file SHA-256, a
+  5-frame dHash within 10 bits on average, or word 3-gram overlap of 0.8 (short texts must match exactly).
+- **Safe area** (safer reading, no platform publishes exact margins): `platforms.json` `safe_area` top 12 %, bottom
+  20 %, left 6 %, right 12 %, the same for every platform. The Post screen draws it as a dashed box.
+- **Disclosures** per platform in `preflight.DISCLOSURES`, all No by default; the first post to each platform needs
+  "These answers are right" (stored in the `disclosures_confirmed` setting), never guessed.
+- **YouTube**: resumable upload in 8 MiB pieces, resumed after a dropped piece by asking the session where it got
+  to; only a lost answer to the *last* piece is Unclear. `check()` looks the video up by id, else in the channel's
+  uploads playlist by exact title and time (from 5 min before it was started); not found after `LOOK_BACK` 1 h
+  means not posted. Comments can't be turned off through the API (said on the screen). A cover uses
+  `thumbnails.set` (needs a verified channel; failure doesn't fail the post). Playlists need the wider `youtube`
+  scope, which ClipMaker doesn't ask for, so the screen points to YouTube Studio (`can_playlist` is false).
+  ClipMaker can't delete videos for the same reason: the test upload stays private for the user to delete.
+- **Instagram**: the live `content_publishing_limit` is read before every post (full: failed, nothing sent); a
+  resumable REELS container, the upload to rupload.facebook.com, polling `status_code` (5 s, up to 15 min), then
+  `media_publish`. A dropped connection at publish is Unclear; an error there checks the container first. The cover
+  can only be a frame (`thumb_offset`), no words. Comments off is done after posting, when the token allows it.
+- **Facebook Page**: `video_reels` start (upload URL host-checked), upload, finish with `video_state=PUBLISHED`; a
+  lost finish is Unclear and checked through `status.publishing_phase`. Facebook picks its own cover, so the screen
+  shows no cover picker. The test upload skips finish and then deletes the video.
+- **TikTok is manual only** (Content Posting API needs an audit): export pack, TikTok Studio's upload page
+  (https://www.tiktok.com/tiktokstudio/upload), then "I posted it" with an optional https link (posted_manual). No
+  watermark on the TikTok file.
+- **Upload addresses** returned by a platform are only used if they are https on that platform's own upload hosts
+  (`base.check_host`), so a token is never sent anywhere else.
+- **Export packs**: `{project}/exports/packs/{NN - title} - {Platform}/` with the video, `cover.jpg`, `caption.txt`,
+  `title.txt` (where the platform has titles), the `.srt` moved to start at 0, `README.txt`, and a `.zip` of it.
+- **Sandbox**: `scripts/sandbox_post.py` (the user runs it in a terminal; it refuses without one, and asks "yes"
+  before each platform). The test suite never runs it. Fake platform modes for the tests are in
+  `tests/fake_platforms.py` (`fail`: yt_refuse_start, yt_drop_middle, yt_drop_last, yt_drop_last_quiet,
+  yt_error_last, ig_drop_publish, fb_drop_finish; `yt_force_private`).
+- "Add to plan" and "Export all planned" come with the Plan (milestone 7); no button for them before that.
 
 ### Platform rules, checked 2027-01-01 (re-check before relying on them)
 

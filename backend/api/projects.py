@@ -25,7 +25,7 @@ from backend.models import (
     ProjectDetail, ProjectSummary, RenameRequest, Transcript, TranscriptWindow, VideoInfo, WindowWord, Speaker, SpeakerRename,
 )
 from backend.pipeline import fetch, intake, runner
-from backend.services import storage
+from backend.services import phone, storage
 
 router = APIRouter(prefix="/api", tags=["projects"])
 
@@ -138,10 +138,16 @@ def get_project(project_id: int) -> ProjectDetail:
 
 
 @router.patch("/projects/{project_id}", response_model=ProjectDetail)
-def rename_project(project_id: int, body: RenameRequest) -> ProjectDetail:
+def rename_project(project_id: int, body: RenameRequest, request: Request) -> ProjectDetail:
+    """Rename the video, or say who owns it (the rights switch, on the computer only: Autopilot relies on it)."""
+    if body.rights is not None and phone.is_phone_listener(request.scope):
+        raise fail("unexpected", status=403, message="Say who owns a video on your computer.")
     with db.db() as conn:
         get_project_row(conn, project_id)
-        conn.execute("UPDATE projects SET title=?, updated_at=? WHERE id=?", (body.title.strip(), db.now(), project_id))
+        if body.title is not None:
+            conn.execute("UPDATE projects SET title=?, updated_at=? WHERE id=?", (body.title.strip(), db.now(), project_id))
+        if body.rights is not None:
+            conn.execute("UPDATE projects SET rights=?, updated_at=? WHERE id=?", (body.rights, db.now(), project_id))
         return project_detail(conn, get_project_row(conn, project_id))
 
 

@@ -15,7 +15,7 @@ from backend import db
 from backend.errors import friendly
 from backend.models import (
     Notice,
-    CaptionStyle, ClipOptions, ClipOut, ClipSpeaker, CropPlan, FriendlyError, JobOut, MediaInfo,
+    CaptionStyle, ClipOptions, ClipOut, ClipPostMark, ClipSpeaker, CropPlan, FriendlyError, JobOut, MediaInfo,
     ProjectDetail, ProjectSummary, Transcript, Why,
 )
 from backend.services import storage
@@ -94,7 +94,21 @@ def clip_speakers(transcript: Optional[Transcript], start: float, end: float) ->
     return [ClipSpeaker(id=k, share=v) for k, v in speakers.shares(transcript, start, end)]
 
 
-def clip_out(row: dict, transcript: Optional[Transcript] = None) -> ClipOut:
+def post_marks(conn: sqlite3.Connection, where: str, arg: int) -> dict[int, list[ClipPostMark]]:
+    """Each clip's live posts (posted, or on the way), by clip id."""
+    from backend.services.posting import store
+
+    states = store.BLOCKING
+    marks: dict[int, list[ClipPostMark]] = {}
+    for r in conn.execute(
+        f"SELECT clip_id, platform, state FROM posts WHERE {where}=? AND state IN ({','.join('?' * len(states))}) ORDER BY id",
+        (arg, *states),
+    ):
+        marks.setdefault(r["clip_id"], []).append(ClipPostMark(platform=r["platform"], state=r["state"]))
+    return marks
+
+
+def clip_out(row: dict, transcript: Optional[Transcript] = None, posts: Optional[list[ClipPostMark]] = None) -> ClipOut:
     pid = row["project_id"]
     out_path = row.get("output_path")
     video_url = download_url = srt_url = poster_url = file_name = None
@@ -125,14 +139,15 @@ def clip_out(row: dict, transcript: Optional[Transcript] = None) -> ClipOut:
         file_name=file_name, draft=db.loads(row.get("draft")),
         speakers=clip_speakers(transcript, row["start"], row["end"]),
         why=Why(**db.loads(row["why"])) if row.get("why") else None,
-        rating=int(row.get("rating") or 0),
+        rating=int(row.get("rating") or 0), posts=posts or [],
     )
 
 
 def clip_with_speakers(conn: sqlite3.Connection, row: dict) -> ClipOut:
     """clip_out, with who talks in it (from the project's transcript)."""
     project = conn.execute("SELECT * FROM projects WHERE id=?", (row["project_id"],)).fetchone()
-    return clip_out(row, cached_transcript(storage.project_dir(dict(project))) if project else None)
+    posts = post_marks(conn, "clip_id", row["id"]).get(row["id"])
+    return clip_out(row, cached_transcript(storage.project_dir(dict(project))) if project else None, posts)
 
 
 def job_out(row: Optional[dict]) -> Optional[JobOut]:
@@ -176,7 +191,7 @@ def project_summary(conn: sqlite3.Connection, row: dict, size: Optional[int] = N
         status=row["status"], stage=row["stage"], clip_count=count,
         size_bytes=size if size is not None else storage.dir_size(pdir),
         created_at=row["created_at"], updated_at=row["updated_at"],
-        clip_posters=_clip_posters(conn, row["id"]),
+        clip_posters=_clip_posters(conn, row["id"]), rights=row.get("rights") or "unset",
     )
 
 
@@ -192,7 +207,8 @@ def project_detail(conn: sqlite3.Connection, row: dict, with_size: bool = False)
     pdir = storage.project_dir(row)
     summary = project_summary(conn, row, size=None if with_size else 0)
     tr = cached_transcript(pdir)
-    clips = [clip_out(dict(r), tr) for r in conn.execute(
+    marks = post_marks(conn, "project_id", row["id"])
+    clips = [clip_out(dict(r), tr, marks.get(r["id"])) for r in conn.execute(
         "SELECT * FROM clips WHERE project_id=? ORDER BY rank", (row["id"],))]
     err = db.loads(row.get("error"))
     media_path = pdir / "media.json"

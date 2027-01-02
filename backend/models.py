@@ -286,7 +286,8 @@ class CreateProjectRequest(BaseModel):
 
 
 class RenameRequest(BaseModel):
-    title: str = Field(min_length=1, max_length=200)
+    title: Optional[str] = Field(None, min_length=1, max_length=200)
+    rights: Optional[Literal["unset", "mine", "licensed", "not_mine"]] = None
 
 
 class MoreRequest(BaseModel):
@@ -354,6 +355,12 @@ class Why(Out):
 Candidate.model_rebuild()
 
 
+class ClipPostMark(Out):
+    """Where a clip went out, or is going (for the clip card)."""
+    platform: Literal["youtube", "instagram", "facebook", "tiktok"]
+    state: str
+
+
 class ClipOut(Out):
     id: int
     project_id: int
@@ -385,6 +392,7 @@ class ClipOut(Out):
     speakers: list[ClipSpeaker] = Field(default_factory=list)  # who talks in it, most first
     why: Optional[Why] = None
     rating: int = 0  # thumbs: 1 up, -1 down, 0 none
+    posts: list[ClipPostMark] = Field(default_factory=list)  # posted, or on the way
 
 
 class ProjectSummary(Out):
@@ -402,6 +410,8 @@ class ProjectSummary(Out):
     created_at: float
     updated_at: float
     clip_posters: list[str] = Field(default_factory=list)  # first few finished clips, best first
+    # Who owns the video (brief section 10.2): unset, mine, licensed or not_mine. Autopilot needs mine or licensed.
+    rights: Literal["unset", "mine", "licensed", "not_mine"] = "unset"
 
 
 class Notice(Out):

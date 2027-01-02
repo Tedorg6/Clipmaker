@@ -4,93 +4,272 @@
     "chars": "characters as the platforms count them (UTF-16 code units, so an emoji can count as 2)",
     "bytes": "bytes of UTF-8 text (most letters 1, accented letters 2, emoji 4)"
   },
+  "safe_area": {
+    "left": 0.06,
+    "right": 0.12,
+    "top": 0.12,
+    "bottom": 0.2,
+    "checked": "2027-01-02",
+    "source": "ClipMaker's own margin",
+    "note": "No platform publishes exact sizes for the buttons and text drawn over a vertical video, so ClipMaker keeps captions and titles out of the same cautious margin on every platform: 12% at the top, 20% at the bottom, 12% on the right (where the like and share buttons are) and 6% on the left."
+  },
   "platforms": {
     "youtube": {
       "name": "YouTube Shorts",
       "text": {
-        "title": {"value": 100, "count": "chars", "checked": "2027-01-01",
-                  "source": "https://developers.google.com/youtube/v3/docs/videos#snippet.title",
-                  "note": "No < or > characters."},
-        "caption": {"value": 5000, "count": "bytes", "label": "Description", "checked": "2027-01-01",
-                    "source": "https://developers.google.com/youtube/v3/docs/videos#snippet.description",
-                    "note": "No < or > characters. Hashtags go in the description."},
-        "hashtags": {"value": 60, "suggest": 3, "checked": "2027-01-01",
-                     "source": "https://support.google.com/youtube/answer/6390658",
-                     "note": "With more than 60 hashtags YouTube ignores all of them. The first three show above the title."}
+        "title": {
+          "value": 100,
+          "count": "chars",
+          "checked": "2027-01-01",
+          "source": "https://developers.google.com/youtube/v3/docs/videos#snippet.title",
+          "note": "No < or > characters."
+        },
+        "caption": {
+          "value": 5000,
+          "count": "bytes",
+          "label": "Description",
+          "checked": "2027-01-01",
+          "source": "https://developers.google.com/youtube/v3/docs/videos#snippet.description",
+          "note": "No < or > characters. Hashtags go in the description."
+        },
+        "hashtags": {
+          "value": 60,
+          "suggest": 3,
+          "checked": "2027-01-01",
+          "source": "https://support.google.com/youtube/answer/6390658",
+          "note": "With more than 60 hashtags YouTube ignores all of them. The first three show above the title."
+        }
       },
       "video": {
-        "max_seconds": {"value": 180, "checked": "2027-01-01",
-                        "source": "https://support.google.com/youtube/answer/15424877",
-                        "note": "Vertical or square videos up to 3 minutes are Shorts."}
+        "max_seconds": {
+          "value": 180,
+          "checked": "2027-01-01",
+          "source": "https://support.google.com/youtube/answer/15424877",
+          "note": "Vertical or square videos up to 3 minutes are Shorts."
+        },
+        "max_bytes": {
+          "value": 274877906944,
+          "checked": "2027-01-02",
+          "source": "https://support.google.com/youtube/answer/71673",
+          "note": "256 GB."
+        },
+        "min_fps": {
+          "value": null,
+          "checked": "2027-01-02",
+          "source": "https://support.google.com/youtube/answer/1722171",
+          "note": "YouTube accepts any common frame rate and recommends uploading at the rate it was filmed."
+        },
+        "max_fps": {
+          "value": 60,
+          "checked": "2027-01-02",
+          "source": "https://support.google.com/youtube/answer/1722171",
+          "note": "Recommended settings go up to 60 frames a second."
+        }
       },
-      "posts_per_day": {"value": 100, "checked": "2027-01-01",
-                        "source": "https://developers.google.com/youtube/v3/determine_quota_cost",
-                        "note": "The default daily quota allows 100 uploads (videos.insert) per project."}
+      "posts_per_day": {
+        "value": 100,
+        "checked": "2027-01-01",
+        "source": "https://developers.google.com/youtube/v3/determine_quota_cost",
+        "note": "The default daily quota allows 100 uploads (videos.insert) per project."
+      }
     },
     "instagram": {
       "name": "Instagram Reels",
       "text": {
-        "caption": {"value": 2200, "count": "chars", "checked": "2027-01-01",
-                    "source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media",
-                    "note": "Hashtags and @mentions are part of the caption. At most 20 @mentions."},
-        "hashtags": {"value": 5, "suggest": 5, "checked": "2027-01-01",
-                     "source": "https://help.instagram.com/351460621611097",
-                     "note": "Instagram announced a limit of 5 hashtags per post in December 2025; the Help Center and the API reference still say 30 in places. 5 is the safer reading."}
+        "caption": {
+          "value": 2200,
+          "count": "chars",
+          "checked": "2027-01-01",
+          "source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media",
+          "note": "Hashtags and @mentions are part of the caption. At most 20 @mentions."
+        },
+        "hashtags": {
+          "value": 5,
+          "suggest": 5,
+          "checked": "2027-01-01",
+          "source": "https://help.instagram.com/351460621611097",
+          "note": "Instagram announced a limit of 5 hashtags per post in December 2025; the Help Center and the API reference still say 30 in places. 5 is the safer reading."
+        }
       },
       "video": {
-        "min_seconds": {"value": 3, "checked": "2027-01-01",
-                        "source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media"},
-        "max_seconds": {"value": 900, "checked": "2027-01-01",
-                        "source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media",
-                        "note": "15 minutes with a resumable upload. The 60 seconds and 100 MB on another page are the Stories limits."},
-        "max_bytes": {"value": 314572800, "checked": "2027-01-01",
-                      "source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media",
-                      "note": "300 MB."}
+        "min_seconds": {
+          "value": 3,
+          "checked": "2027-01-01",
+          "source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media"
+        },
+        "max_seconds": {
+          "value": 900,
+          "checked": "2027-01-01",
+          "source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media",
+          "note": "15 minutes with a resumable upload. The 60 seconds and 100 MB on another page are the Stories limits."
+        },
+        "max_bytes": {
+          "value": 314572800,
+          "checked": "2027-01-01",
+          "source": "https://developers.facebook.com/docs/instagram-platform/instagram-graph-api/reference/ig-user/media",
+          "note": "300 MB."
+        },
+        "min_fps": {
+          "value": 23,
+          "checked": "2027-01-02",
+          "source": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media"
+        },
+        "max_fps": {
+          "value": 60,
+          "checked": "2027-01-02",
+          "source": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media"
+        },
+        "max_width": {
+          "value": 1920,
+          "checked": "2027-01-02",
+          "source": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media",
+          "note": "At most 1920 pixels across. 9:16 is recommended."
+        },
+        "max_bitrate": {
+          "value": 25000000,
+          "checked": "2027-01-02",
+          "source": "https://developers.facebook.com/documentation/instagram-platform/instagram-graph-api/reference/ig-user/media",
+          "note": "25 Mbps video, 128 kbps audio, H.264 or HEVC, 4:2:0, MP4 or MOV."
+        }
       },
-      "posts_per_day": {"value": 50, "checked": "2027-01-01",
-                        "source": "https://developers.facebook.com/docs/instagram-platform/content-publishing",
-                        "note": "The guide says 100 per rolling 24 hours, the reference pages 50; posts from every app count. Before each post ClipMaker reads the live number (content_publishing_limit)."}
+      "posts_per_day": {
+        "value": 50,
+        "checked": "2027-01-01",
+        "source": "https://developers.facebook.com/docs/instagram-platform/content-publishing",
+        "note": "The guide says 100 per rolling 24 hours, the reference pages 50; posts from every app count. Before each post ClipMaker reads the live number (content_publishing_limit)."
+      }
     },
     "facebook": {
       "name": "Facebook Reels",
       "needs": "a Facebook Page",
       "text": {
-        "caption": {"value": 2200, "count": "chars", "label": "Description", "checked": "2027-01-01",
-                    "source": "https://developers.facebook.com/docs/video-api/guides/reels-publishing",
-                    "note": "Facebook documents no length for a Reel's description; ClipMaker keeps to Instagram's 2,200 to be safe."},
-        "hashtags": {"value": null, "suggest": 3, "checked": "2027-01-01",
-                     "source": "https://developers.facebook.com/docs/video-api/guides/reels-publishing",
-                     "note": "No limit is documented. Hashtags go in the description."}
+        "caption": {
+          "value": 2200,
+          "count": "chars",
+          "label": "Description",
+          "checked": "2027-01-01",
+          "source": "https://developers.facebook.com/docs/video-api/guides/reels-publishing",
+          "note": "Facebook documents no length for a Reel's description; ClipMaker keeps to Instagram's 2,200 to be safe."
+        },
+        "hashtags": {
+          "value": null,
+          "suggest": 3,
+          "checked": "2027-01-01",
+          "source": "https://developers.facebook.com/docs/video-api/guides/reels-publishing",
+          "note": "No limit is documented. Hashtags go in the description."
+        }
       },
       "video": {
-        "min_seconds": {"value": 3, "checked": "2027-01-01",
-                        "source": "https://developers.facebook.com/docs/video-api/guides/reels-publishing"},
-        "max_seconds": {"value": 90, "checked": "2027-01-01",
-                        "source": "https://developers.facebook.com/docs/video-api/guides/reels-publishing"}
+        "min_seconds": {
+          "value": 3,
+          "checked": "2027-01-01",
+          "source": "https://developers.facebook.com/docs/video-api/guides/reels-publishing"
+        },
+        "max_seconds": {
+          "value": 90,
+          "checked": "2027-01-01",
+          "source": "https://developers.facebook.com/docs/video-api/guides/reels-publishing"
+        },
+        "min_fps": {
+          "value": 24,
+          "checked": "2027-01-02",
+          "source": "https://developers.facebook.com/documentation/video-api/guides/reels-publishing"
+        },
+        "max_fps": {
+          "value": 60,
+          "checked": "2027-01-02",
+          "source": "https://developers.facebook.com/documentation/video-api/guides/reels-publishing",
+          "note": "A fixed frame rate."
+        },
+        "min_width": {
+          "value": 540,
+          "checked": "2027-01-02",
+          "source": "https://developers.facebook.com/documentation/video-api/guides/reels-publishing",
+          "note": "At least 540 x 960; 1080 x 1920 recommended."
+        },
+        "min_height": {
+          "value": 960,
+          "checked": "2027-01-02",
+          "source": "https://developers.facebook.com/documentation/video-api/guides/reels-publishing"
+        }
       },
-      "posts_per_day": {"value": 30, "checked": "2027-01-01",
-                        "source": "https://developers.facebook.com/docs/video-api/guides/reels-publishing",
-                        "note": "Per Page, in any rolling 24 hours."}
+      "posts_per_day": {
+        "value": 30,
+        "checked": "2027-01-01",
+        "source": "https://developers.facebook.com/docs/video-api/guides/reels-publishing",
+        "note": "Per Page, in any rolling 24 hours."
+      }
     },
     "tiktok": {
       "name": "TikTok",
       "manual": true,
       "text": {
-        "caption": {"value": 2200, "count": "chars", "checked": "2027-01-01",
-                    "source": "https://developers.tiktok.com/docs/en/content-posting-api-reference-direct-post",
-                    "note": "The posting API's limit (UTF-16). Hashtags and @mentions are part of the caption."},
-        "hashtags": {"value": null, "suggest": 4, "checked": "2027-01-01",
-                     "source": "https://developers.tiktok.com/docs/en/content-posting-api-reference-direct-post",
-                     "note": "No limit is documented."}
+        "caption": {
+          "value": 2200,
+          "count": "chars",
+          "checked": "2027-01-01",
+          "source": "https://developers.tiktok.com/docs/en/content-posting-api-reference-direct-post",
+          "note": "The posting API's limit (UTF-16). Hashtags and @mentions are part of the caption."
+        },
+        "hashtags": {
+          "value": null,
+          "suggest": 4,
+          "checked": "2027-01-01",
+          "source": "https://developers.tiktok.com/docs/en/content-posting-api-reference-direct-post",
+          "note": "No limit is documented."
+        }
       },
       "video": {
-        "max_seconds": {"value": null, "checked": "2027-01-01",
-                        "source": "https://developers.tiktok.com/docs/en/content-posting-api-reference-query-creator-info",
-                        "note": "Differs per account: TikTok says it for each account (max_video_post_duration_sec)."}
+        "max_seconds": {
+          "value": null,
+          "checked": "2027-01-01",
+          "source": "https://developers.tiktok.com/docs/en/content-posting-api-reference-query-creator-info",
+          "note": "Differs per account: TikTok says it for each account (max_video_post_duration_sec)."
+        },
+        "min_fps": {
+          "value": 23,
+          "checked": "2027-01-02",
+          "source": "https://developers.tiktok.com/docs/en/content-posting-api-media-transfer-guide"
+        },
+        "max_fps": {
+          "value": 60,
+          "checked": "2027-01-02",
+          "source": "https://developers.tiktok.com/docs/en/content-posting-api-media-transfer-guide"
+        },
+        "min_width": {
+          "value": 360,
+          "checked": "2027-01-02",
+          "source": "https://developers.tiktok.com/docs/en/content-posting-api-media-transfer-guide",
+          "note": "Each side between 360 and 4096 pixels."
+        },
+        "min_height": {
+          "value": 360,
+          "checked": "2027-01-02",
+          "source": "https://developers.tiktok.com/docs/en/content-posting-api-media-transfer-guide"
+        },
+        "max_width": {
+          "value": 4096,
+          "checked": "2027-01-02",
+          "source": "https://developers.tiktok.com/docs/en/content-posting-api-media-transfer-guide"
+        },
+        "max_height": {
+          "value": 4096,
+          "checked": "2027-01-02",
+          "source": "https://developers.tiktok.com/docs/en/content-posting-api-media-transfer-guide"
+        },
+        "max_bytes": {
+          "value": 4294967296,
+          "checked": "2027-01-02",
+          "source": "https://developers.tiktok.com/docs/en/content-posting-api-media-transfer-guide",
+          "note": "4 GB. Sent in pieces of 5 to 64 MB."
+        }
       },
-      "posts_per_day": {"value": null, "checked": "2027-01-01",
-                        "source": "https://developers.tiktok.com/docs/en/content-sharing-guidelines",
-                        "note": "You post to TikTok yourself with the manual post helper, so ClipMaker sets no number."}
+      "posts_per_day": {
+        "value": null,
+        "checked": "2027-01-01",
+        "source": "https://developers.tiktok.com/docs/en/content-sharing-guidelines",
+        "note": "You post to TikTok yourself with the manual post helper, so ClipMaker sets no number."
+      }
     }
   }
 }
