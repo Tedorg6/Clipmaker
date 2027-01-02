@@ -30,7 +30,7 @@ export function RightsSwitch({ project, onChange }: { project: ProjectDetail; on
     }
   };
   return (
-    <div className="mt-3 space-y-1">
+    <div className="space-y-1">
       <Segmented label="Who owns this video?" size="sm" value={value} options={CHOICES} onChange={(v) => void choose(v)} />
       <p className="text-sm text-muted">
         {value === "unset"

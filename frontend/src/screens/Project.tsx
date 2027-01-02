@@ -289,7 +289,6 @@ function Results({ project, onAction, actionError, onChanged }: { project: Proje
             {done.length} clip{done.length === 1 ? "" : "s"} ready{working ? ", more on the way" : ""}
             {project.duration > 0 && ` · from a ${formatDuration(project.duration)} video`}
           </p>
-          {!phone && <RightsSwitch project={project} onChange={onChanged} />}
         </div>
         <div className="flex flex-wrap gap-2">
           {done.length > 0 && (
@@ -307,6 +306,8 @@ function Results({ project, onAction, actionError, onChanged }: { project: Proje
           </Button>
           <ExportAllDialog open={exportAll} onClose={() => setExportAll(false)} projectId={project.id} count={done.length} />
         </div>
+        {/* Below the buttons, so "Download all" stays right under the title (the desktop test clicks it there). */}
+        {!phone && <RightsSwitch project={project} onChange={onChanged} />}
         </div>
         {project.has_transcript && (
           <div>
