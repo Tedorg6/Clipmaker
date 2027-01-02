@@ -538,6 +538,51 @@
     "title": "ApplyToDocument",
     "type": "object"
    },
+   "ApprovalOut": {
+    "properties": {
+     "caption": {
+      "default": "",
+      "title": "Caption",
+      "type": "string"
+     },
+     "clip_title": {
+      "title": "Clip Title",
+      "type": "string"
+     },
+     "panel": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/PanelOut"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
+     "platform_name": {
+      "title": "Platform Name",
+      "type": "string"
+     },
+     "post": {
+      "$ref": "#/components/schemas/PostOut"
+     },
+     "title": {
+      "default": "",
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "post",
+     "clip_title",
+     "platform_name",
+     "title",
+     "caption",
+     "panel"
+    ],
+    "title": "ApprovalOut",
+    "type": "object"
+   },
    "AssetOut": {
     "properties": {
      "bpm": {
@@ -689,6 +734,19 @@
      "source"
     ],
     "title": "AssetRef",
+    "type": "object"
+   },
+   "AttentionOut": {
+    "properties": {
+     "needs_you": {
+      "title": "Needs You",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "needs_you"
+    ],
+    "title": "AttentionOut",
     "type": "object"
    },
    "AudioItem": {
@@ -3068,6 +3126,47 @@
     "title": "CropSegment",
     "type": "object"
    },
+   "DayOut": {
+    "properties": {
+     "date": {
+      "title": "Date",
+      "type": "string"
+     },
+     "in_month": {
+      "default": true,
+      "title": "In Month",
+      "type": "boolean"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "past": {
+      "default": false,
+      "title": "Past",
+      "type": "boolean"
+     },
+     "today": {
+      "default": false,
+      "title": "Today",
+      "type": "boolean"
+     },
+     "weekday": {
+      "title": "Weekday",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "date",
+     "weekday",
+     "label",
+     "today",
+     "in_month",
+     "past"
+    ],
+    "title": "DayOut",
+    "type": "object"
+   },
    "DesktopOut": {
     "properties": {
      "autostart": {
@@ -3781,6 +3880,51 @@
      "current"
     ],
     "title": "ExportOut",
+    "type": "object"
+   },
+   "ExportPlannedIn": {
+    "properties": {
+     "days": {
+      "default": 7,
+      "maximum": 42.0,
+      "minimum": 1.0,
+      "title": "Days",
+      "type": "integer"
+     },
+     "start": {
+      "maxLength": 10,
+      "title": "Start",
+      "type": "string"
+     }
+    },
+    "required": [
+     "start"
+    ],
+    "title": "ExportPlannedIn",
+    "type": "object"
+   },
+   "ExportPlannedOut": {
+    "properties": {
+     "made": {
+      "items": {
+       "$ref": "#/components/schemas/PackMadeOut"
+      },
+      "title": "Made",
+      "type": "array"
+     },
+     "waiting": {
+      "items": {
+       "$ref": "#/components/schemas/PackWaitingOut"
+      },
+      "title": "Waiting",
+      "type": "array"
+     }
+    },
+    "required": [
+     "made",
+     "waiting"
+    ],
+    "title": "ExportPlannedOut",
     "type": "object"
    },
    "ExportRequest": {
@@ -5436,6 +5580,55 @@
     "title": "MoreRequest",
     "type": "object"
    },
+   "MoveIn": {
+    "properties": {
+     "day": {
+      "maxLength": 10,
+      "title": "Day",
+      "type": "string"
+     },
+     "time": {
+      "anyOf": [
+       {
+        "maxLength": 5,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Time"
+     }
+    },
+    "required": [
+     "day"
+    ],
+    "title": "MoveIn",
+    "type": "object"
+   },
+   "NextSlotOut": {
+    "properties": {
+     "day": {
+      "title": "Day",
+      "type": "string"
+     },
+     "time": {
+      "title": "Time",
+      "type": "string"
+     },
+     "words": {
+      "title": "Words",
+      "type": "string"
+     }
+    },
+    "required": [
+     "day",
+     "time",
+     "words"
+    ],
+    "title": "NextSlotOut",
+    "type": "object"
+   },
    "Notice": {
     "description": "Something worth knowing about a finished video, with an optional button.",
     "properties": {
@@ -5575,6 +5768,29 @@
     "title": "OverlayTrack",
     "type": "object"
    },
+   "PackMadeOut": {
+    "properties": {
+     "folder": {
+      "title": "Folder",
+      "type": "string"
+     },
+     "post_id": {
+      "title": "Post Id",
+      "type": "integer"
+     },
+     "zip_url": {
+      "title": "Zip Url",
+      "type": "string"
+     }
+    },
+    "required": [
+     "post_id",
+     "folder",
+     "zip_url"
+    ],
+    "title": "PackMadeOut",
+    "type": "object"
+   },
    "PackOut": {
     "properties": {
      "folder": {
@@ -5591,6 +5807,24 @@
      "zip_url"
     ],
     "title": "PackOut",
+    "type": "object"
+   },
+   "PackWaitingOut": {
+    "properties": {
+     "post_id": {
+      "title": "Post Id",
+      "type": "integer"
+     },
+     "why": {
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "post_id",
+     "why"
+    ],
+    "title": "PackWaitingOut",
     "type": "object"
    },
    "PageIn": {
@@ -6060,6 +6294,359 @@
     "title": "Pip",
     "type": "object"
    },
+   "PlanCardOut": {
+    "properties": {
+     "can_approve": {
+      "default": false,
+      "title": "Can Approve",
+      "type": "boolean"
+     },
+     "can_move": {
+      "default": false,
+      "title": "Can Move",
+      "type": "boolean"
+     },
+     "can_retry": {
+      "default": false,
+      "title": "Can Retry",
+      "type": "boolean"
+     },
+     "can_skip": {
+      "default": false,
+      "title": "Can Skip",
+      "type": "boolean"
+     },
+     "can_unplan": {
+      "default": false,
+      "title": "Can Unplan",
+      "type": "boolean"
+     },
+     "day": {
+      "title": "Day",
+      "type": "string"
+     },
+     "post": {
+      "$ref": "#/components/schemas/PostOut"
+     },
+     "poster_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Poster Url"
+     },
+     "project_id": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Project Id"
+     },
+     "status": {
+      "enum": [
+       "planned",
+       "needs_ok",
+       "approved",
+       "posting",
+       "with_platform",
+       "posted",
+       "uploaded_private",
+       "posted_manual",
+       "your_turn",
+       "failed",
+       "skipped"
+      ],
+      "title": "Status",
+      "type": "string"
+     },
+     "status_words": {
+      "title": "Status Words",
+      "type": "string"
+     },
+     "time": {
+      "title": "Time",
+      "type": "string"
+     },
+     "time_words": {
+      "title": "Time Words",
+      "type": "string"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "post",
+     "title",
+     "poster_url",
+     "project_id",
+     "day",
+     "time",
+     "time_words",
+     "status",
+     "status_words",
+     "can_move",
+     "can_approve",
+     "can_skip",
+     "can_unplan",
+     "can_retry"
+    ],
+    "title": "PlanCardOut",
+    "type": "object"
+   },
+   "PlanIn": {
+    "properties": {
+     "clip_id": {
+      "title": "Clip Id",
+      "type": "integer"
+     },
+     "day": {
+      "anyOf": [
+       {
+        "maxLength": 10,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Day"
+     },
+     "platform": {
+      "enum": [
+       "youtube",
+       "instagram",
+       "facebook",
+       "tiktok"
+      ],
+      "title": "Platform",
+      "type": "string"
+     },
+     "time": {
+      "anyOf": [
+       {
+        "maxLength": 5,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Time"
+     }
+    },
+    "required": [
+     "clip_id",
+     "platform"
+    ],
+    "title": "PlanIn",
+    "type": "object"
+   },
+   "PlanOut": {
+    "properties": {
+     "anything_planned": {
+      "title": "Anything Planned",
+      "type": "boolean"
+     },
+     "cards": {
+      "items": {
+       "$ref": "#/components/schemas/PlanCardOut"
+      },
+      "title": "Cards",
+      "type": "array"
+     },
+     "clock_12h": {
+      "title": "Clock 12H",
+      "type": "boolean"
+     },
+     "days": {
+      "items": {
+       "$ref": "#/components/schemas/DayOut"
+      },
+      "title": "Days",
+      "type": "array"
+     },
+     "month_start": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Month Start"
+     },
+     "needs_you": {
+      "title": "Needs You",
+      "type": "integer"
+     },
+     "platforms": {
+      "items": {
+       "$ref": "#/components/schemas/PlanPlatformOut"
+      },
+      "title": "Platforms",
+      "type": "array"
+     },
+     "start": {
+      "title": "Start",
+      "type": "string"
+     },
+     "suggestions": {
+      "items": {
+       "$ref": "#/components/schemas/SuggestionOut"
+      },
+      "title": "Suggestions",
+      "type": "array"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     },
+     "today": {
+      "title": "Today",
+      "type": "string"
+     },
+     "zone": {
+      "title": "Zone",
+      "type": "string"
+     },
+     "zone_source": {
+      "enum": [
+       "set",
+       "system",
+       "fallback"
+      ],
+      "title": "Zone Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "zone",
+     "zone_source",
+     "clock_12h",
+     "today",
+     "start",
+     "month_start",
+     "title",
+     "days",
+     "cards",
+     "suggestions",
+     "platforms",
+     "needs_you",
+     "anything_planned"
+    ],
+    "title": "PlanOut",
+    "type": "object"
+   },
+   "PlanPlatformOut": {
+    "properties": {
+     "days_off": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Days Off",
+      "type": "array"
+     },
+     "gap_minutes": {
+      "title": "Gap Minutes",
+      "type": "integer"
+     },
+     "how": {
+      "enum": [
+       "auto",
+       "manual",
+       "off"
+      ],
+      "title": "How",
+      "type": "string"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "platform": {
+      "enum": [
+       "youtube",
+       "instagram",
+       "facebook",
+       "tiktok"
+      ],
+      "title": "Platform",
+      "type": "string"
+     },
+     "posts_per_day": {
+      "title": "Posts Per Day",
+      "type": "integer"
+     },
+     "quiet_end": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quiet End"
+     },
+     "quiet_start": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quiet Start"
+     },
+     "words": {
+      "title": "Words",
+      "type": "string"
+     }
+    },
+    "required": [
+     "platform",
+     "name",
+     "how",
+     "words",
+     "quiet_start",
+     "quiet_end",
+     "days_off",
+     "posts_per_day",
+     "gap_minutes"
+    ],
+    "title": "PlanPlatformOut",
+    "type": "object"
+   },
+   "PlanResultOut": {
+    "properties": {
+     "note": {
+      "default": "",
+      "title": "Note",
+      "type": "string"
+     },
+     "post": {
+      "$ref": "#/components/schemas/PostOut"
+     }
+    },
+    "required": [
+     "post",
+     "note"
+    ],
+    "title": "PlanResultOut",
+    "type": "object"
+   },
    "PlatformOut": {
     "properties": {
      "id": {
@@ -6455,6 +7042,16 @@
    },
    "PostOut": {
     "properties": {
+     "approved": {
+      "default": false,
+      "title": "Approved",
+      "type": "boolean"
+     },
+     "at_its_time": {
+      "default": "",
+      "title": "At Its Time",
+      "type": "string"
+     },
      "can_say_not_there": {
       "default": false,
       "title": "Can Say Not There",
@@ -6489,8 +7086,44 @@
       "title": "Message",
       "type": "string"
      },
+     "needs_ok": {
+      "default": false,
+      "title": "Needs Ok",
+      "type": "boolean"
+     },
      "options": {
       "$ref": "#/components/schemas/PostOptions"
+     },
+     "plan_note": {
+      "default": "",
+      "title": "Plan Note",
+      "type": "string"
+     },
+     "planned_at": {
+      "anyOf": [
+       {
+        "type": "number"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Planned At"
+     },
+     "planned_day": {
+      "default": "",
+      "title": "Planned Day",
+      "type": "string"
+     },
+     "planned_time": {
+      "default": "",
+      "title": "Planned Time",
+      "type": "string"
+     },
+     "planned_words": {
+      "default": "",
+      "title": "Planned Words",
+      "type": "string"
      },
      "platform": {
       "enum": [
@@ -6553,7 +7186,9 @@
        "sent_to_drafts",
        "posted_manual",
        "failed",
-       "cancelled"
+       "cancelled",
+       "planned",
+       "skipped"
       ],
       "title": "State",
       "type": "string"
@@ -6577,7 +7212,15 @@
      "posted_at",
      "can_stop",
      "can_say_not_there",
-     "reconnect"
+     "reconnect",
+     "planned_at",
+     "planned_words",
+     "planned_day",
+     "planned_time",
+     "approved",
+     "needs_ok",
+     "plan_note",
+     "at_its_time"
     ],
     "title": "PostOut",
     "type": "object"
@@ -7464,6 +8107,94 @@
     "title": "RatingIn",
     "type": "object"
    },
+   "ReadyClipOut": {
+    "properties": {
+     "duration": {
+      "title": "Duration",
+      "type": "number"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "poster_url": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Poster Url"
+     },
+     "project_id": {
+      "title": "Project Id",
+      "type": "integer"
+     },
+     "project_title": {
+      "title": "Project Title",
+      "type": "string"
+     },
+     "rights": {
+      "enum": [
+       "unset",
+       "mine",
+       "licensed",
+       "not_mine"
+      ],
+      "title": "Rights",
+      "type": "string"
+     },
+     "score": {
+      "title": "Score",
+      "type": "number"
+     },
+     "title": {
+      "title": "Title",
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "project_id",
+     "project_title",
+     "title",
+     "score",
+     "duration",
+     "poster_url",
+     "rights"
+    ],
+    "title": "ReadyClipOut",
+    "type": "object"
+   },
+   "ReadyOut": {
+    "properties": {
+     "clips": {
+      "items": {
+       "$ref": "#/components/schemas/ReadyClipOut"
+      },
+      "title": "Clips",
+      "type": "array"
+     },
+     "platform": {
+      "enum": [
+       "youtube",
+       "instagram",
+       "facebook",
+       "tiktok"
+      ],
+      "title": "Platform",
+      "type": "string"
+     }
+    },
+    "required": [
+     "platform",
+     "clips"
+    ],
+    "title": "ReadyOut",
+    "type": "object"
+   },
    "RefindRequest": {
     "properties": {
      "ai_cost_ok": {
@@ -7793,6 +8524,200 @@
      "words"
     ],
     "title": "RouteOut",
+    "type": "object"
+   },
+   "RulesIn": {
+    "properties": {
+     "days_off": {
+      "items": {
+       "type": "integer"
+      },
+      "maxItems": 7,
+      "title": "Days Off",
+      "type": "array"
+     },
+     "gap_minutes": {
+      "maximum": 1440.0,
+      "minimum": 30.0,
+      "title": "Gap Minutes",
+      "type": "integer"
+     },
+     "posts_per_day": {
+      "maximum": 10.0,
+      "minimum": 1.0,
+      "title": "Posts Per Day",
+      "type": "integer"
+     },
+     "quiet_end": {
+      "anyOf": [
+       {
+        "maxLength": 5,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quiet End"
+     },
+     "quiet_start": {
+      "anyOf": [
+       {
+        "maxLength": 5,
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quiet Start"
+     }
+    },
+    "required": [
+     "posts_per_day",
+     "gap_minutes"
+    ],
+    "title": "RulesIn",
+    "type": "object"
+   },
+   "RulesOut": {
+    "properties": {
+     "clock_12h": {
+      "title": "Clock 12H",
+      "type": "boolean"
+     },
+     "platforms": {
+      "items": {
+       "$ref": "#/components/schemas/RulesPlatformOut"
+      },
+      "title": "Platforms",
+      "type": "array"
+     },
+     "zone": {
+      "title": "Zone",
+      "type": "string"
+     },
+     "zone_source": {
+      "enum": [
+       "set",
+       "system",
+       "fallback"
+      ],
+      "title": "Zone Source",
+      "type": "string"
+     }
+    },
+    "required": [
+     "zone",
+     "zone_source",
+     "clock_12h",
+     "platforms"
+    ],
+    "title": "RulesOut",
+    "type": "object"
+   },
+   "RulesPlatformOut": {
+    "properties": {
+     "days_off": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Days Off",
+      "type": "array"
+     },
+     "gap_minutes": {
+      "title": "Gap Minutes",
+      "type": "integer"
+     },
+     "gaps": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Gaps",
+      "type": "array"
+     },
+     "max_per_day": {
+      "title": "Max Per Day",
+      "type": "integer"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "platform": {
+      "enum": [
+       "youtube",
+       "instagram",
+       "facebook",
+       "tiktok"
+      ],
+      "title": "Platform",
+      "type": "string"
+     },
+     "platform_limit": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Platform Limit"
+     },
+     "posts_per_day": {
+      "title": "Posts Per Day",
+      "type": "integer"
+     },
+     "quiet_end": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quiet End"
+     },
+     "quiet_start": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Quiet Start"
+     },
+     "times": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Times",
+      "type": "array"
+     },
+     "times_why": {
+      "title": "Times Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "platform",
+     "name",
+     "posts_per_day",
+     "max_per_day",
+     "platform_limit",
+     "gap_minutes",
+     "gaps",
+     "quiet_start",
+     "quiet_end",
+     "days_off",
+     "times",
+     "times_why"
+    ],
+    "title": "RulesPlatformOut",
     "type": "object"
    },
    "SafeAreaOut": {
@@ -9001,6 +9926,45 @@
      "cost_usd"
     ],
     "title": "SuggestOut",
+    "type": "object"
+   },
+   "SuggestionOut": {
+    "properties": {
+     "day": {
+      "title": "Day",
+      "type": "string"
+     },
+     "platform": {
+      "enum": [
+       "youtube",
+       "instagram",
+       "facebook",
+       "tiktok"
+      ],
+      "title": "Platform",
+      "type": "string"
+     },
+     "time": {
+      "title": "Time",
+      "type": "string"
+     },
+     "time_words": {
+      "title": "Time Words",
+      "type": "string"
+     },
+     "why": {
+      "title": "Why",
+      "type": "string"
+     }
+    },
+    "required": [
+     "platform",
+     "day",
+     "time",
+     "time_words",
+     "why"
+    ],
+    "title": "SuggestionOut",
     "type": "object"
    },
    "SwearOut": {
@@ -10995,6 +11959,32 @@
      "speaker"
     ],
     "title": "Word",
+    "type": "object"
+   },
+   "ZoneIn": {
+    "properties": {
+     "clock_12h": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Clock 12H"
+     },
+     "zone": {
+      "maxLength": 64,
+      "minLength": 1,
+      "title": "Zone",
+      "type": "string"
+     }
+    },
+    "required": [
+     "zone"
+    ],
+    "title": "ZoneIn",
     "type": "object"
    }
   }
@@ -15918,6 +16908,412 @@
     ]
    }
   },
+  "/api/plan": {
+   "get": {
+    "description": "The calendar in the plan's time zone: `days` days from `start` (today by default), or with `view` the week\n(Monday to Sunday) or the month (whole weeks) that `start` falls in.",
+    "operationId": "get_plan_api_plan_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "start",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "maxLength": 10,
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Start"
+      }
+     },
+     {
+      "in": "query",
+      "name": "days",
+      "required": false,
+      "schema": {
+       "default": 7,
+       "maximum": 42,
+       "minimum": 1,
+       "title": "Days",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "query",
+      "name": "view",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "enum": [
+          "week",
+          "month"
+         ],
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "View"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlanOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Plan",
+    "tags": [
+     "plan"
+    ]
+   },
+   "post": {
+    "description": "Put a clip on the plan: at a local day and time, on a day (the first free time that day), or the next free\nslot. Nothing is sent: at its time ClipMaker asks first.",
+    "operationId": "post_plan_api_plan_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/PlanIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlanResultOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Post Plan",
+    "tags": [
+     "plan"
+    ]
+   }
+  },
+  "/api/plan/attention": {
+   "get": {
+    "description": "How many planned posts need the user (an OK, a failure, a TikTok post to do): the dot on Plan.",
+    "operationId": "plan_attention_api_plan_attention_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/AttentionOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Plan Attention",
+    "tags": [
+     "plan"
+    ]
+   }
+  },
+  "/api/plan/export": {
+   "post": {
+    "description": "Export all planned (brief 8.3): a pack for every post planned in the days shown.",
+    "operationId": "export_planned_api_plan_export_post",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ExportPlannedIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ExportPlannedOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Export Planned",
+    "tags": [
+     "plan"
+    ]
+   }
+  },
+  "/api/plan/next": {
+   "get": {
+    "description": "The next free slot for a platform, for the Add to plan dialog.",
+    "operationId": "plan_next_api_plan_next_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "platform",
+      "required": true,
+      "schema": {
+       "enum": [
+        "youtube",
+        "instagram",
+        "facebook",
+        "tiktok"
+       ],
+       "title": "Platform",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/NextSlotOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Plan Next",
+    "tags": [
+     "plan"
+    ]
+   }
+  },
+  "/api/plan/ready": {
+   "get": {
+    "description": "The Ready tray: finished clips not yet planned for, or posted to, this platform (newest videos first).",
+    "operationId": "plan_ready_api_plan_ready_get",
+    "parameters": [
+     {
+      "in": "query",
+      "name": "platform",
+      "required": true,
+      "schema": {
+       "enum": [
+        "youtube",
+        "instagram",
+        "facebook",
+        "tiktok"
+       ],
+       "title": "Platform",
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ReadyOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Plan Ready",
+    "tags": [
+     "plan"
+    ]
+   }
+  },
+  "/api/plan/rules": {
+   "get": {
+    "operationId": "get_rules_api_plan_rules_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RulesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Rules",
+    "tags": [
+     "plan"
+    ]
+   }
+  },
+  "/api/plan/rules/{platform}": {
+   "put": {
+    "operationId": "put_rules_api_plan_rules__platform__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "platform",
+      "required": true,
+      "schema": {
+       "enum": [
+        "youtube",
+        "instagram",
+        "facebook",
+        "tiktok"
+       ],
+       "title": "Platform",
+       "type": "string"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RulesIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RulesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Rules",
+    "tags": [
+     "plan"
+    ]
+   }
+  },
+  "/api/plan/zone": {
+   "put": {
+    "description": "The time zone (and 12- or 24-hour clock) the plan uses: the computer's, sent by the page.",
+    "operationId": "put_zone_api_plan_zone_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/ZoneIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/RulesOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Zone",
+    "tags": [
+     "plan"
+    ]
+   }
+  },
   "/api/platforms": {
    "get": {
     "operationId": "get_platforms_api_platforms_get",
@@ -15936,6 +17332,92 @@
     "summary": "Get Platforms",
     "tags": [
      "post text"
+    ]
+   }
+  },
+  "/api/posts/{post_id}/approval": {
+   "get": {
+    "description": "What the notification's link opens: the post, its time, its text and (while planned) its checks.",
+    "operationId": "get_approval_api_posts__post_id__approval_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ApprovalOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Approval",
+    "tags": [
+     "plan"
+    ]
+   }
+  },
+  "/api/posts/{post_id}/approve": {
+   "post": {
+    "description": "Ask first: yes, post it at its time.",
+    "operationId": "approve_post_api_posts__post_id__approve_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlanResultOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Approve Post",
+    "tags": [
+     "plan"
     ]
    }
   },
@@ -16265,6 +17747,98 @@
     ]
    }
   },
+  "/api/posts/{post_id}/plan": {
+   "delete": {
+    "operationId": "unplan_post_api_posts__post_id__plan_delete",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlanResultOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Unplan Post",
+    "tags": [
+     "plan"
+    ]
+   },
+   "put": {
+    "operationId": "move_post_api_posts__post_id__plan_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MoveIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlanResultOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Move Post",
+    "tags": [
+     "plan"
+    ]
+   }
+  },
   "/api/posts/{post_id}/publish": {
    "post": {
     "description": "Post now: everything is checked again, then the post waits for the worker, which sends it.",
@@ -16305,6 +17879,48 @@
     "summary": "Publish",
     "tags": [
      "posts"
+    ]
+   }
+  },
+  "/api/posts/{post_id}/skip": {
+   "post": {
+    "operationId": "skip_post_api_posts__post_id__skip_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "post_id",
+      "required": true,
+      "schema": {
+       "title": "Post Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/PlanResultOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Skip Post",
+    "tags": [
+     "plan"
     ]
    }
   },

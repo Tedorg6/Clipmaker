@@ -47,6 +47,12 @@
   --track-music: #45bde0;
   --track-sfx: #c9d65a;
 
+  /* Platforms on the plan: a stripe and a dot beside the name (never the only sign of which one it is). */
+  --platform-youtube: #ff7a70;
+  --platform-instagram: #e884d4;
+  --platform-facebook: #7aa2ff;
+  --platform-tiktok: #4fd1c5;
+
   /* Floating things only (menus, tooltips, dialogs, toasts). */
   --shadow-float: 0 10px 30px -8px rgb(0 0 0 / 0.55), 0 2px 6px rgb(0 0 0 / 0.35);
   --scrim: rgb(10 11 13 / 0.62);
@@ -85,6 +91,11 @@
   --track-effects: #8b6aff;
   --track-music: #1f86a6;
   --track-sfx: #74861a;
+
+  --platform-youtube: #d33a2f;
+  --platform-instagram: #c2389e;
+  --platform-facebook: #2f62d8;
+  --platform-tiktok: #12807a;
 
   --shadow-float: 0 10px 30px -10px rgb(30 32 36 / 0.28), 0 2px 6px rgb(30 32 36 / 0.12);
   --scrim: rgb(30 32 36 / 0.45);

@@ -38,9 +38,9 @@ HOME_NETS = [ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "1
 CLIENT_NETS = HOME_NETS + [ipaddress.ip_network(n) for n in ("169.254.0.0/16", "127.0.0.0/8")]
 PAIR_OPEN = {"/api/ping", "/api/phone/me", "/api/phone/pair"}
 
-# What a paired phone may do: the simple parts (Home, Results, Simple mode editing, post text, exports). Anything
-# not listed is refused. Add Plan, approvals and
-# Insights here when they are built. Nothing can be deleted from a phone.
+# What a paired phone may do: the simple parts (Home, Results, Simple mode editing, post text, exports, the Plan
+# and approving or skipping planned posts). Anything not listed is refused. Add Insights here when it is built.
+# Nothing can be deleted from a phone.
 _ID = r"\d+"
 PHONE_ROUTES: list[tuple[set[str], re.Pattern[str]]] = [
     ({m}, re.compile(p)) for m, ps in {
@@ -52,6 +52,7 @@ PHONE_ROUTES: list[tuple[set[str], re.Pattern[str]]] = [
             rf"/api/clips/{_ID}/post-text/[a-z_]+", r"/api/queue", r"/api/exports", r"/api/exports/(events|speed)",
             rf"/api/exports/{_ID}(/(events|download))?", r"/api/assets", rf"/api/assets/{_ID}/(file|metrics|sound)",
             rf"/api/media/{_ID}/.+", r"/api/translate/models/[a-z]{2,3}/[a-z]{2,3}",
+            r"/api/plan", r"/api/plan/attention", rf"/api/posts/{_ID}/approval",
         ],
         "POST": [
             r"/api/phone/(pair|signout)", r"/api/inspect", r"/api/projects", r"/api/projects/upload", r"/api/queue/links",
@@ -63,7 +64,7 @@ PHONE_ROUTES: list[tuple[set[str], re.Pattern[str]]] = [
             rf"/api/clips/{_ID}/snapshots/{_ID}/restore", rf"/api/clips/{_ID}/post-text/[a-z_]+/suggest",
             rf"/api/exports/{_ID}/cancel", r"/api/assets", r"/api/assets/video", rf"/api/assets/{_ID}/still",
             rf"/api/templates/{_ID}/apply", r"/api/brand-kit/use", r"/api/caption-looks", r"/api/hashtag-sets",
-            r"/api/translate/models/[a-z]{2,3}/[a-z]{2,3}",
+            r"/api/translate/models/[a-z]{2,3}/[a-z]{2,3}", rf"/api/posts/{_ID}/(approve|skip)",
         ],
         "PUT": [rf"/api/clips/{_ID}/(timeline|rating)", rf"/api/clips/{_ID}/post-text/[a-z_]+"],
         "PATCH": [rf"/api/projects/{_ID}", rf"/api/clips/{_ID}"],

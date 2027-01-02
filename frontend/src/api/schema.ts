@@ -1863,6 +1863,166 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Plan
+         * @description The calendar in the plan's time zone: `days` days from `start` (today by default), or with `view` the week
+         *     (Monday to Sunday) or the month (whole weeks) that `start` falls in.
+         */
+        get: operations["get_plan_api_plan_get"];
+        put?: never;
+        /**
+         * Post Plan
+         * @description Put a clip on the plan: at a local day and time, on a day (the first free time that day), or the next free
+         *     slot. Nothing is sent: at its time ClipMaker asks first.
+         */
+        post: operations["post_plan_api_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/attention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plan Attention
+         * @description How many planned posts need the user (an OK, a failure, a TikTok post to do): the dot on Plan.
+         */
+        get: operations["plan_attention_api_plan_attention_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export Planned
+         * @description Export all planned (brief 8.3): a pack for every post planned in the days shown.
+         */
+        post: operations["export_planned_api_plan_export_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plan Next
+         * @description The next free slot for a platform, for the Add to plan dialog.
+         */
+        get: operations["plan_next_api_plan_next_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/ready": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Plan Ready
+         * @description The Ready tray: finished clips not yet planned for, or posted to, this platform (newest videos first).
+         */
+        get: operations["plan_ready_api_plan_ready_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Rules */
+        get: operations["get_rules_api_plan_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/rules/{platform}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Rules */
+        put: operations["put_rules_api_plan_rules__platform__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/plan/zone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Zone
+         * @description The time zone (and 12- or 24-hour clock) the plan uses: the computer's, sent by the page.
+         */
+        put: operations["put_zone_api_plan_zone_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platforms": {
         parameters: {
             query?: never;
@@ -1874,6 +2034,46 @@ export interface paths {
         get: operations["get_platforms_api_platforms_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/posts/{post_id}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Approval
+         * @description What the notification's link opens: the post, its time, its text and (while planned) its checks.
+         */
+        get: operations["get_approval_api_posts__post_id__approval_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/posts/{post_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve Post
+         * @description Ask first: yes, post it at its time.
+         */
+        post: operations["approve_post_api_posts__post_id__approve_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2011,6 +2211,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/posts/{post_id}/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Move Post */
+        put: operations["move_post_api_posts__post_id__plan_put"];
+        post?: never;
+        /** Unplan Post */
+        delete: operations["unplan_post_api_posts__post_id__plan_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/posts/{post_id}/publish": {
         parameters: {
             query?: never;
@@ -2025,6 +2243,23 @@ export interface paths {
          * @description Post now: everything is checked again, then the post waits for the worker, which sends it.
          */
         post: operations["publish_api_posts__post_id__publish_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/posts/{post_id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Skip Post */
+        post: operations["skip_post_api_posts__post_id__skip_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3038,6 +3273,25 @@ export interface components {
             /** Parts */
             parts?: ("captions" | "text" | "look" | "layout" | "logo" | "music" | "intro" | "outro")[] | null;
         };
+        /** ApprovalOut */
+        ApprovalOut: {
+            /**
+             * Caption
+             * @default
+             */
+            caption: string;
+            /** Clip Title */
+            clip_title: string;
+            panel: components["schemas"]["PanelOut"] | null;
+            /** Platform Name */
+            platform_name: string;
+            post: components["schemas"]["PostOut"];
+            /**
+             * Title
+             * @default
+             */
+            title: string;
+        };
         /** AssetOut */
         AssetOut: {
             /**
@@ -3118,6 +3372,11 @@ export interface components {
              * @enum {string}
              */
             source: "project" | "library" | "builtin";
+        };
+        /** AttentionOut */
+        AttentionOut: {
+            /** Needs You */
+            needs_you: number;
         };
         /**
          * AudioItem
@@ -4135,6 +4394,30 @@ export interface components {
             /** Start */
             start: number;
         };
+        /** DayOut */
+        DayOut: {
+            /** Date */
+            date: string;
+            /**
+             * In Month
+             * @default true
+             */
+            in_month: boolean;
+            /** Label */
+            label: string;
+            /**
+             * Past
+             * @default false
+             */
+            past: boolean;
+            /**
+             * Today
+             * @default false
+             */
+            today: boolean;
+            /** Weekday */
+            weekday: number;
+        };
         /** DesktopOut */
         DesktopOut: {
             /** Autostart */
@@ -4422,6 +4705,23 @@ export interface components {
             version: number;
             /** Width */
             width: number | null;
+        };
+        /** ExportPlannedIn */
+        ExportPlannedIn: {
+            /**
+             * Days
+             * @default 7
+             */
+            days?: number;
+            /** Start */
+            start: string;
+        };
+        /** ExportPlannedOut */
+        ExportPlannedOut: {
+            /** Made */
+            made: components["schemas"]["PackMadeOut"][];
+            /** Waiting */
+            waiting: components["schemas"]["PackWaitingOut"][];
         };
         /** ExportRequest */
         ExportRequest: {
@@ -5112,6 +5412,22 @@ export interface components {
              */
             count?: number;
         };
+        /** MoveIn */
+        MoveIn: {
+            /** Day */
+            day: string;
+            /** Time */
+            time?: string | null;
+        };
+        /** NextSlotOut */
+        NextSlotOut: {
+            /** Day */
+            day: string;
+            /** Time */
+            time: string;
+            /** Words */
+            words: string;
+        };
         /**
          * Notice
          * @description Something worth knowing about a finished video, with an optional button.
@@ -5173,12 +5489,28 @@ export interface components {
              */
             name?: string;
         };
+        /** PackMadeOut */
+        PackMadeOut: {
+            /** Folder */
+            folder: string;
+            /** Post Id */
+            post_id: number;
+            /** Zip Url */
+            zip_url: string;
+        };
         /** PackOut */
         PackOut: {
             /** Folder */
             folder: string;
             /** Zip Url */
             zip_url: string;
+        };
+        /** PackWaitingOut */
+        PackWaitingOut: {
+            /** Post Id */
+            post_id: number;
+            /** Why */
+            why: string;
         };
         /** PageIn */
         PageIn: {
@@ -5372,6 +5704,136 @@ export interface components {
              */
             width?: number;
         };
+        /** PlanCardOut */
+        PlanCardOut: {
+            /**
+             * Can Approve
+             * @default false
+             */
+            can_approve: boolean;
+            /**
+             * Can Move
+             * @default false
+             */
+            can_move: boolean;
+            /**
+             * Can Retry
+             * @default false
+             */
+            can_retry: boolean;
+            /**
+             * Can Skip
+             * @default false
+             */
+            can_skip: boolean;
+            /**
+             * Can Unplan
+             * @default false
+             */
+            can_unplan: boolean;
+            /** Day */
+            day: string;
+            post: components["schemas"]["PostOut"];
+            /** Poster Url */
+            poster_url: string | null;
+            /** Project Id */
+            project_id: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "planned" | "needs_ok" | "approved" | "posting" | "with_platform" | "posted" | "uploaded_private" | "posted_manual" | "your_turn" | "failed" | "skipped";
+            /** Status Words */
+            status_words: string;
+            /** Time */
+            time: string;
+            /** Time Words */
+            time_words: string;
+            /** Title */
+            title: string;
+        };
+        /** PlanIn */
+        PlanIn: {
+            /** Clip Id */
+            clip_id: number;
+            /** Day */
+            day?: string | null;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            /** Time */
+            time?: string | null;
+        };
+        /** PlanOut */
+        PlanOut: {
+            /** Anything Planned */
+            anything_planned: boolean;
+            /** Cards */
+            cards: components["schemas"]["PlanCardOut"][];
+            /** Clock 12H */
+            clock_12h: boolean;
+            /** Days */
+            days: components["schemas"]["DayOut"][];
+            /** Month Start */
+            month_start: string | null;
+            /** Needs You */
+            needs_you: number;
+            /** Platforms */
+            platforms: components["schemas"]["PlanPlatformOut"][];
+            /** Start */
+            start: string;
+            /** Suggestions */
+            suggestions: components["schemas"]["SuggestionOut"][];
+            /** Title */
+            title: string;
+            /** Today */
+            today: string;
+            /** Zone */
+            zone: string;
+            /**
+             * Zone Source
+             * @enum {string}
+             */
+            zone_source: "set" | "system" | "fallback";
+        };
+        /** PlanPlatformOut */
+        PlanPlatformOut: {
+            /** Days Off */
+            days_off: number[];
+            /** Gap Minutes */
+            gap_minutes: number;
+            /**
+             * How
+             * @enum {string}
+             */
+            how: "auto" | "manual" | "off";
+            /** Name */
+            name: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            /** Posts Per Day */
+            posts_per_day: number;
+            /** Quiet End */
+            quiet_end: string | null;
+            /** Quiet Start */
+            quiet_start: string | null;
+            /** Words */
+            words: string;
+        };
+        /** PlanResultOut */
+        PlanResultOut: {
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            post: components["schemas"]["PostOut"];
+        };
         /** PlatformOut */
         PlatformOut: {
             /**
@@ -5531,6 +5993,16 @@ export interface components {
         /** PostOut */
         PostOut: {
             /**
+             * Approved
+             * @default false
+             */
+            approved: boolean;
+            /**
+             * At Its Time
+             * @default
+             */
+            at_its_time: string;
+            /**
              * Can Say Not There
              * @default false
              */
@@ -5551,7 +6023,34 @@ export interface components {
              * @default
              */
             message: string;
+            /**
+             * Needs Ok
+             * @default false
+             */
+            needs_ok: boolean;
             options: components["schemas"]["PostOptions"];
+            /**
+             * Plan Note
+             * @default
+             */
+            plan_note: string;
+            /** Planned At */
+            planned_at: number | null;
+            /**
+             * Planned Day
+             * @default
+             */
+            planned_day: string;
+            /**
+             * Planned Time
+             * @default
+             */
+            planned_time: string;
+            /**
+             * Planned Words
+             * @default
+             */
+            planned_words: string;
             /**
              * Platform
              * @enum {string}
@@ -5572,7 +6071,7 @@ export interface components {
              * State
              * @enum {string}
              */
-            state: "draft" | "queued" | "publishing" | "processing" | "unknown" | "posted" | "uploaded_private" | "scheduled" | "sent_to_drafts" | "posted_manual" | "failed" | "cancelled";
+            state: "draft" | "queued" | "publishing" | "processing" | "unknown" | "posted" | "uploaded_private" | "scheduled" | "sent_to_drafts" | "posted_manual" | "failed" | "cancelled" | "planned" | "skipped";
             /** Updated At */
             updated_at: number;
         };
@@ -5894,6 +6393,38 @@ export interface components {
             /** Rating */
             rating: number;
         };
+        /** ReadyClipOut */
+        ReadyClipOut: {
+            /** Duration */
+            duration: number;
+            /** Id */
+            id: number;
+            /** Poster Url */
+            poster_url: string | null;
+            /** Project Id */
+            project_id: number;
+            /** Project Title */
+            project_title: string;
+            /**
+             * Rights
+             * @enum {string}
+             */
+            rights: "unset" | "mine" | "licensed" | "not_mine";
+            /** Score */
+            score: number;
+            /** Title */
+            title: string;
+        };
+        /** ReadyOut */
+        ReadyOut: {
+            /** Clips */
+            clips: components["schemas"]["ReadyClipOut"][];
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "youtube" | "instagram" | "facebook" | "tiktok";
+        };
         /** RefindRequest */
         RefindRequest: {
             /**
@@ -5998,6 +6529,63 @@ export interface components {
             how: "auto" | "manual" | "off";
             /** Words */
             words: string;
+        };
+        /** RulesIn */
+        RulesIn: {
+            /** Days Off */
+            days_off?: number[];
+            /** Gap Minutes */
+            gap_minutes: number;
+            /** Posts Per Day */
+            posts_per_day: number;
+            /** Quiet End */
+            quiet_end?: string | null;
+            /** Quiet Start */
+            quiet_start?: string | null;
+        };
+        /** RulesOut */
+        RulesOut: {
+            /** Clock 12H */
+            clock_12h: boolean;
+            /** Platforms */
+            platforms: components["schemas"]["RulesPlatformOut"][];
+            /** Zone */
+            zone: string;
+            /**
+             * Zone Source
+             * @enum {string}
+             */
+            zone_source: "set" | "system" | "fallback";
+        };
+        /** RulesPlatformOut */
+        RulesPlatformOut: {
+            /** Days Off */
+            days_off: number[];
+            /** Gap Minutes */
+            gap_minutes: number;
+            /** Gaps */
+            gaps: number[];
+            /** Max Per Day */
+            max_per_day: number;
+            /** Name */
+            name: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            /** Platform Limit */
+            platform_limit: number | null;
+            /** Posts Per Day */
+            posts_per_day: number;
+            /** Quiet End */
+            quiet_end: string | null;
+            /** Quiet Start */
+            quiet_start: string | null;
+            /** Times */
+            times: string[];
+            /** Times Why */
+            times_why: string;
         };
         /**
          * SafeAreaOut
@@ -6478,6 +7066,22 @@ export interface components {
              */
             source: "ai" | "free";
             text: components["schemas"]["PostTextOut"];
+        };
+        /** SuggestionOut */
+        SuggestionOut: {
+            /** Day */
+            day: string;
+            /**
+             * Platform
+             * @enum {string}
+             */
+            platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            /** Time */
+            time: string;
+            /** Time Words */
+            time_words: string;
+            /** Why */
+            why: string;
         };
         /**
          * SwearOut
@@ -7399,6 +8003,13 @@ export interface components {
             start: number;
             /** Text */
             text: string;
+        };
+        /** ZoneIn */
+        ZoneIn: {
+            /** Clock 12H */
+            clock_12h?: boolean | null;
+            /** Zone */
+            zone: string;
         };
     };
     responses: never;
@@ -10867,6 +11478,275 @@ export interface operations {
             };
         };
     };
+    get_plan_api_plan_get: {
+        parameters: {
+            query?: {
+                start?: string | null;
+                days?: number;
+                view?: ("week" | "month") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    post_plan_api_plan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlanIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanResultOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_attention_api_plan_attention_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttentionOut"];
+                };
+            };
+        };
+    };
+    export_planned_api_plan_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExportPlannedIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExportPlannedOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_next_api_plan_next_get: {
+        parameters: {
+            query: {
+                platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextSlotOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    plan_ready_api_plan_ready_get: {
+        parameters: {
+            query: {
+                platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReadyOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_rules_api_plan_rules_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesOut"];
+                };
+            };
+        };
+    };
+    put_rules_api_plan_rules__platform__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: "youtube" | "instagram" | "facebook" | "tiktok";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RulesIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_zone_api_plan_zone_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ZoneIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulesOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_platforms_api_platforms_get: {
         parameters: {
             query?: never;
@@ -10883,6 +11763,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformsOut"];
+                };
+            };
+        };
+    };
+    get_approval_api_posts__post_id__approval_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_post_api_posts__post_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanResultOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -11116,6 +12058,72 @@ export interface operations {
             };
         };
     };
+    move_post_api_posts__post_id__plan_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanResultOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unplan_post_api_posts__post_id__plan_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanResultOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     publish_api_posts__post_id__publish_post: {
         parameters: {
             query?: never;
@@ -11134,6 +12142,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PanelOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    skip_post_api_posts__post_id__skip_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                post_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlanResultOut"];
                 };
             };
             /** @description Validation Error */

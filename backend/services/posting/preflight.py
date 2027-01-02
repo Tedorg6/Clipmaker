@@ -216,13 +216,19 @@ def text_checks(pid: str, text: Optional[Text]) -> list[Check]:
 RIGHTS_WORDS = {"mine": "Marked as yours.", "licensed": "Marked as licensed to you."}
 
 
-def rights_check(rights: str) -> Check:
+def rights_check(rights: str, required: bool = False) -> Check:
+    """A warning for Post now; a failing check (`required`) for a post that goes out from the plan, which is sent
+    when nobody is pressing a button (brief 10.2: Autopilot posts only from videos marked as yours or licensed)."""
     if rights in RIGHTS_WORDS:
         return Check("rights", "Rights", "ok", RIGHTS_WORDS[rights])
+    state = "fail" if required else "warn"
     if rights == "not_mine":
-        return Check("rights", "Rights", "warn", "You said this video isn't yours. Posting other people's videos without "
-                     "permission can get your account penalized or removed. Autopilot will never post it.")
-    return Check("rights", "Rights", "warn", "Say who owns this video on the video's page (mine, or licensed to me). "
+        return Check("rights", "Rights", state, "You said this video isn't yours. Posting other people's videos without "
+                     "permission can get your account penalized or removed, so ClipMaker never posts it from the plan.")
+    if required:
+        return Check("rights", "Rights", state, "Say who owns this video on the video's page (mine, or licensed to me). "
+                     "ClipMaker only posts from the plan when it's marked as yours or licensed to you.")
+    return Check("rights", "Rights", state, "Say who owns this video on the video's page (mine, or licensed to me). "
                  "Posting other people's videos without permission can get your account penalized or removed, and "
                  "Autopilot only posts videos marked as yours.")
 
@@ -236,8 +242,9 @@ def duplicates(conn, post: dict, file_hash: Optional[str], frame_hash: Optional[
         f"SELECT * FROM posts WHERE platform=? AND id != ? AND state IN ({marks}) ORDER BY id DESC",
         (post["platform"], post["id"], *store.BLOCKING))]
     for r in rows:
-        when = _when(r["posted_at"] or r["started_at"] or r["created_at"])
-        what = "is already on its way to" if r["state"] in store.IN_FLIGHT else "was already posted to"
+        when = _when(r["planned_at"] if r["state"] == "planned" else (r["posted_at"] or r["started_at"] or r["created_at"]))
+        what = ("is already on its way to" if r["state"] in store.IN_FLIGHT else "is already planned for"
+                if r["state"] == "planned" else "was already posted to")
         if r["clip_id"] == post["clip_id"] and r["clip_id"] is not None:
             return Check("duplicate", "Not posted before", "fail", f"This clip {what} {name} ({when}).")
         if file_hash and r["file_hash"] == file_hash:

@@ -35,6 +35,10 @@
   --color-track-effects: var(--track-effects);
   --color-track-music: var(--track-music);
   --color-track-sfx: var(--track-sfx);
+  --color-platform-youtube: var(--platform-youtube);
+  --color-platform-instagram: var(--platform-instagram);
+  --color-platform-facebook: var(--platform-facebook);
+  --color-platform-tiktok: var(--platform-tiktok);
   --color-scrim: var(--scrim);
   --color-black: var(--video-black);
   --color-white: var(--video-white);

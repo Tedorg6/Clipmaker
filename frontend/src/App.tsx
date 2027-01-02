@@ -1,5 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from "react";
-import { CircleUserRound, Settings as SettingsIcon, type LucideIcon } from "lucide-react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { CalendarDays, CircleUserRound, Settings as SettingsIcon, type LucideIcon } from "lucide-react";
 import { api, type PhoneMe, type PlatformId, type SetupStatus } from "./api/client";
 import { Link, navigate, usePath } from "./router";
 import { EmptyState, LinkButton, ScreenErrorBoundary, Spinner, Toasts } from "./ui";
@@ -12,6 +12,9 @@ import About from "./screens/About";
 import FirstRun from "./screens/FirstRun";
 import ProjectScreen from "./screens/Project";
 import PostScreen from "./screens/Post";
+import PlanScreen from "./screens/Plan";
+import ApproveScreen from "./screens/Approve";
+import { desktopInfo } from "./desktop";
 import Studio from "./studio/Studio";
 import { ExportQueue, ExportToasts } from "./components/ExportQueue";
 import PairScreen from "./phone/PairScreen";
@@ -83,13 +86,54 @@ function useAccountsAttention(path: string): number {
   return count;
 }
 
+/** How many planned posts need the user (an OK, a failure, a TikTok post to do): a dot on Plan. In the browser
+ * version, a new one also shows a browser notification when that's allowed (the desktop app shows its own). */
+function usePlanAttention(path: string): number {
+  const [count, setCount] = useState(0);
+  const last = useRef<number | null>(null);
+  useEffect(() => {
+    let alive = true;
+    const check = () =>
+      api
+        .planAttention()
+        .then(async (a) => {
+          if (!alive) return;
+          const before = last.current;
+          last.current = a.needs_you;
+          setCount(a.needs_you);
+          if (before === null || a.needs_you <= before || !document.hidden || onPhone()) return;
+          if (!("Notification" in window) || Notification.permission !== "granted" || (await desktopInfo())) return;
+          const s = await api.settings().catch(() => null);
+          if (s?.notify_when_done) {
+            const n = new Notification("A planned post needs you", { body: "Approve it, change it or skip it. It won't go out without your OK." });
+            n.onclick = () => {
+              window.focus();
+              navigate("/plan");
+            };
+          }
+        })
+        .catch(() => undefined);
+    void check();
+    const timer = setInterval(check, 60_000);
+    window.addEventListener("clipmaker:plan-changed", check);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      window.removeEventListener("clipmaker:plan-changed", check);
+    };
+  }, [path]);
+  return count;
+}
+
 function TopBar({ path, onSignOut }: { path: string; onSignOut: () => void }) {
   const phone = onPhone();
   const attention = useAccountsAttention(path);
+  const planAttention = usePlanAttention(path);
   // On a narrow window, Accounts and Settings shrink to their icons so the bar still fits.
   const links: { href: string; label: string; active: boolean; dot: boolean; icon?: LucideIcon }[] = [
     { href: "/", label: "New", active: path === "/", dot: false },
     { href: "/library", label: "Library", active: path.startsWith("/library") || path.startsWith("/project"), dot: false },
+    { href: "/plan", label: "Plan", active: path.startsWith("/plan") || path.startsWith("/approve"), dot: planAttention > 0, icon: CalendarDays },
     ...(phone
       ? []
       : [
@@ -140,6 +184,8 @@ function Routes({ path }: { path: string }) {
   let m: RegExpMatchArray | null;
   if (path === "/") return <Home />;
   if (path === "/library") return <Library />;
+  if (path === "/plan") return <PlanScreen />;
+  if ((m = path.match(/^\/approve\/(\d+)$/))) return <ApproveScreen key={m[1]} postId={Number(m[1])} />;
   if (path.startsWith("/settings") && onPhone())
     return (
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">

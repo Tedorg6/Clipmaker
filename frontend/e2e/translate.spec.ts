@@ -102,7 +102,7 @@ test("a second caption language: typed, edited, on the preview, moved, hidden, i
 
   // On a phone the panel fits.
   await page.setViewportSize({ width: 390, height: 844 });
-  await expectFitsWidth(page);
+  await expectFitsWidth(page, "The editor on a phone");
   expect(errors).toEqual([]);
 });
 

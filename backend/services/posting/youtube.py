@@ -10,7 +10,9 @@
   reads the answer back and says "uploaded as private" when that happens.
 - Comments can't be switched off through the API, and Shorts covers chosen through thumbnails.set don't always show
   in the Shorts feed: the Post panel says so.
-- A planned post uses status.publishAt with privacyStatus private: YouTube publishes it by itself (milestone 7).
+- A planned public post, once approved, can be uploaded early with status.publishAt and privacyStatus private:
+  YouTube publishes it by itself at that time (backend/services/plan decides when). ClipMaker's upload permission
+  can't change or delete the video afterwards, so the plan says to use YouTube Studio for that.
 """
 
 from __future__ import annotations
@@ -53,7 +55,7 @@ def watch_url(video_id: str) -> str:
     return f"https://www.youtube.com/shorts/{video_id}"
 
 
-def _outcome(item: dict, asked: str) -> Outcome:
+def _outcome(item: dict, asked: str, publish_at: Optional[float] = None) -> Outcome:
     vid = str(item.get("id") or "")
     status = item.get("status") or {}
     got = status.get("privacyStatus") or asked
@@ -62,8 +64,9 @@ def _outcome(item: dict, asked: str) -> Outcome:
         reason = status.get("rejectionReason") or status.get("failureReason") or ""
         return Outcome("posted", remote, watch_url(vid), f"YouTube took the upload but then {'rejected' if status.get('uploadStatus') == 'rejected' else 'failed'} it"
                        + (f" ({reason})." if reason else ".") + " Look at it in YouTube Studio.")
-    if status.get("publishAt") and got == "private":
-        return Outcome("scheduled", remote, watch_url(vid), "YouTube will publish it at the planned time.")
+    if got == "private" and (status.get("publishAt") or (publish_at and time.time() < publish_at + 600)):
+        return Outcome("scheduled", remote, watch_url(vid), "With YouTube: it publishes it by itself at the planned "
+                       "time, even if your computer is off.")
     # What was asked for is "posted" (unlisted and private too); uploaded_private means YouTube made it more
     # private than that, as it does for uploads from Google projects it hasn't audited.
     closed = {"public": 0, "unlisted": 1, "private": 2}
@@ -103,7 +106,7 @@ class YouTubePublisher(Publisher):
         privacy = o.get("privacy") if o.get("privacy") in ("public", "unlisted", "private") else "public"
         status = {"privacyStatus": privacy, "selfDeclaredMadeForKids": bool(d.get("made_for_kids")),
                   "containsSyntheticMedia": bool(d.get("synthetic")), "embeddable": True}
-        if o.get("publish_at"):
+        if o.get("publish_at") and privacy == "public":  # publishAt makes it public, so only when public was asked
             status["privacyStatus"] = "private"
             status["publishAt"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(o["publish_at"])))
         return {"snippet": {"title": job.title, "description": job.caption, "categoryId": CATEGORY},
@@ -202,7 +205,8 @@ class YouTubePublisher(Publisher):
         if not vid:
             raise Unclear("YouTube finished the upload but didn't say which video it made.")
         job.save_remote({"stage": "uploaded", "video_id": vid})
-        out = _outcome(item, body["status"]["privacyStatus"] if not job.options.get("publish_at") else "private")
+        at = float(job.options["publish_at"]) if "publishAt" in body["status"] else None
+        out = _outcome(item, "public" if at else body["status"]["privacyStatus"], at)
         notes = [out.message]
         if job.cover is not None and job.cover.exists():
             notes.append(self._cover(token, vid, job.cover))
@@ -241,12 +245,14 @@ class YouTubePublisher(Publisher):
         auth = {"Authorization": f"Bearer {token}"}
         remote = post.get("remote") or {}
         asked = ((post.get("sent") or {}).get("options") or {}).get("privacy") or "public"
+        at = ((post.get("sent") or {}).get("options") or {}).get("publish_at")
+        at = float(at) if at and asked == "public" else None
         try:
             if remote.get("video_id"):
                 data = json_of(send("GET", VIDEOS, params={"part": "status", "id": remote["video_id"]}, headers=auth), "YouTube", _bad)
                 items = data.get("items") or []
                 if items:
-                    return _outcome(items[0], asked)
+                    return _outcome(items[0], asked, at)
                 return Outcome("posted", remote, watch_url(remote["video_id"]),
                                "YouTube made this video, but it isn't there any more (it may have been deleted).")
             ch = json_of(send("GET", CHANNELS, params={"part": "contentDetails", "mine": "true"}, headers=auth), "YouTube", _bad)
@@ -269,7 +275,7 @@ class YouTubePublisher(Publisher):
             if sn.get("title", "").strip() == title and when is not None and when >= since:
                 vid = str((sn.get("resourceId") or {}).get("videoId") or "")
                 privacy = (it.get("status") or {}).get("privacyStatus") or asked
-                return _outcome({"id": vid, "status": {"privacyStatus": privacy}}, asked)
+                return _outcome({"id": vid, "status": {"privacyStatus": privacy}}, asked, at)
         if time.time() - (post.get("started_at") or 0) < LOOK_BACK:
             return None
         raise NotPosted("ClipMaker looked in your channel's uploads and this video isn't there, so it wasn't posted.")

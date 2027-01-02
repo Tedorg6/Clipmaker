@@ -80,18 +80,25 @@ export async function expectAccessible(page: Page, where: string): Promise<void>
   expect(problems).toEqual([]);
 }
 
-/** Nothing on the page is wider than the screen (no sideways scrolling on a phone). */
+/** Nothing on the page is wider than the screen (no sideways scrolling on a phone). Measured again for up to 3 s,
+ * so a window that was just made narrower has time to switch to its narrow layout. */
 export async function expectFitsWidth(page: Page, where: string): Promise<void> {
   const screen = page.viewportSize()!.width;
-  const { width, culprits } = await page.evaluate((w) => {
-    // The innermost elements that stick out, so a failure says what to fix.
-    const out = [...document.querySelectorAll("body *")]
-      .filter((el) => el.getBoundingClientRect().right > w + 0.5 && ![...el.children].some((c) => c.getBoundingClientRect().right > w + 0.5))
-      .slice(0, 3)
-      .map((el) => `<${el.tagName.toLowerCase()}> "${(el.textContent || "").trim().slice(0, 40)}" ends at ${Math.round(el.getBoundingClientRect().right)}px`);
-    return { width: document.documentElement.scrollWidth, culprits: out };
-  }, screen);
-  expect(width, `${where} is wider than the screen: ${culprits.join("; ")}`).toBeLessThanOrEqual(screen);
+  const measure = () =>
+    page.evaluate((w) => {
+      // The innermost elements that stick out, so a failure says what to fix.
+      const out = [...document.querySelectorAll("body *")]
+        .filter((el) => el.getBoundingClientRect().right > w + 0.5 && ![...el.children].some((c) => c.getBoundingClientRect().right > w + 0.5))
+        .slice(0, 3)
+        .map((el) => `<${el.tagName.toLowerCase()}> "${(el.textContent || "").trim().slice(0, 40)}" ends at ${Math.round(el.getBoundingClientRect().right)}px`);
+      return { width: document.documentElement.scrollWidth, culprits: out };
+    }, screen);
+  let last = await measure();
+  for (let i = 0; i < 15 && last.width > screen; i++) {
+    await page.waitForTimeout(200);
+    last = await measure();
+  }
+  expect(last.width, `${where} is wider than the screen: ${last.culprits.join("; ")}`).toBeLessThanOrEqual(screen);
 }
 
 /** Export the clip open in the editor through the export panel, and wait until it lands ("Exported"). */

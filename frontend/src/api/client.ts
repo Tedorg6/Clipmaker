@@ -103,6 +103,19 @@ export type PostOptionsIn = S["PostOptionsIn"];
 export type PostFix = S["FixIn"]["fix"];
 export type PackOut = S["PackOut"];
 export type Rights = ProjectDetail["rights"];
+export type PlanOut = S["PlanOut"];
+export type PlanCard = S["PlanCardOut"];
+export type PlanDay = S["DayOut"];
+export type PlanSuggestion = S["SuggestionOut"];
+export type PlanPlatform = S["PlanPlatformOut"];
+export type ReadyClip = S["ReadyClipOut"];
+export type PlanRulesOut = S["RulesOut"];
+export type PlanRules = S["RulesPlatformOut"];
+export type PlanRulesIn = S["RulesIn"];
+export type PlanResult = S["PlanResultOut"];
+export type ApprovalOut = S["ApprovalOut"];
+export type ExportPlannedOut = S["ExportPlannedOut"];
+export type NextSlotOut = S["NextSlotOut"];
 
 export class ApiError extends Error {
   friendly: FriendlyError;
@@ -290,6 +303,23 @@ export const api = {
   notThere: (postId: number) => request<PanelOut>("POST", `/api/posts/${postId}/not-there`),
   checkPostNow: (postId: number) => request<PanelOut>("POST", `/api/posts/${postId}/check-now`),
   makePack: (postId: number) => request<PackOut>("POST", `/api/posts/${postId}/pack`),
+  // The plan (brief section 9). Times go as the local day and "HH:MM" in the plan's time zone.
+  plan: (view: "week" | "month", start?: string) =>
+    request<PlanOut>("GET", `/api/plan?view=${view}${start ? `&start=${encodeURIComponent(start)}` : ""}`),
+  planAttention: () => request<S["AttentionOut"]>("GET", "/api/plan/attention"),
+  planReady: (p: PlatformId) => request<S["ReadyOut"]>("GET", `/api/plan/ready?platform=${p}`),
+  planNext: (p: PlatformId) => request<NextSlotOut>("GET", `/api/plan/next?platform=${p}`),
+  planRules: () => request<PlanRulesOut>("GET", "/api/plan/rules"),
+  savePlanRules: (p: PlatformId, body: PlanRulesIn) => request<PlanRulesOut>("PUT", `/api/plan/rules/${p}`, body),
+  setPlanZone: (zone: string, clock_12h: boolean) => request<PlanRulesOut>("PUT", "/api/plan/zone", { zone, clock_12h }),
+  addToPlan: (clip_id: number, platform: PlatformId, day?: string, time?: string) =>
+    request<PlanResult>("POST", "/api/plan", { clip_id, platform, day: day ?? null, time: time ?? null }),
+  movePlanned: (postId: number, day: string, time?: string) => request<PlanResult>("PUT", `/api/posts/${postId}/plan`, { day, time: time ?? null }),
+  unplan: (postId: number) => request<PlanResult>("DELETE", `/api/posts/${postId}/plan`),
+  approvePost: (postId: number) => request<PlanResult>("POST", `/api/posts/${postId}/approve`),
+  skipPost: (postId: number) => request<PlanResult>("POST", `/api/posts/${postId}/skip`),
+  approval: (postId: number) => request<ApprovalOut>("GET", `/api/posts/${postId}/approval`),
+  exportPlanned: (start: string, days: number) => request<ExportPlannedOut>("POST", "/api/plan/export", { start, days }),
   youtubePlaylists: () => request<S["PlaylistOut"][]>("GET", "/api/youtube/playlists"),
   setRights: (projectId: number, rights: Rights) => request<ProjectDetail>("PATCH", `/api/projects/${projectId}`, { rights }),
   teaser: (id: number, document: S["TimelineDoc"]) => request<S["TeaserOut"]>("POST", `/api/clips/${id}/teaser`, { document }),

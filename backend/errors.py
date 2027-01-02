@@ -197,6 +197,16 @@ CATALOGUE: dict[str, tuple[str, str, str, str]] = {
         "the same thing twice.",
         "none", "",
     ),
+    "plan_rule": (
+        "That time doesn't fit the rules.",
+        "Pick another time, or change the platform's rules on the Plan page.",
+        "none", "",
+    ),
+    "rights_needed": (
+        "Say who owns this video first.",
+        "ClipMaker only posts from the plan when the video is marked as yours or licensed to you, on the video's page.",
+        "none", "",
+    ),
     "cancelled": (
         "Stopped.",
         "You cancelled this. Everything finished so far is kept, so carrying on picks up where it stopped.",

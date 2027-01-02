@@ -914,7 +914,63 @@ See `desktop/README.md` for the architecture, the build and the tests. What to k
   before each platform). The test suite never runs it. Fake platform modes for the tests are in
   `tests/fake_platforms.py` (`fail`: yt_refuse_start, yt_drop_middle, yt_drop_last, yt_drop_last_quiet,
   yt_error_last, ig_drop_publish, fb_drop_finish; `yt_force_private`).
-- "Add to plan" and "Export all planned" come with the Plan (milestone 7); no button for them before that.
+- "Add to plan" (Post panel) and "Export all planned" (Plan screen) are described under Plan below.
+
+### Plan (brief sections 9, 10.1 and 15, milestone 7)
+
+- `backend/services/plan/`: `slots.py` (time maths, pure: local day/time to UTC, quiet hours, gaps, free slots),
+  `rules.py` (`plan_rules` table, time zone, suggested times), `clock.py` (`now()`, the test clock), `__init__.py`
+  (plan, move, unplan, approve, skip, the scheduler `tick`, export all planned). API `backend/api/plan.py`, screens
+  `frontend/src/screens/Plan.tsx` (`/plan`) and `Approve.tsx` (`/approve/{post id}`), shared bits in
+  `frontend/src/components/PlanParts.tsx`.
+- **A planned post is a `posts` row** in state `planned` (migration 12 adds `planned_at` UTC seconds, `plan_tz`,
+  `approved_at`, `asked_at`, `plan_note`). `planned` is a live state, so the partial UNIQUE indexes stop a clip being
+  planned twice for one platform and stop a planned clip being posted now as well. `skipped` means the user said
+  no; it blocks nothing and the clip can be planned again. Planned posts stay editable in the Post panel.
+- **Time zone**: the page sends the browser's IANA zone (`PUT /api/plan/zone`, never from a phone); stored in the
+  `time_zone` setting with `plan_tz` on each post. Times are stored in UTC, so changing the zone keeps the moment.
+  A time that doesn't exist (clocks go forward) becomes the same moment one jump later and the page says so; a
+  repeated hour takes the first one. `tzdata` is a dependency (Windows has no zone database) and is bundled in
+  `desktop/backend.spec`.
+- **Rules per platform**: posts a day (default 1; at most 10 and always at least one below the platform's own
+  limit in `platforms.json`), minimum gap (default 3 h), quiet hours (default 23:00 to 08:00, can be off), days off
+  (never all seven). Posts that count: planned, in flight and out there on that platform; an in-flight post with no
+  time yet counts as now. A refused time returns 409 `plan_rule` with the reason in words.
+- **Suggested times** until milestone 9 learns real ones: YouTube 12:00/18:00, Instagram 11:00/19:00, Facebook
+  13:00/20:00, TikTok 19:00/21:00, labelled on screen as "a common time to start with, not something ClipMaker
+  measured". Free suggestions only (respecting every rule).
+- **Rights**: a planned post needs the project marked Mine or Licensed before it can be approved (pre-flight
+  `rights` fails instead of warning for planned posts, except TikTok, which the user posts themselves). Safer
+  reading: anything that goes out without the user pressing Post now needs the rights flag, not only Autopilot.
+- **Ask first** (the only mode until Autopilot): about 30 min before (`ASK_BEFORE`), once (`asked_at`), a
+  notification "Post to X at 1:00 pm?" whose link is `/approve/{id}`; that page has Approve / Edit (the Post panel) /
+  Skip. Safer reading of "Approve / Edit / Skip" in the notification: system notifications on Windows and Linux
+  can't reliably carry action buttons, so the notification opens the approval page instead. The browser version
+  shows a dot on Plan and a browser notification (only when the page is hidden, permission is granted and
+  "Tell me when it's done" is on). No answer: the post waits, past its time too, and never goes out without an OK.
+  Approving needs no failing check. Moving it or editing it in the Post panel keeps the approval (the user made
+  that change); every check runs again at its time, and a failing one fails the post with the reason.
+- **Scheduler** (`plan.tick`, in the posting worker lane, every 15 s; 2 s under the test clock): `_ask`, `_remind`
+  (TikTok: a notification at its time, the user posts it), `_hand_over`, `_due`. One publish at a time per platform
+  because the posting lane is one thread. `_due` sends posts up to 2 h late first (`CATCH_UP`), then moves later ones
+  to the next free slot with a note and a notification, one at a time, so a laptop waking up never bursts. An
+  automatic move clears the approval (safer: the user approved a time, not any time). At its time a post whose
+  file isn't made yet waits up to 20 min, then fails with the reason.
+- **Hand-over to the platform's own scheduling**: an approved YouTube post set to Public (publishAt, private until
+  then) at least 20 min ahead, or a Facebook post 30 min to 29 days ahead (`video_state=SCHEDULED`), is uploaded
+  early and becomes `scheduled`; ClipMaker checks it at its time + 5 min. After hand-over the time and text are
+  changed in YouTube Studio or Meta Business Suite (the page says so); ClipMaker doesn't edit it there. Unlisted or
+  private YouTube, Instagram (no scheduling for apps) and anything not approved in time go out from ClipMaker at
+  their time, so ClipMaker needs to be running (the Post panel says which, `at_its_time`).
+- **Export all planned** (`POST /api/plan/export`): one export pack per planned post in the chosen week, in the
+  same place as other packs.
+- **Test clock**: `CLIPMAKER_TEST_CLOCK=1` (set by `tests/e2e_serve.py` only; the server logs a warning) makes
+  `clock.now()` add `{"offset": seconds}` from `{DATA_DIR}/test-clock.json`. Never set in the app.
+- Tests: `tests/test_plan.py` (time maths and DST, rules, limits, zone change, Ask first, rights, catch-up, no
+  burst, hand-over, Facebook scheduled, crash never resent, export, phone allow-list) and
+  `frontend/e2e/plan.spec.ts` (drag from Ready, move, the keyboard dialog, rules, month view, approving from the
+  notification link, then the post going out once on the fake Facebook). The phone gets Plan, approve and skip
+  (allow-list in `backend/services/phone.py`), not rules, moves or the zone.
 
 ### Platform rules, checked 2027-01-01 (re-check before relying on them)
 

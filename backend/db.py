@@ -332,6 +332,35 @@ MIGRATIONS: list[str] = [
     CREATE UNIQUE INDEX posts_live_file ON posts(platform, file_hash) WHERE state IN
         ('queued','publishing','processing','unknown','posted','uploaded_private','scheduled','sent_to_drafts','posted_manual');
     """,
+    # 12: the plan (brief section 9). A planned post is a post in the state 'planned' with its time (UTC seconds)
+    # and the time zone it was planned in; 'skipped' is one the user said no to. Planned posts count for duplicate
+    # protection too, so a clip can't be planned twice for the same platform. plan_rules keeps each platform's
+    # rules (and, from milestone 11, its Autopilot level).
+    """
+    ALTER TABLE posts ADD COLUMN planned_at REAL;   -- UTC seconds, NULL when it isn't on the plan
+    ALTER TABLE posts ADD COLUMN plan_tz TEXT;      -- IANA time zone name it was planned in
+    ALTER TABLE posts ADD COLUMN approved_at REAL;  -- when the user said yes to posting it at planned_at
+    ALTER TABLE posts ADD COLUMN asked_at REAL;     -- when ClipMaker asked (or, for TikTok, reminded)
+    ALTER TABLE posts ADD COLUMN plan_note TEXT;    -- why ClipMaker moved it, in plain words
+    CREATE INDEX posts_by_plan ON posts(planned_at);
+    DROP INDEX posts_live_clip;
+    DROP INDEX posts_live_file;
+    CREATE UNIQUE INDEX posts_live_clip ON posts(clip_id, platform) WHERE state IN
+        ('planned','queued','publishing','processing','unknown','posted','uploaded_private','scheduled','sent_to_drafts','posted_manual');
+    CREATE UNIQUE INDEX posts_live_file ON posts(platform, file_hash) WHERE state IN
+        ('planned','queued','publishing','processing','unknown','posted','uploaded_private','scheduled','sent_to_drafts','posted_manual');
+    CREATE TABLE plan_rules (
+        platform TEXT PRIMARY KEY,
+        posts_per_day INTEGER NOT NULL DEFAULT 1,
+        gap_minutes INTEGER NOT NULL DEFAULT 180,
+        quiet_start TEXT DEFAULT '23:00',        -- NULL with quiet_end NULL: no quiet hours
+        quiet_end TEXT DEFAULT '08:00',
+        days_off TEXT NOT NULL DEFAULT '[]',     -- JSON list of weekdays, 0 = Monday
+        level TEXT NOT NULL DEFAULT 'ask',       -- Autopilot level (milestone 11), 'ask' = Ask first
+        threshold REAL,                          -- Full autopilot's score threshold (milestone 11)
+        updated_at REAL NOT NULL
+    );
+    """,
 ]
 
 # Before these migrations run on an existing database, a copy is kept next to it under this name.

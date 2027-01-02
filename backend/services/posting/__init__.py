@@ -34,6 +34,7 @@ log = logging.getLogger(__name__)
 MANUAL = {"tiktok": "https://www.tiktok.com/tiktokstudio/upload"}
 UPLOADS_COVER = {"youtube"}
 CHECK_FIRST = 20.0  # seconds before an unclear post is first checked
+SCHEDULED_LOOK = 300.0  # how long after a platform-scheduled time ClipMaker first checks that it went out
 GIVE_UP_AFTER = 24 * 3600.0  # after this the panel asks you to look yourself
 
 
@@ -233,7 +234,8 @@ def run_checks(post_id: int) -> dict:
             doc, _v, _t = timeline.load(conn, clip["id"])
             out += preflight.edit_checks(doc)
         out += preflight.text_checks(pid, preflight.text_of(conn, post["clip_id"], pid) if post["clip_id"] else None)
-        out.append(preflight.rights_check(project["rights"] if project else "unset"))
+        out.append(preflight.rights_check(project["rights"] if project else "unset",
+                                          required=post["state"] == "planned" and pid not in MANUAL))
         dup = preflight.duplicates(conn, post, post.get("file_hash"), post.get("frame_hash"), post.get("words") or "")
         out.append(dup or preflight.Check("duplicate", "Not posted before", "ok", f"Not on {name} yet."))
         out.append(preflight.disclosure_check(pid, post["options"]))
@@ -384,7 +386,15 @@ def cover_state(conn, post: dict) -> dict:
 
 def post_now(post_id: int) -> dict:
     """Check everything again and hand the post to the worker. Nothing is sent from here."""
-    result = run_checks(post_id)
+    return queue(post_id)
+
+
+def queue(post_id: int, *, publish_at: Optional[float] = None, from_states: tuple[str, ...] = store.EDITABLE,
+          result: Optional[dict] = None) -> dict:
+    """Post now, or the plan's scheduler at a post's time: run the checks again, save exactly what will be sent and
+    move the post to `queued` for the worker. With `publish_at` the platform is asked to publish it by itself at
+    that time (YouTube publishAt, Facebook's scheduled publishing)."""
+    result = result or run_checks(post_id)
     with db.db() as conn:
         post = store.get(conn, post_id)
         pid = post["platform"]
@@ -393,9 +403,10 @@ def post_now(post_id: int) -> dict:
         r = route(pid)
         if r["how"] == "off":
             raise PostError("account_setup", r["words"], 409)
-        if post["state"] not in store.EDITABLE:
-            raise PostError("already_posted" if post["state"] in store.BLOCKING else "conflict",
-                            "This post has already been sent.")
+        if post["state"] not in from_states:
+            if post["state"] in store.OUT_THERE + store.IN_FLIGHT:
+                raise PostError("already_posted", "This post has already been sent.")
+            raise PostError("conflict", "This post isn't waiting to be sent.")
         if not result["ready"]:
             raise PostError("post_blocked", "Some checks need attention first.", 409, result["checks"])
         # Only YouTube takes a cover picture; Instagram takes a frame of the video (cover_at), Facebook its own.
@@ -403,10 +414,13 @@ def post_now(post_id: int) -> dict:
         if cover["status"] == "making":
             raise PostError("post_blocked", "The cover picture is still being made. Try again in a moment.", 409, result["checks"])
         text = preflight.text_of(conn, post["clip_id"], pid)
-        sent = {"title": text.title, "caption": text.caption, "options": post["options"], "file": post["file_path"],
+        options = dict(post["options"])
+        if publish_at is not None:
+            options["publish_at"] = float(publish_at)
+        sent = {"title": text.title, "caption": text.caption, "options": options, "file": post["file_path"],
                 "file_hash": post["file_hash"], "cover": cover["path"]}
         try:
-            moved = store.move(conn, post_id, "queued", store.EDITABLE, sent=sent, message="Waiting to be sent…",
+            moved = store.move(conn, post_id, "queued", from_states, sent=sent, message="Waiting to be sent…",
                                error=None, next_check_at=None)
         except sqlite3.IntegrityError:
             raise PostError("already_posted", "This clip, or the same video, is already out there (or on its way) on "
@@ -445,7 +459,12 @@ def mark_manual(post_id: int, url: Optional[str]) -> dict:
             raise PostError("already_posted", "This clip is already marked as posted there.") from None
         if not ok:
             raise PostError("conflict", "This post has already been sent.")
-        return store.get(conn, post_id)
+        out = store.get(conn, post_id)
+    if out.get("clip_id"):
+        from backend.services import learning
+
+        learning.record_safely(out["clip_id"], "posted")
+    return out
 
 
 def not_there(post_id: int) -> dict:
@@ -505,6 +524,7 @@ def send_one(post: dict) -> None:
         with db.db() as conn:
             store.move(conn, post["id"], "failed", ("publishing",), message=exc.message,
                        error={"code": exc.code, "reconnect": exc.reconnect})
+        _tell(post, "failed", f"Couldn't post to {platforms.name(pid)}", exc.message)
         if exc.reconnect:
             from backend.services.accounts import core
 
@@ -541,10 +561,54 @@ def _finish(post_id: int, out: Outcome, allowed: tuple[str, ...]) -> None:
         fields = {"remote": remote, "remote_url": out.url, "message": out.message}
         if out.state == "processing":
             fields["next_check_at"] = db.now() + 60
+        elif out.state == "scheduled":
+            # The platform publishes it by itself; ClipMaker looks a few minutes after the time to confirm.
+            at = float(((post.get("sent") or {}).get("options") or {}).get("publish_at") or db.now())
+            fields["next_check_at"] = max(at, db.now()) + SCHEDULED_LOOK
         else:
             fields["posted_at"] = db.now()
             fields["next_check_at"] = None
-        store.move(conn, post_id, out.state, allowed, **fields)
+        moved = store.move(conn, post_id, out.state, allowed, **fields)
+    if moved and out.state in store.OUT_THERE and out.state != "scheduled":
+        _tell(post, "posted", f"Posted to {platforms.name(post['platform'])}", out.message)
+        if post.get("clip_id"):
+            from backend.services import learning
+
+            learning.record_safely(post["clip_id"], "posted")
+
+
+def _tell(post: dict, kind: str, title: str, body: str) -> None:
+    """A desktop notification about a post, opening its tab of the Post panel."""
+    from backend.services import notify
+
+    clip = f"{notify.quote(((post.get('sent') or {}).get('title')) or 'Your clip')}: " if post.get("sent") else ""
+    link = f"/clip/{post['clip_id']}/post/{post['platform']}" if post.get("clip_id") else "/plan"
+    notify.add(kind, title, (clip + body)[:500], link)
+
+
+def check_scheduled(post: dict) -> None:
+    """A post the platform was to publish by itself: confirm it went out. It never goes back to failed (it is with
+    the platform, so posting it again could make a second copy); after a day ClipMaker stops asking and says where
+    to look."""
+    pid = post["platform"]
+    try:
+        out = publishers()[pid].check(post)
+    except NotPosted:
+        out = None
+    except Exception:
+        log.exception("checking scheduled post %s failed", post["id"])
+        out = None
+    if out is not None and out.state in store.OUT_THERE and out.state != "scheduled":
+        _finish(post["id"], out, ("scheduled",))
+        return
+    at = float(((post.get("sent") or {}).get("options") or {}).get("publish_at") or post["updated_at"])
+    with db.db() as conn:
+        if db.now() - at > GIVE_UP_AFTER:
+            store.update(conn, post["id"], next_check_at=None,
+                         message=f"{platforms.name(pid)} hasn't confirmed that it published this at its time. Look on "
+                                 f"{platforms.name(pid)}; ClipMaker won't send it again.")
+        else:
+            store.update(conn, post["id"], next_check_at=db.now() + 600)
 
 
 def check_one(post: dict) -> None:
@@ -586,13 +650,19 @@ def lane(stop_event) -> None:
     moved = store.interrupted()
     if moved:
         log.info("%s post(s) were being sent when ClipMaker stopped; they'll be checked first", moved)
-    next_check = 0.0
+    from backend.services import plan
+    from backend.services.plan import clock as plan_clock
+
+    next_check = next_plan = 0.0
     while not stop_event.is_set():
         try:
             if time.monotonic() >= next_check:
                 next_check = time.monotonic() + 5
                 for post in store.due_checks(db.now()):
-                    check_one(post)
+                    (check_scheduled if post["state"] == "scheduled" else check_one)(post)
+            if time.monotonic() >= next_plan:
+                next_plan = time.monotonic() + plan_clock.TICK
+                plan.tick(plan_clock.now())
             post = store.claim_queued()
             if post is None:
                 stop_event.wait(0.5)

@@ -533,7 +533,8 @@ def yt_upload_put(h, path, q, f):
     with STATE.lock:
         sess["video"] = v
         STATE.yt_videos.append(v)
-        STATE.published.append(("youtube", v["id"]))
+        if not v["publish_at"]:  # a scheduled one goes out at its time (control: publish_scheduled)
+            STATE.published.append(("youtube", v["id"]))
     if _take_fail("yt_drop_last"):  # it went out, but the answer never arrives
         h._drop()
         return
@@ -692,13 +693,20 @@ def _fb_post(h, path, q, f):
         return
     if f.get("upload_phase") == "finish":
         v = STATE.fb_videos.get(f.get("video_id", ""))
-        if v is None or not v["uploaded"] or f.get("video_state") != "PUBLISHED":
+        state = f.get("video_state")
+        if v is None or not v["uploaded"] or state not in ("PUBLISHED", "SCHEDULED"):
             h._json(400, {"error": {"message": "The video wasn't uploaded", "code": 100}})
             return
+        if state == "SCHEDULED" and not (f.get("scheduled_publish_time") or "").isdigit():
+            h._json(400, {"error": {"message": "scheduled_publish_time is required", "code": 100}})
+            return
         with STATE.lock:
-            v["phase"] = "complete"
             v["description"] = f.get("description", "")
-            STATE.published.append(("facebook", f["video_id"]))
+            if state == "SCHEDULED":  # published later, by the test (control: publish_scheduled)
+                v["scheduled"] = int(f["scheduled_publish_time"])
+            else:
+                v["phase"] = "complete"
+                STATE.published.append(("facebook", f["video_id"]))
         if _take_fail("fb_drop_finish"):
             h._drop()
             return
@@ -734,11 +742,26 @@ def fb_rupload(h, path, q, f):
 
 # --- control (tests only) ------------------------------------------------------------------------------------------
 
+def publish_scheduled() -> None:
+    """What YouTube and Facebook do at a scheduled time: publish the video. (Call with STATE.lock held, or from a
+    test that isn't running requests at the same time.)"""
+    for v in STATE.yt_videos:
+        if v.get("publish_at"):
+            v["privacy"] = "public"
+            v["publish_at"] = None
+            STATE.published.append(("youtube", v["id"]))
+    for vid, v in STATE.fb_videos.items():
+        if v.get("scheduled") and v["phase"] != "complete":
+            v["phase"] = "complete"
+            STATE.published.append(("facebook", vid))
+
 def control(h, path, q, f):
     with STATE.lock:
         for key, value in f.items():
             if key == "reset":
                 STATE.reset()
+            elif key == "publish_scheduled":  # the platforms' own scheduled publishing, done now
+                publish_scheduled()
             elif key == "revoke_all":
                 STATE.refresh.clear()
                 STATE.access.clear()

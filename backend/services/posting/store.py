@@ -14,6 +14,9 @@ A post is one clip going to one platform. Its life:
                  inbox; posted by hand with the manual post helper)
     failed       the platform confirmed nothing was posted (or it was never sent): Retry is safe
     cancelled    stopped before anything was sent
+    planned      on the plan with a time (milestone 7); nothing has been sent. The scheduler queues it at its time
+                 once it is approved (see backend/services/plan)
+    skipped      taken off the plan by the user saying no; kept to show on the calendar
 """
 
 from __future__ import annotations
@@ -25,10 +28,10 @@ from backend import db
 
 OUT_THERE = ("posted", "uploaded_private", "scheduled", "sent_to_drafts", "posted_manual")
 IN_FLIGHT = ("queued", "publishing", "processing", "unknown")
-# A clip can't be sent to a platform again while one of these exists for it (duplicate protection).
-BLOCKING = OUT_THERE + IN_FLIGHT
-EDITABLE = ("draft", "failed")
-STATES = ("draft", "cancelled") + IN_FLIGHT + OUT_THERE + ("failed",)
+# A clip can't be sent to (or planned for) a platform again while one of these exists for it (duplicate protection).
+BLOCKING = OUT_THERE + IN_FLIGHT + ("planned",)
+EDITABLE = ("draft", "failed", "planned")
+STATES = ("draft", "cancelled", "planned", "skipped") + IN_FLIGHT + OUT_THERE + ("failed",)
 
 JSON_FIELDS = ("options", "sent", "checks", "remote", "error")
 
@@ -62,10 +65,10 @@ def get(conn, post_id: int) -> Optional[dict]:
 
 
 def latest(conn, clip_id: int, platform: str) -> Optional[dict]:
-    """The clip's newest post to this platform that wasn't cancelled."""
+    """The clip's newest post to this platform that wasn't cancelled or skipped."""
     return _out(conn.execute(
-        "SELECT * FROM posts WHERE clip_id=? AND platform=? AND state != 'cancelled' ORDER BY id DESC LIMIT 1",
-        (clip_id, platform)).fetchone())
+        "SELECT * FROM posts WHERE clip_id=? AND platform=? AND state NOT IN ('cancelled','skipped')"
+        " ORDER BY id DESC LIMIT 1", (clip_id, platform)).fetchone())
 
 
 def for_clip(conn, clip_id: int) -> list[dict]:
@@ -109,11 +112,12 @@ def claim_queued() -> Optional[dict]:
 
 
 def due_checks(now: float) -> list[dict]:
-    """Unclear posts whose platform should be asked again."""
+    """Unclear posts whose platform should be asked again, and posts the platform was to publish by itself
+    (`scheduled`) once their time has passed."""
     with db.db() as conn:
         return [_out(r) for r in conn.execute(
-            "SELECT * FROM posts WHERE state IN ('unknown','processing') AND COALESCE(next_check_at, 0) <= ?"
-            " ORDER BY id", (now,))]
+            "SELECT * FROM posts WHERE (state IN ('unknown','processing') AND COALESCE(next_check_at, 0) <= ?)"
+            " OR (state='scheduled' AND next_check_at IS NOT NULL AND next_check_at <= ?) ORDER BY id", (now, now))]
 
 
 def interrupted() -> int:

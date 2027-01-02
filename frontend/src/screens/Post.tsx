@@ -2,8 +2,8 @@
 // disclosure questions, pre-flight with Fix buttons, Post now (or TikTok's manual post helper) and the export pack.
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowLeft, Check, CircleAlert, Clock, Copy, Download, ExternalLink, Info, Loader2, PackageOpen, RefreshCw, Send, Square,
-  Wrench,
+  AlertTriangle, ArrowLeft, CalendarDays, CalendarPlus, Check, CircleAlert, Clock, Copy, Download, ExternalLink, Info, Loader2, PackageOpen, RefreshCw,
+  Send, SkipForward, Square, ThumbsUp, Wrench,
 } from "lucide-react";
 import {
   api, ApiError, toFriendly, type ClipOut, type FriendlyError, type PackOut, type PanelOut, type PlatformId, type PostCheck, type PostOptionsIn,
@@ -13,6 +13,7 @@ import { PostTextPanel } from "../components/PostText";
 import { RIGHTS_WORDS } from "../components/Rights";
 import { AnchorButton, Button, Dialog, EmptyState, ErrorPanel, Field, Input, LinkButton, Notice, ProgressBar, Segmented, Select, Slider, Spinner, Tabs, TabPanel, Toggle, toast } from "../ui";
 import { formatDate } from "../format";
+import { PlanTimeDialog, refusal } from "../components/PlanParts";
 
 const PLATFORMS: { id: PlatformId; label: string }[] = [
   { id: "youtube", label: "YouTube" },
@@ -38,6 +39,8 @@ const STATE_WORDS: Record<PostOut["state"], string> = {
   posted_manual: "Posted by you",
   failed: "Not posted",
   cancelled: "Not posted",
+  planned: "Planned",
+  skipped: "Not posted",
 };
 
 const CHECK_ICON: Record<PostCheck["state"], { icon: typeof Check; tone: string; word: string }> = {
@@ -127,6 +130,7 @@ function PlatformTab({ clip, pid, onState }: { clip: ClipOut; pid: PlatformId; o
   const [manual, setManual] = useState(false);
   const [pack, setPack] = useState<PackOut | null>(null);
   const [textKey, setTextKey] = useState(0);
+  const [planning, setPlanning] = useState<"add" | "move" | null>(null);
   const lastState = useRef<string | null>(null);
   const refreshTimer = useRef<number | null>(null);
 
@@ -183,7 +187,21 @@ function PlatformTab({ clip, pid, onState }: { clip: ClipOut; pid: PlatformId; o
   if (error && !panel) return <ErrorPanel error={error} onAction={() => void load()} />;
   if (!panel) return <Spinner label="Getting the file ready" />;
   const post = panel.post;
-  const editable = post.state === "draft" || post.state === "failed";
+  const planned = post.state === "planned";
+  const editable = post.state === "draft" || post.state === "failed" || planned;
+  const planAct = async (what: string, call: () => Promise<{ note?: string }>) => {
+    setBusy(what);
+    try {
+      const r = await call();
+      if (r.note) toast(r.note);
+      window.dispatchEvent(new Event("clipmaker:plan-changed"));
+      await load();
+    } catch (e) {
+      toast(refusal(e));
+    } finally {
+      setBusy(null);
+    }
+  };
   const problems = panel.checks.filter((c) => c.state === "fail");
 
   const doPack = async () => {
@@ -218,10 +236,16 @@ function PlatformTab({ clip, pid, onState }: { clip: ClipOut; pid: PlatformId; o
             <h2 id={`send-${pid}`} className="text-lg font-semibold">{!editable ? "Keep a copy" : panel.route.how === "manual" ? "Post it yourself" : "Send it"}</h2>
             {editable && panel.route.how === "auto" && (
               <div className="flex flex-wrap items-center gap-3">
-                <Button variant="primary" icon={Send} disabled={!panel.ready || busy !== null} onClick={() => setConfirm(true)}>
-                  {post.state === "failed" ? "Try again" : "Post now"}
+                <Button variant={planned ? "secondary" : "primary"} icon={Send} disabled={!panel.ready || busy !== null} onClick={() => setConfirm(true)}>
+                  {post.state === "failed" ? "Try again" : planned ? "Post now instead" : "Post now"}
                 </Button>
+                {!planned && (
+                  <Button icon={CalendarPlus} disabled={busy !== null} onClick={() => setPlanning("add")}>Add to plan</Button>
+                )}
               </div>
+            )}
+            {editable && !planned && panel.route.how === "manual" && (
+              <Button icon={CalendarPlus} disabled={busy !== null} onClick={() => setPlanning("add")}>Add to plan</Button>
             )}
             {editable && panel.route.how !== "off" && !panel.ready && (
               <div className="text-sm text-muted" aria-live="polite">
@@ -265,6 +289,13 @@ function PlatformTab({ clip, pid, onState }: { clip: ClipOut; pid: PlatformId; o
         </div>
 
         <div className="min-w-0 space-y-8">
+          {planned && (
+            <Planned post={post} busy={busy} manual={panel.route.how === "manual"}
+              onApprove={() => void planAct("approve", () => api.approvePost(post.id))}
+              onMove={() => setPlanning("move")}
+              onSkip={() => void planAct("skip", () => api.skipPost(post.id))}
+              onUnplan={() => void planAct("unplan", () => api.unplan(post.id))} />
+          )}
           {!editable && <Status panel={panel} busy={busy} onStop={() => void apply("stop", () => api.stopPost(post.id))}
             onCheck={() => void apply("check", () => api.checkPostNow(post.id))}
             onNotThere={() => void apply("not-there", () => api.notThere(post.id))} />}
@@ -351,6 +382,17 @@ function PlatformTab({ clip, pid, onState }: { clip: ClipOut; pid: PlatformId; o
           here twice.
         </p>
       </Dialog>
+      {planning && (
+        <PlanTimeDialog open onClose={() => setPlanning(null)} platform={pid} what={clip.title || `Clip ${clip.rank}`}
+          clipId={planning === "add" ? clip.id : undefined} postId={planning === "move" ? post.id : undefined}
+          day={planning === "move" ? post.planned_day || undefined : undefined} time={planning === "move" ? post.planned_time || undefined : undefined}
+          onDone={(r) => {
+            setPlanning(null);
+            toast(`Planned for ${r.post.planned_words}.`);
+            window.dispatchEvent(new Event("clipmaker:plan-changed"));
+            void load();
+          }} />
+      )}
       <ManualDoneDialog open={manual} onClose={() => setManual(false)} onDone={(url) => {
         setManual(false);
         void apply("manual", () => api.manualDone(post.id, url));
@@ -501,6 +543,29 @@ function Disclosures({ panel, pid, onChange }: { panel: PanelOut; pid: PlatformI
         </label>
       )}
     </section>
+  );
+}
+
+function Planned({ post, busy, manual, onApprove, onMove, onSkip, onUnplan }: {
+  post: PostOut; busy: string | null; manual: boolean; onApprove: () => void; onMove: () => void; onSkip: () => void; onUnplan: () => void;
+}) {
+  return (
+    <div role="status" className={`rounded-lg border p-4 ${post.needs_ok ? "border-amber/60" : "border-line"} bg-panel`}>
+      <p className="flex items-center gap-2 font-semibold text-paper">
+        <CalendarDays aria-hidden size={18} className="text-muted" />
+        Planned for {post.planned_words}
+        {!manual && <span className="font-normal text-muted">· {post.approved ? "approved" : post.needs_ok ? "waiting for your OK" : "asks for your OK 30 minutes before"}</span>}
+      </p>
+      <p className="mt-1 text-sm text-muted">{post.at_its_time}</p>
+      {post.plan_note && <p className="mt-1 text-sm text-muted">{post.plan_note}</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {!manual && !post.approved && <Button size="sm" variant="primary" icon={ThumbsUp} busy={busy === "approve"} onClick={onApprove}>Approve</Button>}
+        <Button size="sm" icon={CalendarPlus} onClick={onMove}>Change the time</Button>
+        {!manual && <Button size="sm" icon={SkipForward} busy={busy === "skip"} onClick={onSkip}>Skip</Button>}
+        <Button size="sm" variant="quiet" busy={busy === "unplan"} onClick={onUnplan}>Remove from the plan</Button>
+        <LinkButton size="sm" variant="quiet" href="/plan">Open the plan</LinkButton>
+      </div>
+    </div>
   );
 }
 

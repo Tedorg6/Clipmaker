@@ -252,6 +252,10 @@ class FacebookPublisher(Publisher):
         _upload(url, token, job.file, job.progress, "OAuth")
         job.save_remote({"stage": "uploaded", "video_id": vid})
         params = {"upload_phase": "finish", "video_id": vid, "video_state": "PUBLISHED", "description": job.caption}
+        at = job.options.get("publish_at")
+        if at:  # Facebook publishes it by itself at that time (10 minutes to 29 days ahead)
+            params["video_state"] = "SCHEDULED"
+            params["scheduled_publish_time"] = str(int(float(at)))
         if job.title:
             params["title"] = job.title
         try:
@@ -265,6 +269,9 @@ class FacebookPublisher(Publisher):
             raise Unclear("Facebook gave an error as it was asked to publish: " + exc.friendly.message) from None
         if got.get("success") is False:
             raise Unclear("Facebook didn't confirm the post.")
+        if at:
+            return Outcome("scheduled", {"video_id": vid}, None, "With Facebook: it publishes it by itself at the "
+                           "planned time, even if your computer is off.")
         return self._outcome(token, vid)
 
     def _phase(self, token: str, vid: str) -> Optional[str]:

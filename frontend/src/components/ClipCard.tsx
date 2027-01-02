@@ -17,15 +17,17 @@ const GONE_OUT = new Set(["posted", "uploaded_private", "scheduled", "sent_to_dr
 function PostMarks({ posts }: { posts: ClipOut["posts"] }) {
   if (!posts?.length) return null;
   const out = posts.filter((p) => GONE_OUT.has(p.state)).map((p) => WHERE[p.platform]);
-  const going = posts.filter((p) => !GONE_OUT.has(p.state)).map((p) => WHERE[p.platform]);
+  const planned = posts.filter((p) => p.state === "planned").map((p) => WHERE[p.platform]);
+  const going = posts.filter((p) => !GONE_OUT.has(p.state) && p.state !== "planned").map((p) => WHERE[p.platform]);
+  const parts = [
+    out.length > 0 && `Posted on ${out.join(", ")}`,
+    going.length > 0 && `On its way to ${going.join(", ")}`,
+    planned.length > 0 && `Planned for ${planned.join(", ")}`,
+  ].filter(Boolean);
   return (
     <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
       <Send aria-hidden size={14} className="shrink-0" />
-      <span>
-        {out.length > 0 && `Posted on ${out.join(", ")}`}
-        {out.length > 0 && going.length > 0 && " · "}
-        {going.length > 0 && `On its way to ${going.join(", ")}`}
-      </span>
+      <span>{parts.join(" · ")}</span>
     </p>
   );
 }

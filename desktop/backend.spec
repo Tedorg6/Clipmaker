@@ -21,6 +21,9 @@ datas = [
 datas += collect_data_files("faster_whisper")  # the voice-activity model
 datas += collect_data_files("yt_dlp_ejs")  # scripts yt-dlp runs with Deno for YouTube
 datas += collect_data_files("certifi")
+# The Plan's time zones (backend/services/plan/clock.py): Windows has no zone database of its own, so zoneinfo
+# reads the tzdata package's files, which it finds by importing tzdata.zoneinfo.<area> packages.
+datas += collect_data_files("tzdata")
 
 
 def runtime_distributions() -> list[str]:
@@ -63,6 +66,7 @@ hiddenimports = collect_submodules("backend") + collect_submodules("uvicorn") + 
 # Offline translation imports these only when a model is used (backend/pipeline/argos.py).
 hiddenimports += ["sentencepiece", "sacremoses", "subword_nmt.apply_bpe", "segno"]
 hiddenimports += collect_submodules("sherpa_onnx")
+hiddenimports += collect_submodules("tzdata")
 
 a = Analysis(
     [str(ROOT / "backend" / "launch.py")],

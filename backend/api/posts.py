@@ -23,7 +23,7 @@ router = APIRouter(prefix="/api", tags=["posts"])
 
 PlatformId = Literal["youtube", "instagram", "facebook", "tiktok"]
 PostState = Literal["draft", "queued", "publishing", "processing", "unknown", "posted", "uploaded_private", "scheduled",
-                    "sent_to_drafts", "posted_manual", "failed", "cancelled"]
+                    "sent_to_drafts", "posted_manual", "failed", "cancelled", "planned", "skipped"]
 FixId = Literal["fps", "size", "bitrate", "sdr", "loudness", "first_frame", "safe_area", "title", "caption", "hashtags"]
 
 REMINDER = ("Only post videos you own or have permission to use. Posting other people's content without permission "
@@ -100,6 +100,15 @@ class PostOut(Out):
     can_stop: bool = False
     can_say_not_there: bool = False
     reconnect: bool = False
+    # On the plan (milestone 7): when, in the plan's time zone, and the Ask first answer.
+    planned_at: Optional[float] = None
+    planned_words: str = ""
+    planned_day: str = ""  # the local date (ISO) and "HH:MM" in the plan's time zone
+    planned_time: str = ""
+    approved: bool = False
+    needs_ok: bool = False
+    plan_note: str = ""
+    at_its_time: str = ""  # what happens at the time, in plain words
 
 
 class QuestionOut(Out):
@@ -187,7 +196,21 @@ def post_out(p: dict) -> PostOut:
         can_stop=p["state"] == "queued",
         can_say_not_there=p["state"] == "unknown" and bool((p.get("remote") or {}).get("checked")),
         reconnect=bool((p.get("error") or {}).get("reconnect")),
+        **plan_fields(p),
     )
+
+
+def plan_fields(p: dict) -> dict:
+    from backend.services import plan
+    from backend.services.plan import rules, slots
+
+    if not p.get("planned_at"):
+        return {}
+    local = slots.local(p["planned_at"], rules.tz())
+    return {"planned_at": p["planned_at"], "planned_words": plan._when(p["planned_at"]),
+            "planned_day": local.date().isoformat(), "planned_time": f"{local:%H:%M}",
+            "approved": bool(p.get("approved_at")), "needs_ok": plan.needs_ok(p), "plan_note": p.get("plan_note") or "",
+            "at_its_time": plan.at_its_time(p)}
 
 
 NOTES = {

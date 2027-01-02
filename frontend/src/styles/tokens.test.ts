@@ -52,6 +52,7 @@ export function contrast(a: string, b: string): number {
 
 const THEMES = { dark: themeTokens('[data-theme="dark"] {'), light: themeTokens('[data-theme="light"] {') };
 const SURFACES = ["bay", "panel", "raised"];
+const PLATFORM_COLORS = ["platform-youtube", "platform-instagram", "platform-facebook", "platform-tiktok"];
 const TRACKS = ["track-video", "track-text", "track-captions", "track-stickers", "track-audio", "track-effects", "track-music", "track-sfx"];
 
 describe.each(Object.entries(THEMES))("%s theme is readable", (_name, t) => {
@@ -63,7 +64,7 @@ describe.each(Object.entries(THEMES))("%s theme is readable", (_name, t) => {
     for (const s of SURFACES) expect(contrast(t[name], t[s]), `${name} on ${s}`).toBeGreaterThanOrEqual(4.5);
   });
 
-  test.each(["control-edge", "amber", ...TRACKS])("control or track color %s reaches 3 : 1 on every surface", (name) => {
+  test.each(["control-edge", "amber", ...TRACKS, ...PLATFORM_COLORS])("control or track color %s reaches 3 : 1 on every surface", (name) => {
     for (const s of SURFACES) expect(contrast(t[name], t[s]), `${name} on ${s}`).toBeGreaterThanOrEqual(3);
   });
 

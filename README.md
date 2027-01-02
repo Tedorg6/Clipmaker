@@ -183,6 +183,31 @@ desktop app's data). It asks before each platform and never makes anything publi
 
 ![TikTok: the export pack, TikTok's upload page and "I posted it"](docs/screenshots/posting/post-tiktok-helper.webp)
 
+### Plan your posts
+
+Open **Plan** at the top. It shows a week (or a month) in your computer's time zone, with each platform in its own
+colour.
+
+- **Drag a clip from Ready onto a day** or onto a dashed suggested time. Drag a card to another day to move it.
+  Without a mouse, use a clip's **Plan…** button, or **Add to plan** in the Post panel.
+- **Rules** sets, for each platform, how many posts a day (always below the platform's own limit), the shortest
+  gap between posts, quiet hours and days off. A time that breaks a rule is refused with the reason.
+- **Nothing goes out without your OK.** About 30 minutes before, ClipMaker asks "Post to … at 1:00 pm?"; the
+  notification opens a page with **Approve**, **Edit** and **Skip**. If you don't answer, it waits. You can also
+  approve early, from the card or the Post panel.
+- **YouTube (public) and Facebook** posts you approve in time are handed to the platform, which publishes them at
+  their time even if your computer is off. Instagram and everything else goes out from ClipMaker at its time, so
+  ClipMaker needs to be running then (the desktop app can sit in the tray).
+- **If the computer was asleep**, a post up to 2 hours late goes out when it wakes; a later one moves to the next
+  free time and you're told, one at a time, never in a burst.
+- Only videos marked **Mine** or **Licensed** can be approved for the plan. TikTok cards remind you at their time
+  and you post them yourself.
+- **Export all planned** makes an export pack for every planned post in a week.
+
+![The Plan: the Ready tray above a week with planned posts and suggested times](docs/screenshots/plan/plan-week.webp)
+
+![Approving from the notification: the exact file, the post text, and Approve, Edit or Skip](docs/screenshots/plan/approve.webp)
+
 ## The editor
 
 ![The editor: tools on the left, the preview in the middle, settings on the right, and the timeline below](docs/screenshots/after/editor-text-desktop-dark.webp)
