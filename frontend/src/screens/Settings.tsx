@@ -16,6 +16,8 @@ import { BringOver, useBringOver } from "../components/BringOver";
 import WatchFolderSettings from "../components/WatchFolderSettings";
 import AiBudget from "../components/AiBudget";
 import PhoneSettings from "../components/PhoneSettings";
+import LearningSettings from "../components/LearningSettings";
+import CleanLanguageSettings from "../components/CleanLanguageSettings";
 
 /** Bring-over in Settings: only while the desktop app has no projects of its own. */
 function SettingsBringOver() {
@@ -215,6 +217,20 @@ export default function Settings() {
             checked={s.hook_new_clips}
             onChange={(hook_new_clips) => void save({ hook_new_clips }, hook_new_clips ? "Saved. New clips will start with a hook title." : "Saved. New clips start without one.")}
           />
+          <Toggle
+            label="Tell the speakers apart"
+            hint="Finds who is talking when, so the picture follows the person speaking, clips keep a question with its answer, and you can show only one person's clips. Needs a 31 MB download the first time; works offline after that."
+            checked={s.find_speakers}
+            onChange={(find_speakers) => void save({ find_speakers }, find_speakers ? "Saved. New videos will tell the speakers apart." : "Saved. New videos won't look for speakers.")}
+          />
+        </Group>
+
+        <Group title="Clean language" description="Swear words from your list can stay, be muted or be bleeped, and be starred out in captions.">
+          <CleanLanguageSettings />
+        </Group>
+
+        <Group title="What ClipMaker learns" description="Which clips you keep and which you drop, so the best ones for you come first. You can always see why a clip was picked.">
+          <LearningSettings settings={s} save={save} />
         </Group>
 
         <Group title="Listening" description="How ClipMaker turns speech into words. Better quality is slower and needs a bigger download the first time.">
@@ -400,9 +416,9 @@ export default function Settings() {
 
         <Group title="Privacy">
           <p className="max-w-prose text-base">
-            Everything stays on this computer. ClipMaker only connects to the internet to download the videos you paste, to download its tools and listening model the
+            Everything stays on this computer. ClipMaker only connects to the internet to download the videos you paste, to download its tools, listening model and voice models the
             first time (and the offline translation models you choose), to update the downloader when you ask,{isDesktop && " to check GitHub for a new version of the app once a day,"} and, only in AI mode, to send the
-            video's transcript text (not the video) to Anthropic. There is no tracking or analytics. If you turn on phone access, your phone reaches ClipMaker over your home network
+            video's transcript text (not the video) to Anthropic. There is no tracking or analytics, and what ClipMaker learns from the clips you keep never leaves this computer. If you turn on phone access, your phone reaches ClipMaker over your home network
             only; ClipMaker is never made reachable from outside your home.
           </p>
           <p className="text-sm text-muted">

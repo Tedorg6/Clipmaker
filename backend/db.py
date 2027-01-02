@@ -249,6 +249,22 @@ MIGRATIONS: list[str] = [
         expires_at REAL NOT NULL               -- 7 days after pairing
     );
     """,
+    # 9 is for smarter picking (brief section 6): why each clip was picked, thumbs, and what happened to each clip,
+    # which "Learning what I keep" learns from. A feedback row keeps the clip's features, so a deleted clip still counts.
+    """
+    ALTER TABLE clips ADD COLUMN why TEXT;
+    ALTER TABLE clips ADD COLUMN rating INTEGER NOT NULL DEFAULT 0;
+    CREATE TABLE feedback (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        clip_id INTEGER NOT NULL,               -- may be gone (deleted)
+        project_id INTEGER NOT NULL,
+        kind TEXT NOT NULL,                     -- downloaded, exported, edited, posted, skipped, deleted, thumbs_up, thumbs_down
+        amount REAL NOT NULL DEFAULT 0,         -- for edited: how much (0 to 1)
+        features TEXT NOT NULL,                 -- JSON, taken when it happened
+        created_at REAL NOT NULL
+    );
+    CREATE INDEX feedback_clip ON feedback(clip_id);
+    """,
 ]
 
 # Before these migrations run on an existing database, a copy is kept next to it under this name.

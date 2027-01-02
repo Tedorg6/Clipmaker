@@ -18,7 +18,7 @@ from typing import Callable, Optional
 from backend import config, db
 from backend.errors import Cancelled, ClipMakerError, friendly
 from backend.models import (
-    Candidate, ClipOptions, CropPlan, MediaInfo, Signals, Transcript, VideoInfo,
+    Candidate, ClipOptions, CropPlan, MediaInfo, Signals, Transcript, VideoInfo, Why,
 )
 from backend.services import assets, ffmpeg, notify, proc, storage
 
@@ -34,7 +34,7 @@ STEP_LABELS = {
     "render": "Making your clips",
 }
 # Jobs that work on the whole project (one at a time, shown on the project's page).
-PROJECT_JOBS = ("process", "more", "refind")
+PROJECT_JOBS = ("process", "more", "refind", "speakers")
 # Share of the progress bar for each stage.
 WEIGHTS = {"fetch": 0.15, "prepare": 0.08, "transcribe": 0.42, "select": 0.05, "clips": 0.30}
 
@@ -292,6 +292,8 @@ def run_job(job: dict) -> None:
             find_more(job, cancel)
         elif kind == "refind":
             refind(job, cancel)
+        elif kind == "speakers":
+            find_speakers_job(job, cancel)
         elif kind == "render":
             render_one(job, cancel)
         else:
@@ -408,6 +410,10 @@ def load_transcript(pdir: Path) -> Optional[Transcript]:
     return Transcript.model_validate_json(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
+def save_transcript(pdir: Path, transcript: Transcript) -> None:
+    _save(pdir / "transcript.json", transcript)
+
+
 def load_media(pdir: Path) -> Optional[MediaInfo]:
     p = pdir / "media.json"
     return MediaInfo.model_validate_json(p.read_text(encoding="utf-8")) if p.exists() else None
@@ -513,7 +519,7 @@ def process_project(job: dict, cancel: proc.CancelToken) -> None:
                 speech_wav, speech_name,
                 language=options.language if options.language != "auto" else settings.get("language"),
                 duration=_range_length(options, media.duration), cancel=cancel,
-                on_progress=lambda f: rep.update(f, "Listening for words"),
+                on_progress=lambda f: rep.update(f * LISTEN_SHARE, "Listening for words"),
             )
             transcribe.release_model()
             if offset:
@@ -528,10 +534,16 @@ def process_project(job: dict, cancel: proc.CancelToken) -> None:
                 "ON CONFLICT(project_id) DO UPDATE SET language=excluded.language, model=excluded.model, path=excluded.path",
                 (pid, transcript.language, transcript.model, str(pdir / "transcript.json")),
             )
+        if wants_speakers(settings, transcript, media):
+            transcript = find_speakers(pid, pdir, transcript, media, options, cancel,
+                                       lambda f, msg: rep.update(LISTEN_SHARE + (1 - LISTEN_SHARE) * f, msg))
         rep.finish_stage(speech_name)
         if transcript.no_speech and media.has_audio:
             _add_notice(pid, friendly("no_speech").title)
     else:
+        if wants_speakers(settings, transcript, media):  # picked up again after a stop, before the voices were told apart
+            transcript = find_speakers(pid, pdir, transcript, media, options, cancel,
+                                       lambda f, msg: rep.update(LISTEN_SHARE + (1 - LISTEN_SHARE) * f, msg))
         rep.finish_stage(speech_name, media_seconds=0)
 
     # 5. Finding the best moments
@@ -577,7 +589,7 @@ def _candidates_at(pdir: Path, media: MediaInfo, transcript: Transcript, options
         candidates = select_free.select_visual(sig, media.duration, lo, hi, start, end)
     else:
         candidates = [boundaries.snap(c, transcript, lo, hi, start, end) for c in select_free.select_free(transcript, sig, lo, hi, start, end)]
-    candidates = [c for c in candidates if c is not None]
+    candidates = _learned([c for c in candidates if c is not None], transcript)
     return boundaries.choose(candidates, cap, existing=exclude, min_score=config.MIN_GOOD_SCORE)
 
 
@@ -661,6 +673,70 @@ def _range(options: ClipOptions, duration: float) -> tuple[float, float]:
 def _range_length(options: ClipOptions, duration: float) -> float:
     a, b = _range(options, duration)
     return b - a
+
+
+LISTEN_SHARE = 0.85  # of the listening stage's bar: the words; the rest is telling the voices apart
+
+
+def wants_speakers(settings: dict, transcript: Transcript, media: MediaInfo) -> bool:
+    return (bool(settings.get("find_speakers", True)) and media.has_audio and not transcript.no_speech
+            and bool(transcript.words) and not transcript.speakers_checked)
+
+
+def find_speakers(pid: int, pdir: Path, transcript: Transcript, media: MediaInfo, options: ClipOptions,
+                  cancel: proc.CancelToken, progress: Callable[[float, str], None] = lambda f, msg: None) -> Transcript:
+    """Tell the voices apart (pipeline/speakers.py) and save them with the transcript. If it can't be done (no
+    internet for the first download, say), the clips are made without it and a notice says why."""
+    from backend.pipeline import probe, speakers
+
+    try:
+        if not speakers.models_ready():
+            progress(0.0, f"Getting the speaker finder ({speakers.SIZE_MB} MB, once)")
+            speakers.download_models(cancel, lambda f, msg: progress(0.3 * f, msg))
+        start, end = _range(options, media.duration)
+        wav = pdir / "audio" / "speech.wav"
+        if not wav.exists():
+            src = storage.source_file(pdir)
+            if src is None:
+                raise ClipMakerError("source_missing", "the original video is gone")
+            probe.extract_audio(src, wav, start=start, end=end, cancel=cancel)
+        progress(0.3, "Telling the speakers apart")
+        turns = speakers.find_turns(wav, pdir / "temp" / "speakers", cancel,
+                                    lambda f: progress(0.3 + 0.7 * f, "Telling the speakers apart"))
+        if start:
+            turns = [(round(a + start, 3), round(b + start, 3), k) for a, b, k in turns]
+        old = {sp.id: sp.name for sp in transcript.speakers if sp.name}
+        transcript = speakers.assign(transcript, turns, old)
+    except Cancelled:
+        raise
+    except Exception as exc:  # noqa: BLE001 - clips matter more than who says what
+        log.warning("couldn't tell the speakers apart: %s", exc)
+        _add_notice(pid, "I couldn't tell the speakers apart this time, so clips don't use who is speaking. "
+                         "You can try again from the project's page.")
+        return transcript
+    _save(pdir / "transcript.json", transcript)
+    if len(transcript.speakers) > 1:
+        log.info("found %d speakers", len(transcript.speakers))
+    return transcript
+
+
+def find_speakers_job(job: dict, cancel: proc.CancelToken) -> None:
+    """For a project made before ClipMaker told voices apart, or when the person asks again."""
+    project = _project(job["project_id"])
+    pid = project["id"]
+    pdir = storage.project_dir(project)
+    media = load_media(pdir)
+    transcript = load_transcript(pdir)
+    if media is None or transcript is None:
+        raise ClipMakerError("source_missing", "project analysis files are missing")
+    options = ClipOptions(**db.loads(project["options"], {}))
+    rep = Reporter(job["id"], pid, {"transcribe": 1.0}, max(media.duration, 1))
+    _set_project(pid, status="working", error=None)
+    rep.stage("transcribe", step="Telling the speakers apart")
+    transcript = transcript.model_copy(update={"speakers_checked": False})
+    find_speakers(pid, pdir, transcript, media, options, cancel, lambda f, msg: rep.update(f, msg))
+    rep.finish_stage(media_seconds=0)
+    _set_project(pid, status="done", stage="done", error=None)
 
 
 def _offset_transcript(t: Transcript, offset: float) -> Transcript:
@@ -758,11 +834,28 @@ def _select(pid, pdir, media, transcript, options, settings, cancel, rep, exclud
         if not candidates:
             candidates = select_free.select_free(transcript, sig, lo, hi, start, end)
         candidates = [boundaries.snap(c, transcript, lo, hi, start, end) for c in candidates]
-    candidates = [c for c in candidates if c is not None]
+    candidates = _learned([c for c in candidates if c is not None], transcript)
     chosen = boundaries.choose(candidates, target, existing=exclude, min_score=0 if any(c.source == "ai" for c in candidates) else config.MIN_GOOD_SCORE)
     if len(chosen) < target and options.count != "auto" and chosen:
         _add_notice(pid, f"I found {len(chosen)} strong moment{'s' if len(chosen) != 1 else ''}, not {target}. I didn't add weak ones.")
     return chosen
+
+
+def _learned(candidates: list[Candidate], transcript: Transcript) -> list[Candidate]:
+    """Move the ranking toward what this person usually keeps (brief section 6.4). Only the ranking: a weak
+    moment doesn't become good enough because of it, and a problem here never stops the clips."""
+    from backend.pipeline import speakers
+    from backend.services import learning
+
+    try:
+        shares = (lambda a, b: speakers.shares(transcript, a, b)) if len(transcript.speakers) > 1 else None
+        blended = learning.blend(candidates, shares)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("couldn't use what was learned: %s", exc)
+        return candidates
+    floor = config.MIN_GOOD_SCORE
+    # A moment only lifted over the bar by what was learned stays as it was, below it.
+    return [b if (c.score >= floor or b.score < floor) else c for c, b in zip(candidates, blended)]
 
 
 def _select_ai(pid, transcript, sig, options, settings, target, exclude, cancel) -> list[Candidate]:
@@ -823,16 +916,44 @@ def _create_clips(pid: int, candidates: list[Candidate], options: ClipOptions, t
     made: list[tuple[int, Candidate]] = []
     with db.db() as conn:
         for i, c in enumerate(candidates):
+            why = c.why if c.why is not None else explain_clip(pid, transcript, c.start, c.end, c.score, c.source)
             cur = conn.execute(
                 "INSERT INTO clips(project_id, rank, title, reason, category, scores, score, start, end, orig_start, orig_end,"
-                " shape, framing_mode, caption_style, status, created_at, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                " shape, framing_mode, caption_style, status, created_at, updated_at, why) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (pid, start_rank + i, c.title, c.reason, c.category, db.dumps(c.scores), c.score, c.start, c.end,
-                 c.start, c.end, options.shape, "auto", style.model_dump_json(), "pending", db.now(), db.now()),
+                 c.start, c.end, options.shape, "auto", style.model_dump_json(), "pending", db.now(), db.now(),
+                 why.model_dump_json() if why else None),
             )
             made.append((int(cur.lastrowid), c))
     if hooks_on:
         for clip_id, c in made:
             _add_hook(clip_id, c, transcript)
+
+
+def explain_clip(pid: int, transcript: Transcript, start: float, end: float, score: float,
+                 source: str = "free") -> Optional[Why]:
+    """What a clip's score is made of, measured from the transcript and the sound (brief section 6.3). For a clip
+    without its own breakdown (picked before there was one, or moved to other sentences), the parts describe the
+    clip; its score, worked out then, is left as it was and the total says so."""
+    from backend.pipeline import select_free
+
+    if transcript.no_speech or not transcript.sentences:
+        return None
+    pdir = storage.project_dir({"id": pid, "media_dir": _media_dir(pid)})
+    sig = load_signals(pdir) or Signals(step=0.5)
+    why = select_free.explain(transcript, sig, start, end)
+    if why is None:
+        return None
+    if source != "free" or abs(why.total - score) > 0.5:
+        why = why.model_copy(update={"total": round(score, 1), "source": source if source in ("free", "ai", "visual") else "free",
+                                     "measured": True})
+    return why
+
+
+def _media_dir(pid: int) -> Optional[str]:
+    with db.db() as conn:
+        row = conn.execute("SELECT media_dir FROM projects WHERE id=?", (pid,)).fetchone()
+    return row["media_dir"] if row else None
 
 
 def _add_hook(clip_id: int, candidate: Candidate, transcript: Transcript) -> None:
@@ -885,6 +1006,17 @@ def noise_floor_of(src: Path, doc, cancel: proc.CancelToken = proc.NEVER) -> flo
                              cancel=cancel)
 
 
+def clean_context(doc, platform: Optional[str] = None) -> dict:
+    """The compiler's swear word fields for this document: its own choice or the setting for `platform`."""
+    from backend.pipeline import clean
+
+    s = clean.settings()
+    choice = clean.choice_for(doc, platform, s)
+    if choice.audio == "leave" and not choice.stars:
+        return {}
+    return {"clean": choice, "clean_words": tuple(s.words)}
+
+
 @dataclasses.dataclass
 class Prepared:
     """What an export of a document needs besides the document: the framing of every piece and the compiler's
@@ -895,9 +1027,11 @@ class Prepared:
 
 
 def prepare(doc, project_id: int, pdir: Path, media: MediaInfo, transcript: Transcript, temp: Path,
-            cancel: proc.CancelToken = proc.NEVER, progress: Callable[[float, bool], None] = lambda f, framing: None) -> Prepared:
-    """Frame every piece of `doc` and gather what the compiler needs. `progress` goes from 0 to 1."""
-    from backend.pipeline import captions, framing, probe
+            cancel: proc.CancelToken = proc.NEVER, progress: Callable[[float, bool], None] = lambda f, framing: None,
+            platform: Optional[str] = None) -> Prepared:
+    """Frame every piece of `doc` and gather what the compiler needs. `progress` goes from 0 to 1. `platform`:
+    who the video is for (None: a download), for the swear word choice."""
+    from backend.pipeline import captions, clean, framing, probe, speakers
     from backend.timeline import compiler, migrate
 
     src = storage.source_file(pdir)
@@ -924,13 +1058,17 @@ def prepare(doc, project_id: int, pdir: Path, media: MediaInfo, transcript: Tran
             files[it.asset_id], medias[it.asset_id], it.source_in, it.source_out, out_w, out_h, mode=mode, manual=manual,
             cancel=cancel, preview=pdir / "preview" / "preview.mp4" if own else assets.preview_of(files[it.asset_id]),
             scene_cuts=sig.scene_cuts if sig and own else None,
+            turns=speakers.turns_between(transcript, it.source_in, it.source_out) if own else None,
         )
         progress((n + 1) / len(items), n + 1 < len(items))
     ctx = compiler.Context(files=files, media=medias, plans=plans, transcript=transcript,
                            **compiler.ffmpeg_facts(ffmpeg.tools().version), tonemap=probe.tonemap_filter(),
                            has_eq=ffmpeg.has_filter("eq"), fonts=found.fonts, image_sizes=found.sizes,
-                           noise_floor=noise_floor_of(src, doc, cancel), fonts_dir=temp / "fonts")
-    # Plain subtitles of what is heard, on the clip's own time (also across cuts).
+                           noise_floor=noise_floor_of(src, doc, cancel), fonts_dir=temp / "fonts",
+                           **clean_context(doc, platform))
+    # Plain subtitles of what is heard, on the clip's own time (also across cuts), starred like the captions.
+    if ctx.clean is not None and ctx.clean.stars:
+        doc = clean.starred(doc, transcript, clean.found(doc, transcript, list(ctx.clean_words)))
     words, origin = compiler.timeline_words(doc, transcript, "src")
     capt = doc.captions()
     edits = {str(n): capt.word_edits[str(i)] for n, i in origin.items() if capt and str(i) in capt.word_edits}

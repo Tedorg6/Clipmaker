@@ -10,11 +10,12 @@ from __future__ import annotations
 import math
 import re
 from dataclasses import dataclass
+from typing import Optional
 
 import numpy as np
 
 from backend import config
-from backend.models import Candidate, Signals, Transcript
+from backend.models import Candidate, Signals, Transcript, Why, WhyPart
 
 CONNECTORS = {
     "and", "but", "so", "because", "or", "then", "also", "which", "like", "um", "uh", "plus", "anyway", "anyways",
@@ -65,6 +66,9 @@ class _S:
     sponsor: bool
     reaction_words: bool
     question: bool
+    speaker: Optional[int] = None
+    jump_times: tuple[float, ...] = ()
+    word_times: tuple[tuple[str, float, float], ...] = ()  # (text, start, end) of its words
 
 
 def _first_word(text: str) -> str:
@@ -113,11 +117,12 @@ def _analyse(transcript: Transcript, sig: Signals, start: float, end: float) -> 
         first = _first_word(s.text)
         duration_whole = transcript.duration or (sentences[-1].end if sentences else 0)
         near_edges = s.start < max(60.0, 0.06 * duration_whole) or s.end > duration_whole - max(60.0, 0.06 * duration_whole)
+        jt = tuple(t for t in sig.jumps if s.start <= t <= s.end + 1.5)
         infos.append(_S(
             start=s.start, end=s.end, text=s.text, words=len(wlist),
             loud=_mean_over(sig.loudness, sig.step, s.start, s.end, -30.0),
             rate=len(wlist) / max(s.end - s.start, 0.3),
-            jumps=sum(1 for t in sig.jumps if s.start <= t <= s.end + 1.5),
+            jumps=len(jt),
             heat=_heat_at(sig.heatmap, s.start, s.end) / heat_max,
             hook=hook_score(s.text),
             connector=first in CONNECTORS,
@@ -130,6 +135,9 @@ def _analyse(transcript: Transcript, sig: Signals, start: float, end: float) -> 
             sponsor=bool(SPONSOR.search(s.text)),
             reaction_words=bool(REACTION_WORDS.search(s.text)),
             question=s.text.strip().endswith("?"),
+            speaker=s.speaker,
+            jump_times=jt,
+            word_times=tuple((w.text, w.start, w.end) for w in wlist),
         ))
     return infos, keep
 
@@ -142,23 +150,240 @@ def _sigmoid(x: float) -> float:
     return 1 / (1 + math.exp(-x))
 
 
+FILLERS = {"um", "uh", "erm", "er", "uhm", "umm", "uhh", "hmm", "mm", "like", "so", "well", "okay", "ok", "basically",
+           "actually", "anyway", "right", "yeah"}
+CURIOUS = re.compile(r"\b(why|how come|what if|what happens|here'?s (why|how|what)|the (secret|reason|truth) (is|about|behind)|"
+                     r"guess what|you won'?t believe|did you know|ever wondered)\b", re.I)
+LAUGH_WORDS = re.compile(r"\b(haha+|hahaha|lol|laugh\w*)\b|\[laugh", re.I)
+EXCHANGE_BONUS = 6.0  # points: a question and its whole answer (two voices)
+PUNCHLINE_BONUS = 5.0  # points: a set-up, then the laugh, and the clip ends soon after
+MID_ANSWER = 8.0  # points off: starts in the middle of an answer, its question just before
+BEFORE_ANSWER = 8.0  # points off: ends on a question that the other voice answers after the clip
+LAUGH_AFTER = 6.0  # points off: the big reaction comes just after the clip ends
+
+
+@dataclass
+class _Ctx:
+    loud_mean: float
+    loud_std: float
+    rate_mean: float
+    rate_std: float
+    weights: dict
+    total_weight: float
+    ideal: float
+    lo: float
+    hi: float
+    chapter_edges: list[float]
+    has_heat: bool
+
+
+def _context(infos: list[_S], sig: Signals, lo: float, hi: float) -> _Ctx:
+    loud = np.array([s.loud for s in infos]) if infos else np.zeros(1)
+    rate = np.array([s.rate for s in infos]) if infos else np.zeros(1)
+    weights = dict(config.FREE_WEIGHTS)
+    has_heat = bool(sig.heatmap)
+    if not has_heat:
+        weights.pop("heatmap")
+    return _Ctx(loud_mean=float(np.median(loud)), loud_std=float(loud.std()) or 1.0, rate_mean=float(np.median(rate)),
+                rate_std=float(rate.std()) or 1.0, weights=weights, total_weight=sum(weights.values()),
+                ideal=lo + 0.55 * (hi - lo), lo=lo, hi=hi, chapter_edges=[c.start for c in sig.chapters if c.start > 0],
+                has_heat=has_heat)
+
+
+def _clock(t: float) -> str:
+    t = max(0, int(round(t)))
+    return f"{t // 60}:{t % 60:02d}"
+
+
+def _quote(text: str, limit: int = 90) -> str:
+    text = " ".join(text.split())
+    if len(text) > limit:
+        text = text[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    return f"“{text}”"
+
+
+def _opening_checks(first: _S) -> dict[str, float]:
+    """The first sentence: does it hook, make sense alone, raise a question, start cleanly (no filler, no pause
+    in the first 2 seconds)? Each 0..1."""
+    alone = 0.0 if (first.connector or first.mid_sentence) else 0.4 if first.referring else 1.0
+    if first.words < 4:
+        alone *= 0.5
+    question = 1.0 if first.question else 0.7 if CURIOUS.search(first.text) else 0.0
+    early = [(t, a, b) for t, a, b in first.word_times if a < first.start + 2.0]
+    fillers = sum(1 for t, _, _ in early if re.sub(r"[^\w']", "", t.lower()) in FILLERS)
+    fillers += sum(1 for (t1, _, _), (t2, _, _) in zip(early, early[1:])
+                   if f"{t1} {t2}".lower().strip(",.") in ("you know", "i mean", "kind of", "sort of"))
+    pause = max((b2 - e1 for (_, _, e1), (_, b2, _) in zip(early, early[1:])), default=0.0)
+    clean = max(0.0, 1.0 - 0.5 * fillers - (0.5 if pause > 0.7 else 0.0))
+    return {"pull": first.hook, "alone": alone, "question": question, "clean": clean, "fillers": float(fillers),
+            "pause": pause}
+
+
+def _window(infos: list[_S], i: int, j: int, ctx: _Ctx) -> tuple[float, dict[str, float], list[WhyPart]]:
+    """Score the run of sentences i..j: the total (0..100), its components (0..1) and the parts in plain words,
+    whose points add up to the total before it is kept between 0 and 100."""
+    win = infos[i: j + 1]
+    first, last = infos[i], infos[j]
+    nxt = infos[j + 1] if j + 1 < len(infos) else None
+    dur = last.end - first.start
+    t0 = first.start
+    energy_raw = np.mean([_z(s.loud, ctx.loud_mean, ctx.loud_std) + 0.5 * _z(s.rate, ctx.rate_mean, ctx.rate_std) for s in win])
+    oc = _opening_checks(first)
+    loud_first = _sigmoid(_z(first.loud, ctx.loud_mean, ctx.loud_std))
+    turn_ends = last.pause_after >= 0.4 or (nxt is not None and nxt.speaker is not None and nxt.speaker != last.speaker)
+    comps = {
+        # A pull (hook words, a question raised, a strong voice), kept whole only if the sentence stands on its
+        # own and starts cleanly.
+        "opening": ((0.60 * oc["pull"] + 0.20 * oc["question"] + 0.20 * loud_first)
+                    * (0.55 + 0.45 * oc["alone"]) * (0.65 + 0.35 * oc["clean"])),
+        "energy": _sigmoid(1.2 * float(energy_raw)),
+        "reaction": min(1.0, (sum(s.jumps for s in win) + sum(0.5 for s in win if s.reaction_words)
+                              + 0.5 * sum(s.jumps for s in win[len(win) * 2 // 3:])) / 2.0),
+        "completeness": (0.45 * last.complete + 0.30 * turn_ends
+                         + 0.25 * max(0.0, 1 - abs(dur - ctx.ideal) / max(ctx.hi - ctx.lo, 1.0))),
+    }
+    if ctx.has_heat:
+        comps["heatmap"] = float(np.mean([s.heat for s in win]))
+    parts: list[WhyPart] = []
+
+    def pts(key: str) -> tuple[float, float]:
+        top = 100 * ctx.weights[key] / ctx.total_weight
+        return round(top * comps[key], 1), round(top, 1)
+
+    # Opening.
+    p, top = pts("opening")
+    notes = []
+    if oc["alone"] >= 1:
+        notes.append("makes sense on its own")
+    elif oc["alone"] < 0.5:
+        notes.append("needs what was said before")
+    if oc["fillers"]:
+        notes.append("a filler word in the first 2 seconds")
+    if oc["pause"] > 0.7:
+        notes.append("a pause in the first 2 seconds")
+    if comps["opening"] < 0.4 and not (oc["alone"] < 0.5 or oc["fillers"] or oc["pause"] > 0.7):
+        # A weak opening says why, not only what is fine about it.
+        notes.append("no question or striking words to pull people in" if oc["question"] < 0.7
+                     else "a question, but said quietly and without striking words")
+    if comps["opening"] >= 0.6:
+        label = "Strong opening question" if oc["question"] >= 1 else "Strong opening"
+    elif comps["opening"] >= 0.4:
+        label = "Opens with a question" if oc["question"] >= 1 else "Good opening"
+    else:
+        label = "Slow start" if (oc["fillers"] or oc["pause"] > 0.7) else "Weak opening"
+    parts.append(WhyPart(key="opening", label=label, detail=" · ".join([_quote(first.text)] + notes), points=p, max_points=top,
+                         kind="good" if comps["opening"] >= 0.4 else "weak", spans=[(first.start, first.end)]))
+    # Energy.
+    p, top = pts("energy")
+    liveliest = max(win, key=lambda s: _z(s.loud, ctx.loud_mean, ctx.loud_std) + 0.5 * _z(s.rate, ctx.rate_mean, ctx.rate_std))
+    if comps["energy"] >= 0.6:
+        parts.append(WhyPart(key="energy", label="Lively delivery", detail=f"liveliest at {_clock(liveliest.start - t0)}",
+                             points=p, max_points=top, spans=[(liveliest.start, liveliest.end)]))
+    elif comps["energy"] >= 0.4:
+        parts.append(WhyPart(key="energy", label="Steady delivery", points=p, max_points=top, kind="info"))
+    else:
+        parts.append(WhyPart(key="energy", label="Quiet, slow delivery", detail="quieter and slower than the rest of the video",
+                             points=p, max_points=top, kind="weak"))
+    # Reaction.
+    p, top = pts("reaction")
+    moments = sorted({t for s in win for t in s.jump_times if t <= last.end + 1.5})
+    laughs = [s for s in win if s.reaction_words]
+    if comps["reaction"] > 0:
+        at = moments[0] if moments else laughs[0].start
+        laughing = any(LAUGH_WORDS.search(s.text) for s in win)
+        big = comps["reaction"] >= 0.75
+        what = ("Big laugh" if big else "A laugh") if laughing else ("Big reaction" if big else "A reaction")
+        spans = [(max(t0, t - 1.5), min(last.end, t + 0.5)) for t in moments] + [(s.start, s.end) for s in laughs]
+        detail = "a sudden burst of sound, like laughter or applause" if moments and not laughing else ""
+        parts.append(WhyPart(key="reaction", label=f"{what} at {_clock(at - t0)}", detail=detail, points=p, max_points=top,
+                             spans=spans))
+    else:
+        parts.append(WhyPart(key="reaction", label="No big reaction", points=0.0, max_points=top, kind="info"))
+    # Most replayed.
+    if ctx.has_heat:
+        p, top = pts("heatmap")
+        hot = max(win, key=lambda s: s.heat)
+        if comps["heatmap"] >= 0.5:
+            parts.append(WhyPart(key="heatmap", label="One of the most replayed parts", points=p, max_points=top,
+                                 spans=[(hot.start, hot.end)]))
+        else:
+            parts.append(WhyPart(key="heatmap", label="Not among the most replayed parts", points=p, max_points=top, kind="info"))
+    # Completeness.
+    p, top = pts("completeness")
+    story = bool(STORY.search(" ".join(s.text for s in win)))
+    if comps["completeness"] >= 0.75:
+        parts.append(WhyPart(key="completeness", label="Complete story" if story else "Complete thought",
+                             detail="ends where the thought ends", points=p, max_points=top, spans=[(last.start, last.end)]))
+    elif comps["completeness"] >= 0.5:
+        parts.append(WhyPart(key="completeness", label="Mostly complete", points=p, max_points=top, kind="info",
+                             spans=[(last.start, last.end)]))
+    else:
+        why = "the last sentence doesn't finish" if not last.complete else "the talking carries on straight after"
+        parts.append(WhyPart(key="completeness", label="Ends a little abruptly", detail=why, points=p, max_points=top,
+                             kind="weak", spans=[(last.start, last.end)]))
+
+    score = sum(part.points for part in parts)
+    pen = config.FREE_PENALTIES
+    if first.connector or first.mid_sentence:
+        word = _first_word(first.text)
+        parts.append(WhyPart(key="connector_start", label="Starts mid-thought",
+                             detail=f"with “{word}”" if first.connector and word else "the sentence before didn't finish",
+                             points=-pen["connector_start"], kind="weak", spans=[(first.start, first.end)]))
+    gaps = [(s.end, s.pause_after) for s in win[:-1] if s.pause_after > 2.5]
+    inside = [s for s in win if s.gap_inside > 2.5]
+    if gaps or inside:
+        at = gaps[0][0] if gaps else inside[0].start
+        parts.append(WhyPart(key="long_silence", label=f"A long silence at {_clock(at - t0)}", points=-pen["long_silence"],
+                             kind="weak", spans=[(at, at + (gaps[0][1] if gaps else 0.5))]))
+    if any(s.intro_outro for s in win):
+        s = next(s for s in win if s.intro_outro)
+        parts.append(WhyPart(key="intro_outro", label="Sounds like an intro or outro", detail=_quote(s.text, 60),
+                             points=-pen["intro_outro"], kind="weak", spans=[(s.start, s.end)]))
+    if any(first.start < e < last.end - 1 for e in ctx.chapter_edges):
+        parts.append(WhyPart(key="chapters", label="Runs across two chapters", points=-5.0, kind="weak"))
+
+    # Two voices: a question and its whole answer; not starting mid-answer or ending before it.
+    voiced = all(s.speaker is not None for s in win)
+    if voiced:
+        early = [n for n, s in enumerate(win) if s.question and n < max(1, int(len(win) * 0.6))]
+        for n in early:
+            answer = [s for s in win[n + 1:] if s.speaker != win[n].speaker]
+            if answer and answer[0] is win[n + 1] and turn_ends and last.speaker != win[n].speaker:
+                parts.append(WhyPart(key="exchange", label="A question and its whole answer", points=EXCHANGE_BONUS,
+                                     detail=_quote(win[n].text, 60),
+                                     spans=[(win[n].start, win[n].end), (win[n + 1].start, last.end)]))
+                break
+        # Back to where this voice's turn began: was it answering a question from the other voice?
+        k = i
+        while k > 0 and infos[k - 1].speaker == first.speaker and infos[k].start - infos[k - 1].end < 1.5:
+            k -= 1
+        q = infos[k - 1] if k > 0 else None
+        if q is not None and q.question and q.speaker is not None and q.speaker != first.speaker and infos[k].start - q.end < 1.5:
+            parts.append(WhyPart(key="mid_answer",
+                                 label="Starts with an answer, without its question" if k == i else "Starts in the middle of an answer",
+                                 detail=f"the question before: {_quote(q.text, 50)}", points=-MID_ANSWER, kind="weak",
+                                 spans=[(first.start, first.end)]))
+        if last.question and nxt is not None and nxt.speaker is not None and nxt.speaker != last.speaker and nxt.start - last.end < 1.5:
+            parts.append(WhyPart(key="before_answer", label="Ends before the answer", detail=_quote(last.text, 60),
+                                 points=-BEFORE_ANSWER, kind="weak", spans=[(last.start, last.end)]))
+    # A set-up and its punchline: the laugh comes late, after a set-up, and the clip ends soon after it.
+    late = [t for t in moments if t >= t0 + 0.6 * dur]
+    if late and late[0] - t0 >= 8.0 and last.end - late[-1] <= 4.0:
+        parts.append(WhyPart(key="punchline", label="Set-up and punchline, with the reaction", points=PUNCHLINE_BONUS,
+                             detail=f"the reaction at {_clock(late[0] - t0)}", spans=[(max(t0, late[0] - 3.0), late[0])]))
+    after = [t for t in (nxt.jump_times if nxt else ()) if last.end < t <= last.end + 2.5]
+    if after:
+        parts.append(WhyPart(key="laugh_after", label="The reaction comes just after the clip ends",
+                             points=-LAUGH_AFTER, kind="weak", spans=[(last.start, last.end)]))
+    score = sum(part.points for part in parts)
+    return score, comps, parts
+
+
 def select_free(transcript: Transcript, sig: Signals, lo: float, hi: float, start: float, end: float) -> list[Candidate]:
     infos, keep = _analyse(transcript, sig, start, end)
     if not infos:
         return []
-    loud = np.array([s.loud for s in infos])
-    rate = np.array([s.rate for s in infos])
-    loud_mean, loud_std = float(np.median(loud)), float(loud.std()) or 1.0
-    rate_mean, rate_std = float(np.median(rate)), float(rate.std()) or 1.0
-    has_heat = bool(sig.heatmap)
-    weights = dict(config.FREE_WEIGHTS)
-    if not has_heat:
-        weights.pop("heatmap")
-    total_weight = sum(weights.values())
-    pen = config.FREE_PENALTIES
-    ideal = lo + 0.55 * (hi - lo)
-    chapter_edges = [c.start for c in sig.chapters if c.start > 0]
-
+    ctx = _context(infos, sig, lo, hi)
     candidates: list[Candidate] = []
     for i in range(len(infos)):
         for j in range(i, len(infos)):
@@ -167,38 +392,38 @@ def select_free(transcript: Transcript, sig: Signals, lo: float, hi: float, star
                 break
             if dur < lo:
                 continue
+            raw, comps, parts = _window(infos, i, j, ctx)
+            score = max(0.0, min(100.0, raw))
             win = infos[i: j + 1]
-            first, last = infos[i], infos[j]
-            energy_raw = np.mean([_z(s.loud, loud_mean, loud_std) + 0.5 * _z(s.rate, rate_mean, rate_std) for s in win])
-            comps = {
-                "opening": 0.75 * first.hook + 0.25 * _sigmoid(_z(first.loud, loud_mean, loud_std)),
-                "energy": _sigmoid(1.2 * float(energy_raw)),
-                "reaction": min(1.0, (sum(s.jumps for s in win) + sum(0.5 for s in win if s.reaction_words)
-                                      + 0.5 * sum(s.jumps for s in win[len(win) * 2 // 3:])) / 2.0),
-                "completeness": (0.40 * last.complete + 0.25 * (last.pause_after >= 0.4)
-                                 + 0.20 * (not first.connector and not first.referring and not first.mid_sentence)
-                                 + 0.15 * max(0.0, 1 - abs(dur - ideal) / max(hi - lo, 1.0))),
-            }
-            if has_heat:
-                comps["heatmap"] = float(np.mean([s.heat for s in win]))
-            score = 100 * sum(weights[k] * v for k, v in comps.items()) / total_weight
-            penalties = 0.0
-            if first.connector or first.mid_sentence:
-                penalties += pen["connector_start"]
-            if any(s.gap_inside > 2.5 for s in win) or any(s.pause_after > 2.5 for s in win[:-1]):
-                penalties += pen["long_silence"]
-            if any(s.intro_outro for s in win):
-                penalties += pen["intro_outro"]
-            if any(first.start < e < last.end - 1 for e in chapter_edges):
-                penalties += 5  # runs across two chapters
-            score = max(0.0, min(100.0, score - penalties))
             candidates.append(Candidate(
-                start=first.start, end=last.end, first_sentence=keep[i], last_sentence=keep[j],
+                start=infos[i].start, end=infos[j].end, first_sentence=keep[i], last_sentence=keep[j],
                 scores={k: round(v, 3) for k, v in comps.items()}, score=round(score, 1), source="free",
-                title=make_title([s.text for s in win]), reason=make_reason(comps, first),
+                title=make_title([s.text for s in win]), reason=make_reason(comps, infos[i], parts),
                 category=guess_category(" ".join(s.text for s in win), comps),
+                why=Why(total=round(score, 1), source="free", parts=parts, capped=abs(raw - score) > 0.05),
             ))
     return candidates
+
+
+def explain(transcript: Transcript, sig: Signals, start: float, end: float, lo: float = 20.0, hi: float = 60.0) -> Optional[Why]:
+    """The measured parts of any stretch of whole sentences (an AI pick, a clip from before this explanation
+    existed): what select_free would say about it."""
+    near = [k for k, s in enumerate(transcript.sentences) if s.end > start + 0.05 and s.start < end - 0.05]
+    if not near:
+        return None
+    a, b = transcript.sentences[near[0]], transcript.sentences[near[-1]]
+    # Its neighbours too, for "starts in the middle of an answer" and "ends before the answer".
+    lo_t = transcript.sentences[near[0] - 1].start if near[0] > 0 else a.start
+    hi_t = transcript.sentences[near[-1] + 1].end if near[-1] + 1 < len(transcript.sentences) else b.end
+    infos, keep = _analyse(transcript, sig, lo_t, hi_t)
+    if not infos:
+        return None
+    i = keep.index(near[0]) if near[0] in keep else 0
+    j = keep.index(near[-1]) if near[-1] in keep else len(infos) - 1
+    ctx = _context(_analyse(transcript, sig, 0.0, transcript.duration or hi_t)[0] or infos, sig, lo, hi)
+    raw, _, parts = _window(infos, i, j, ctx)
+    score = max(0.0, min(100.0, raw))
+    return Why(total=round(score, 1), source="free", parts=parts, capped=abs(raw - score) > 0.05)
 
 
 def make_title(texts: list[str], max_words: int = 9, max_chars: int = 60) -> str:
@@ -229,7 +454,13 @@ REASONS = {
 }
 
 
-def make_reason(comps: dict[str, float], first: _S) -> str:
+def make_reason(comps: dict[str, float], first: _S, why: Optional[list[WhyPart]] = None) -> str:
+    """One short sentence: the clip's two strongest good points (the "Why this clip" panel has the rest)."""
+    good = sorted((p for p in why or [] if p.kind == "good" and p.points > 0), key=lambda p: -p.points)
+    if good:
+        named = [p.label[0].lower() + p.label[1:] for p in good[:2]]
+        text = " and ".join(named)
+        return text[0].upper() + text[1:] + "."
     weights = config.FREE_WEIGHTS
     ranked = sorted(comps, key=lambda k: comps[k] * weights.get(k, 0), reverse=True)
     parts = []
@@ -289,9 +520,15 @@ def select_visual(sig: Signals, duration: float, lo: float, hi: float, start: fl
         s0 = _snap_to_cut(t0, sig.scene_cuts, start)
         e0 = min(end, s0 + length)
         m, s = divmod(int(s0), 60)
+        why = Why(total=round(40 + 50 * rel, 1), source="visual", parts=[
+            WhyPart(key="visual_base", label="No talking to judge, so it's picked by what you see and hear",
+                    points=40.0, max_points=40.0, kind="info"),
+            WhyPart(key="visual", label=_visual_reason(parts).rstrip("."), detail="compared with the rest of the video",
+                    points=round(50 * rel, 1), max_points=50.0, kind="good" if rel >= 0.5 else "info"),
+        ])
         out.append(Candidate(start=round(s0, 2), end=round(e0, 2), score=round(40 + 50 * rel, 1), source="visual",
                              title=f"Moment at {m}:{s:02d}", reason=_visual_reason(parts),
-                             category="highlight", scores={"visual": round(rel, 3)}))
+                             category="highlight", scores={"visual": round(rel, 3)}, why=why))
     return out
 
 

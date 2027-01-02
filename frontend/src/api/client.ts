@@ -17,6 +17,7 @@ export type HealthItem = S["HealthItem"];
 export type SetupStatus = S["SetupStatus"];
 export type StorageOut = S["StorageOut"];
 export type ActionResult = S["ActionResult"];
+export type SwearOut = S["SwearOut"];
 export type PlatformOut = S["PlatformOut"];
 export type PlatformsOut = S["PlatformsOut"];
 export type PostTextOut = S["PostTextOut"];
@@ -58,6 +59,10 @@ export type KeywordsOut = S["KeywordsOut"];
 export type CaptionLook = S["CaptionLookOut"];
 export type ExportOut = S["ExportOut"];
 export type EstimateOut = S["EstimateOut"];
+export type Speaker = S["Speaker"];
+export type ClipSpeaker = S["ClipSpeaker"];
+export type Why = S["Why"];
+export type WhyPart = S["WhyPart"];
 export type ExportPreset = NonNullable<S["ExportRequest"]["preset"]>;
 export type DesktopOut = S["DesktopOut"];
 export type DesktopTask = S["TaskOut"];
@@ -172,6 +177,10 @@ export const api = {
   renderClip: (id: number) => request<ClipOut>("POST", `/api/clips/${id}/render`),
   originalClip: (id: number) => request<ClipEdit>("GET", `/api/clips/${id}/original`),
   framingPreview: (id: number, body: S["FramingPreviewRequest"]) => request<CropPlan>("POST", `/api/clips/${id}/framing-preview`, body),
+  renameSpeaker: (projectId: number, speakerId: number, name: string) =>
+    request<Speaker[]>("PUT", `/api/projects/${projectId}/speakers/${speakerId}`, { name }),
+  findSpeakers: (projectId: number) => request<ProjectDetail>("POST", `/api/projects/${projectId}/speakers/find`),
+  why: (clipId: number) => request<Why>("GET", `/api/clips/${clipId}/why`),
   words: (projectId: number, start: number, end: number) =>
     request<TranscriptWindow>("GET", `/api/projects/${projectId}/words?start=${Math.max(0, start).toFixed(2)}&end=${Math.max(0, end).toFixed(2)}`),
   deleteClip: (id: number) => request<ActionResult>("DELETE", `/api/clips/${id}`),
@@ -215,6 +224,11 @@ export const api = {
   /** Words worth a punch-in: the loudest, or the AI's choice (useAi, with a key saved). */
   emphasis: (id: number, document: S["TimelineDoc"], useAi: boolean) =>
     request<S["EmphasisOut"]>("POST", `/api/clips/${id}/emphasis`, { document, use_ai: useAi }),
+  timelineSwears: (id: number, document: S["TimelineDoc"], signal?: AbortSignal) =>
+    request<S["SwearOut"]>("POST", `/api/clips/${id}/timeline-swears`, { document }, signal),
+  cleanLanguage: () => request<S["CleanSettings"]>("GET", "/api/clean-language"),
+  saveCleanLanguage: (body: S["CleanSettings"]) => request<S["CleanSettings"]>("PUT", "/api/clean-language", body),
+  resetCleanWords: () => request<S["CleanSettings"]>("POST", "/api/clean-language/reset-words"),
   timelineSpeech: (id: number, document: S["TimelineDoc"], signal?: AbortSignal) =>
     request<S["SpeechOut"]>("POST", `/api/clips/${id}/timeline-speech`, { document }, signal),
   /** Clean up voice on a few seconds of the video's own sound: before, a pause, after (a WAV). */
@@ -237,6 +251,10 @@ export const api = {
     request<FontMetricsOut>("GET", chars === undefined ? url : `${url}?chars=${encodeURIComponent(chars)}`),
   captionEmoji: (id: number, document: S["TimelineDoc"]) => request<EmojiSuggestion[]>("POST", `/api/clips/${id}/caption-emoji`, { document }),
   // Smart tools: each one only suggests, for review in the editor.
+  rateClip: (id: number, rating: number) => request<ActionResult>("PUT", `/api/clips/${id}/rating`, { rating }),
+  learning: () => request<S["LearningOut"]>("GET", "/api/learning"),
+  resetLearning: () => request<S["ResetOut"]>("POST", "/api/learning/reset"),
+  teaser: (id: number, document: S["TimelineDoc"]) => request<S["TeaserOut"]>("POST", `/api/clips/${id}/teaser`, { document }),
   findFillers: (id: number, document: S["TimelineDoc"]) => request<S["FillersOut"]>("POST", `/api/clips/${id}/find-fillers`, { document }),
   findPauses: (id: number, document: S["TimelineDoc"], minLength: number) =>
     request<S["PausesOut"]>("POST", `/api/clips/${id}/find-pauses`, { document, min_length: minLength }),

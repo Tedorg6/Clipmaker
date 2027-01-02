@@ -45,10 +45,10 @@ _ID = r"\d+"
 PHONE_ROUTES: list[tuple[set[str], re.Pattern[str]]] = [
     ({m}, re.compile(p)) for m, ps in {
         "GET": [
-            r"/api/(ping|setup|settings|health|budget|storage|watermark|platforms|registry|sounds|caption-looks|templates|brand-kit|hashtag-sets|about)",
+            r"/api/(ping|setup|settings|health|budget|storage|watermark|clean-language|platforms|registry|sounds|caption-looks|templates|brand-kit|hashtag-sets|about)",
             r"/api/about/licenses/[^/]+", r"/api/sounds/[^/]+\.wav", r"/api/emoji/[^/]+\.webp", r"/api/fonts/[^/]+/metrics",
             r"/api/phone/me", r"/api/projects", rf"/api/projects/{_ID}(/(events|transcript|words|zip))?",
-            rf"/api/clips/{_ID}(/(download|original|captions\.srt|translation\.srt|timeline|snapshots|exports|translate))?",
+            rf"/api/clips/{_ID}(/(download|original|captions\.srt|translation\.srt|timeline|snapshots|exports|translate|why))?",
             rf"/api/clips/{_ID}/post-text/[a-z_]+", r"/api/queue", r"/api/exports", r"/api/exports/(events|speed)",
             rf"/api/exports/{_ID}(/(events|download))?", r"/api/assets", rf"/api/assets/{_ID}/(file|metrics|sound)",
             rf"/api/media/{_ID}/.+", r"/api/translate/models/[a-z]{2,3}/[a-z]{2,3}",
@@ -58,14 +58,14 @@ PHONE_ROUTES: list[tuple[set[str], re.Pattern[str]]] = [
             r"/api/queue/order", rf"/api/queue/{_ID}/(pause|resume)",
             rf"/api/projects/{_ID}/(cancel|resume|more|refind|estimate-length|export-all|apply)",
             rf"/api/clips/{_ID}/(render|export|export-estimate|preview-render|cover|caption-layout|caption-emoji|framing-preview"
-            r"|timeline-captions|timeline-speech|timeline-translation|translate|hook-titles|keywords|emphasis|find-fillers"
-            r"|find-pauses|fit-length|reversed|voice-sample)",
+            r"|timeline-captions|timeline-speech|timeline-swears|timeline-translation|translate|hook-titles|keywords|emphasis|find-fillers"
+            r"|find-pauses|fit-length|reversed|voice-sample|teaser)",
             rf"/api/clips/{_ID}/snapshots/{_ID}/restore", rf"/api/clips/{_ID}/post-text/[a-z_]+/suggest",
             rf"/api/exports/{_ID}/cancel", r"/api/assets", r"/api/assets/video", rf"/api/assets/{_ID}/still",
             rf"/api/templates/{_ID}/apply", r"/api/brand-kit/use", r"/api/caption-looks", r"/api/hashtag-sets",
             r"/api/translate/models/[a-z]{2,3}/[a-z]{2,3}",
         ],
-        "PUT": [rf"/api/clips/{_ID}/timeline", rf"/api/clips/{_ID}/post-text/[a-z_]+"],
+        "PUT": [rf"/api/clips/{_ID}/(timeline|rating)", rf"/api/clips/{_ID}/post-text/[a-z_]+"],
         "PATCH": [rf"/api/projects/{_ID}", rf"/api/clips/{_ID}"],
     }.items() for p in ps
 ]

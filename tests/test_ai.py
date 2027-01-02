@@ -63,7 +63,8 @@ def fake(monkeypatch, client):
 
 
 def _pick(a, b, title="A good one", score=80, category="insightful"):
-    return Pick(first_sentence=a, last_sentence=b, title=title, reason="It works on its own.", category=category, score=score)
+    return Pick(first_sentence=a, last_sentence=b, title=title, reason="It works on its own.", category=category, score=score,
+                hook=score // 10, payoff=score // 10, stands_alone=score // 10, weak_point="")
 
 
 # --- what is sent -------------------------------------------------------------------------------

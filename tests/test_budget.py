@@ -18,7 +18,8 @@ def _answer(tokens=(10000, 2000)):
                            usage=SimpleNamespace(input_tokens=tokens[0], output_tokens=tokens[1],
                                                  cache_creation_input_tokens=0, cache_read_input_tokens=0),
                            parsed_output=Picks(picks=[Pick(first_sentence=0, last_sentence=1, title="t", reason="r",
-                                                           category="insightful", score=70)]))
+                                                           category="insightful", score=70, hook=7, payoff=7,
+                                                           stands_alone=7, weak_point="")]))
 
 
 class Client:

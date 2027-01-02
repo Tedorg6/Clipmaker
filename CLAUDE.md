@@ -761,6 +761,50 @@ See `desktop/README.md` for the architecture, the build and the tests. What to k
 - Turning it off cuts a phone's open live-update streams. `_QuietStop` keeps that expected cancellation out of the
   error log.
 
+### Smarter picking (brief section 6, milestone 4)
+
+- **Who is speaking** (`backend/pipeline/speakers.py`): sherpa-onnx (Apache-2.0, about 15 MB download, 44 MB
+  installed) with two downloaded models, together about 31 MB: pyannote segmentation 3.0 int8 (MIT, (c) 2022 CNRS)
+  and 3D-Speaker CAM++ English VoxCeleb (Apache-2.0; VoxCeleb data CC BY 4.0). Both have SHA-256 checks and are
+  credited on the About page. Diarization runs as a **separate process** (`-m backend.pipeline.speakers`, the frozen
+  role "speakers"): sherpa holds the GIL, and its progress callback can't stop it, so Cancel kills the process.
+  Setting `find_speakers` (default on). One voice found means no speakers are shown. If it fails, the clips are still
+  made, with a notice. `assign` regroups sentences at a handover. Names are per project (`PUT
+  /api/projects/{id}/speakers/{n}`), and the AI only ever sees S1/S2, never typed names.
+- `POST /api/clips/{id}/framing-preview` frames any piece of at least 0.02 s (the editor asks for every piece on
+  the main track, and cutting fillers or pauses can leave very short ones; it searches 20 s around them for faces).
+  It used to refuse anything under 0.5 s with a 400, which left the piece centred and logged errors.
+- Framing follows the voice (`framing.match_voices`): a voice is matched to the face whose lips move most while it
+  talks compared with when it doesn't (lift at least 0.01 and 1.5 times the others'), then the calm SWITCH_HOLD rules
+  apply. An unmatched voice falls back to the old lip rules.
+- **Scoring** (`select_free._window`) keeps the same weights. The total is now the exact sum of `Why.parts` (points
+  = 100 x weight share x component, plus signed bonuses and penalties), clamped to 0..100. Exchange (+6) and
+  punchline (+5) bonuses; mid-answer, before-answer and laugh-after penalties. Opening checks: does the first
+  sentence stand alone, does it raise a question, filler or a pause over 0.7 s in the first 2 s. The score spread
+  matched the old one on the test transcript, so MIN_GOOD_SCORE 38 stays. AI picks get hook/payoff/stands_alone
+  (0-10) and weak_point, and their Why is built from those. Older clips get a "measured" Why on first ask.
+- **Teaser opening** (`pipeline/teaser.py`, `POST /api/clips/{id}/teaser`, `studio/teaser.ts`): a whole clause,
+  1.5-3.5 s, from after 40% of the clip, scored on a following reaction, hook words, sentence end and loudness.
+  Adding it puts a copy of that stretch first (id `teaser…`, a 0.3 s dip-to-white into the clip) and moves text
+  timed after 0.5 s along. The clip then plays from the start, so the words are heard again in place.
+- **Learning** (`services/learning.py`): `feedback` rows (downloaded, exported, edited + amount, deleted, thumbs
+  up/down; `posted` and `skipped` come with milestones 6 and 11) keep the clip's features at that moment. A clip's
+  last word decides: deleted or thumbs down means dropped; downloaded, exported or thumbs up means kept; edited only
+  counts as kept, at half weight. Logistic regression in numpy on standardised features, with L2 = 10. The weight
+  is 0 below 30 decisions and rises to 0.35 at 110. `blend` adds a signed "learned" Why part, so parts still add
+  up. A moment only lifted over MIN_GOOD_SCORE by learning stays below it. Setting `learn_from_me`;
+  `POST /api/learning/reset` also clears thumbs marks. Tests share one database, so conftest empties `feedback`
+  before every test (30 downloads across a run would otherwise start moving other tests' rankings). The conftest
+  one-voice stand-in uses its own `MonkeyPatch.context()`: if it took the `monkeypatch` fixture, a test's patches
+  would be undone only after that test module's own clean-up fixtures ran.
+- **Clean language** (`pipeline/clean.py`): an editable list in setting `clean_language` ("word*" matches endings),
+  and a choice `{audio: leave|mute|bleep, stars}` for downloads and for each platform, overridable per clip with
+  `TimelineDoc.clean`. The export mutes with `volume=0:enable=between(...)` on the main track's joined speech
+  (never music or insets), widened by 40 ms. A bleep is a 1 kHz `aevalsrc` mixed in. Stars are caption corrections,
+  so the burned captions, the preview layout and the .srt agree. The preview gates the main track's sound in
+  WebAudio (`SoundMixer.gate`) and plays an oscillator. The platform rows take effect when ClipMaker prepares a clip
+  for a platform (milestone 6).
+
 ### Platform rules, checked 2027-01-01 (re-check before relying on them)
 
 Direct fetches of developers.facebook.com, developers.tiktok.com and v2.tauri.app are blocked in the cloud

@@ -8,7 +8,7 @@ import re
 from dataclasses import dataclass
 
 from backend import config
-from backend.models import CaptionGroup, CaptionLayout, CaptionLine, CaptionLook, CaptionStyle, Transcript, Word
+from backend.models import CaptionGroup, CaptionLabel, CaptionLayout, CaptionLine, CaptionLook, CaptionStyle, Transcript, Word
 from backend.services import fonts
 
 
@@ -164,7 +164,8 @@ def layout(
             prev_i, prev = current_words[-1]
             ends_sentence = bool(SENTENCE_END.search(edits.get(str(prev_i), prev.text).strip()))
             natural = len(current_words) >= max_words or ends_sentence or word.start - prev.end >= GROUP_PAUSE
-            if i in breaks or (natural and i not in joins):
+            new_voice = word.speaker is not None and prev.speaker is not None and word.speaker != prev.speaker
+            if i in breaks or new_voice or (natural and i not in joins):
                 flush()
         line = current[-1]
         candidate = joiner.join(texts[str(k)] for k in [*line, i])
@@ -187,6 +188,8 @@ def layout(
         if g.end - g.start < MIN_SHOW:
             g.end = round(min(g.start + MIN_SHOW, nxt if nxt > g.start else g.start + MIN_SHOW, duration), 3)
     groups = [g for g in groups if g.end > g.start]
+    if style.speaker_names and len(transcript.speakers) > 1:
+        _name_labels(groups, transcript, w, h, margin_l, margin_r, margin_v, alignment)
 
     return CaptionLayout(
         width=w, height=h, font_family=font.family, font_file=font.file, font_bold=font.bold, font_size=base_size,
@@ -195,6 +198,29 @@ def layout(
         margin_v=margin_v, margin_l=margin_l, margin_r=margin_r, alignment=alignment, rtl=font.rtl,
         groups=groups, texts=texts, look=lk,
     )
+
+
+NAME_SIZE = 0.5  # a speaker's name is this size of the caption's letters
+
+
+def _name_labels(groups: list[CaptionGroup], transcript: Transcript, w: int, h: int, margin_l: int, margin_r: int,
+                 margin_v: int, alignment: int) -> None:
+    """The speaker's name just above each caption they say, in their colour."""
+    by_id = {sp.id: sp for sp in transcript.speakers}
+    cx = (margin_l + (w - margin_r)) / 2
+    for g in groups:
+        sp = by_id.get(g.speaker) if g.speaker is not None else None
+        if sp is None:
+            continue
+        lines = len(g.lines)
+        if alignment == 8:
+            top = margin_v
+        elif alignment == 5:
+            top = h / 2 - lines * g.font_size / 2
+        else:
+            top = h - margin_v - lines * g.font_size
+        size = max(8, round(g.font_size * NAME_SIZE))
+        g.label = CaptionLabel(text=sp.label, color=sp.color, x=round(cx, 2), y=round(top - 0.12 * g.font_size, 2), size=size)
 
 
 def _make_group(lines, group_words, clip_start, base_size, width, max_width, texts, joiner) -> CaptionGroup:
@@ -206,12 +232,14 @@ def _make_group(lines, group_words, clip_start, base_size, width, max_width, tex
     times = []
     for i, w in group_words:
         times.append((i, round(max(0.0, w.start - clip_start), 3), round(max(0.0, w.end - clip_start), 3)))
+    voices = [w.speaker for _, w in group_words if w.speaker is not None]
     return CaptionGroup(
         start=round(max(0.0, first.start - clip_start), 3),
         end=round(max(0.0, last.end - clip_start), 3),
         lines=[CaptionLine(words=line) for line in lines if line],
         word_times=times,
         font_size=size,
+        speaker=max(set(voices), key=voices.count) if voices else None,
     )
 
 
@@ -273,6 +301,11 @@ def build_ass(lay: CaptionLayout, style: CaptionStyle) -> str:
     else:
         header.append(f"Style: Main,{lay.font_family},{lay.font_size},{primary},{primary},{outline_colour},{shadow_colour},{b},0,0,0,"
                       f"100,100,0,0,1,{lk.outline:.1f},{lk.shadow:.1f},{where}")
+    if any(g.label for g in lay.groups):
+        name_outline = max(2.0, lk.outline * 0.6) if not lk.box else 3.0
+        header.append(f"Style: Name,{lay.font_family},{max(8, round(lay.font_size * NAME_SIZE))},{primary},{primary},"
+                      f"{outline_colour if not lk.box else '&H00000000'},&H00000000,-1,0,0,0,100,100,0,0,1,{name_outline:.1f},0,"
+                      f"2,0,0,0,1")
     header += [
         "",
         "[Events]",
@@ -283,6 +316,11 @@ def build_ass(lay: CaptionLayout, style: CaptionStyle) -> str:
     for g in lay.groups:
         prefix = "" if g.font_size == lay.font_size else f"{{\\fs{g.font_size}}}"
         times = g.word_times
+        if g.label is not None:
+            lb = g.label
+            events.append(f"Dialogue: 2,{_ass_time(g.start)},{_ass_time(g.end)},Name,,0,0,0,,"
+                          f"{{\\an2\\pos({lb.x:.1f},{lb.y:.1f})\\fs{lb.size}\\1c{_ass_color(lb.color, '#FFFFFF')}}}"
+                          f"{_ass_escape(lb.text)}")
         if lk.box:
             plain = "\\N".join(joiner.join(_ass_escape(lay.texts[str(i)]) for i in line.words) for line in g.lines)
             events.append(f"Dialogue: 0,{_ass_time(g.start)},{_ass_time(g.end)},Box,,0,0,0,,{prefix}{plain}")

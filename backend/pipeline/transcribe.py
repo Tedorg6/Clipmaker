@@ -293,7 +293,9 @@ def group_sentences(
         ends = bool(SENTENCE_END.search(w.text)) and w.text.lower() not in ABBREVIATIONS
         count = i - start + 1
         too_long = count >= max_words or (w.end - words[start].start) >= max_seconds
-        if last or ends or gap >= pause_split:
+        # Another voice takes over: a new sentence, even without a full stop.
+        handover = not last and w.speaker is not None and words[i + 1].speaker is not None and words[i + 1].speaker != w.speaker
+        if last or ends or gap >= pause_split or handover:
             groups.append((start, i))
             start = i + 1
         elif too_long:
@@ -306,7 +308,10 @@ def group_sentences(
     sentences = []
     for idx, (a, b) in enumerate(groups):
         text = sep.join(w.text for w in words[a:b + 1]).strip()
-        sentences.append(Sentence(id=idx, start=words[a].start, end=words[b].end, text=text, first_word=a, last_word=b))
+        voices = [w.speaker for w in words[a:b + 1] if w.speaker is not None]
+        speaker = max(set(voices), key=voices.count) if voices else None
+        sentences.append(Sentence(id=idx, start=words[a].start, end=words[b].end, text=text, first_word=a, last_word=b,
+                                  speaker=speaker))
     return sentences
 
 

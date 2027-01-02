@@ -15,8 +15,8 @@ from backend import db
 from backend.errors import friendly
 from backend.models import (
     Notice,
-    CaptionStyle, ClipOptions, ClipOut, CropPlan, FriendlyError, JobOut, MediaInfo,
-    ProjectDetail, ProjectSummary,
+    CaptionStyle, ClipOptions, ClipOut, ClipSpeaker, CropPlan, FriendlyError, JobOut, MediaInfo,
+    ProjectDetail, ProjectSummary, Transcript, Why,
 )
 from backend.services import storage
 
@@ -59,7 +59,42 @@ def rel_in_project(path: Path) -> str:
     return f"clips/{path.name}"
 
 
-def clip_out(row: dict) -> ClipOut:
+_transcripts: dict[str, tuple[int, Transcript]] = {}
+_transcripts_lock = threading.Lock()
+
+
+def cached_transcript(pdir: Path) -> Optional[Transcript]:
+    """The project's transcript, read again only when its file changes (pages with live updates ask often)."""
+    path = pdir / "transcript.json"
+    try:
+        stamp = path.stat().st_mtime_ns
+    except OSError:
+        return None
+    key = str(path)
+    with _transcripts_lock:
+        hit = _transcripts.get(key)
+        if hit and hit[0] == stamp:
+            return hit[1]
+    try:
+        t = Transcript.model_validate_json(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    with _transcripts_lock:
+        _transcripts[key] = (stamp, t)
+        while len(_transcripts) > 8:
+            _transcripts.pop(next(iter(_transcripts)))
+    return t
+
+
+def clip_speakers(transcript: Optional[Transcript], start: float, end: float) -> list[ClipSpeaker]:
+    if transcript is None or len(transcript.speakers) < 2:
+        return []
+    from backend.pipeline import speakers
+
+    return [ClipSpeaker(id=k, share=v) for k, v in speakers.shares(transcript, start, end)]
+
+
+def clip_out(row: dict, transcript: Optional[Transcript] = None) -> ClipOut:
     pid = row["project_id"]
     out_path = row.get("output_path")
     video_url = download_url = srt_url = poster_url = file_name = None
@@ -88,7 +123,16 @@ def clip_out(row: dict) -> ClipOut:
         status=row["status"], error=FriendlyError(**err) if err else None, version=row["version"],
         video_url=video_url, download_url=download_url, srt_url=srt_url, poster_url=poster_url,
         file_name=file_name, draft=db.loads(row.get("draft")),
+        speakers=clip_speakers(transcript, row["start"], row["end"]),
+        why=Why(**db.loads(row["why"])) if row.get("why") else None,
+        rating=int(row.get("rating") or 0),
     )
+
+
+def clip_with_speakers(conn: sqlite3.Connection, row: dict) -> ClipOut:
+    """clip_out, with who talks in it (from the project's transcript)."""
+    project = conn.execute("SELECT * FROM projects WHERE id=?", (row["project_id"],)).fetchone()
+    return clip_out(row, cached_transcript(storage.project_dir(dict(project))) if project else None)
 
 
 def job_out(row: Optional[dict]) -> Optional[JobOut]:
@@ -138,7 +182,7 @@ def project_summary(conn: sqlite3.Connection, row: dict, size: Optional[int] = N
 
 def latest_job(conn: sqlite3.Connection, project_id: int) -> Optional[dict]:
     row = conn.execute(
-        "SELECT * FROM jobs WHERE project_id=? AND kind IN ('process','more','refind') ORDER BY id DESC LIMIT 1",
+        "SELECT * FROM jobs WHERE project_id=? AND kind IN ('process','more','refind','speakers') ORDER BY id DESC LIMIT 1",
         (project_id,),
     ).fetchone()
     return dict(row) if row else None
@@ -147,19 +191,15 @@ def latest_job(conn: sqlite3.Connection, project_id: int) -> Optional[dict]:
 def project_detail(conn: sqlite3.Connection, row: dict, with_size: bool = False) -> ProjectDetail:
     pdir = storage.project_dir(row)
     summary = project_summary(conn, row, size=None if with_size else 0)
-    clips = [clip_out(dict(r)) for r in conn.execute(
+    tr = cached_transcript(pdir)
+    clips = [clip_out(dict(r), tr) for r in conn.execute(
         "SELECT * FROM clips WHERE project_id=? ORDER BY rank", (row["id"],))]
     err = db.loads(row.get("error"))
     media_path = pdir / "media.json"
     media = MediaInfo(**json.loads(media_path.read_text())) if media_path.exists() else None
     preview = pdir / "preview" / "preview.mp4"
     transcript = pdir / "transcript.json"
-    no_speech = False
-    if transcript.exists():
-        try:
-            no_speech = bool(json.loads(transcript.read_text(encoding="utf-8")).get("no_speech"))
-        except (OSError, ValueError):
-            no_speech = False
+    no_speech = bool(tr and tr.no_speech)
     return ProjectDetail(
         **summary.model_dump(),
         options=ClipOptions(**db.loads(row["options"], {})),
@@ -175,4 +215,6 @@ def project_detail(conn: sqlite3.Connection, row: dict, with_size: bool = False)
         has_transcript=transcript.exists(),
         no_speech=no_speech,
         media=media,
+        speakers=tr.speakers if tr else [],
+        speakers_checked=bool(tr and tr.speakers_checked),
     )

@@ -18,7 +18,7 @@ from pydantic import BaseModel
 
 from backend import config
 from backend.errors import Cancelled
-from backend.models import Candidate, Signals, Transcript
+from backend.models import Candidate, Signals, Transcript, Why, WhyPart
 from backend.pipeline.select_free import SPONSOR
 from backend.services import proc
 
@@ -48,6 +48,10 @@ class Pick(BaseModel):
     reason: str
     category: Literal["funny", "insightful", "emotional", "surprising", "how-to", "story", "debate", "highlight"]
     score: int
+    hook: int  # 0-10: how well the first sentence grabs
+    payoff: int  # 0-10: how satisfying the end is (the answer, the punchline, the point)
+    stands_alone: int  # 0-10: makes sense without the rest of the video
+    weak_point: str  # one short phrase, or "" if none
 
 
 class Picks(BaseModel):
@@ -75,12 +79,15 @@ Rules:
 - A clip is a run of whole consecutive sentences, given by the numbers of its first and last sentence. You cannot skip or reorder sentences, so never choose a run whose meaning would only work with parts left out.
 - Keep each clip between {lo} and {hi} seconds long. Each line shows its start and end time so you can check.
 - Clips may not overlap each other, or the ranges listed as already used.
+- When lines are marked S1, S2 and so on, those are different voices. A question from one voice with the other's whole answer makes a good clip; a clip that starts in the middle of an answer, or ends on a question before its answer, does not.
 
 For each clip give:
 - title: up to 60 characters, in the language of the video, catchy but true to what is said.
 - reason: one plain sentence, for the video's owner, saying why this moment works.
 - category: the best fit.
 - score: 0 to 100, how well it would do on its own.
+- hook, payoff, stands_alone: 0 to 10 each, for the opening, the ending, and making sense without the rest of the video.
+- weak_point: the clip's main weakness in a few plain words ("ends a little abruptly"), or an empty string.
 
 Return up to {n} clips, best first. If there are fewer good moments, return fewer."""
 
@@ -98,14 +105,53 @@ def _clean(text: str) -> str:
 
 def transcript_lines(transcript: Transcript, sig: Optional[Signals], start: float, end: float) -> list[tuple[int, str]]:
     jumps = sorted(sig.jumps) if sig else []
+    voices = len(transcript.speakers) > 1  # only S1, S2...: never the names typed in the app
     lines = []
     for s in transcript.sentences:
         if s.end <= start or s.start >= end:
             continue
         reaction = any(s.start <= j <= s.end + 1.5 for j in jumps)
         mark = " [reaction]" if reaction else ""
-        lines.append((s.id, f"[{s.id}] {_clock(s.start)}-{_clock(s.end)}{mark} | {_clean(s.text)}"))
+        who = f" S{s.speaker + 1}" if voices and s.speaker is not None else ""
+        lines.append((s.id, f"[{s.id}] {_clock(s.start)}-{_clock(s.end)}{who}{mark} | {_clean(s.text)}"))
     return lines
+
+
+def _part(value: int) -> int:
+    return max(0, min(10, int(value)))
+
+
+def explain_pick(p: Pick, transcript: Transcript, first: int, last: int) -> tuple[float, Why]:
+    """The AI's own parts, as points that add up to the score: the opening (40), the ending (40) and making sense
+    alone (20). Its weak point is named; nothing it says is shown as measured fact."""
+    by_id = {s.id: s for s in transcript.sentences}
+    a, b = by_id[first], by_id[last]
+    hook, payoff, alone = _part(p.hook), _part(p.payoff), _part(p.stands_alone)
+
+    def level(v: int, strong: str, good: str, weak: str) -> tuple[str, str]:
+        return (strong, "good") if v >= 8 else (good, "good") if v >= 5 else (weak, "weak")
+
+    parts = []
+    label, kind = level(hook, "Strong opening", "Good opening", "Weak opening")
+    parts.append(WhyPart(key="ai_hook", label=label, detail=_quote(a.text), points=4.0 * hook, max_points=40.0,
+                         kind=kind, spans=[(a.start, a.end)]))
+    label, kind = level(payoff, "Strong payoff", "Good payoff", "Weak payoff")
+    parts.append(WhyPart(key="ai_payoff", label=label, detail=_quote(b.text), points=4.0 * payoff, max_points=40.0,
+                         kind=kind, spans=[(b.start, b.end)]))
+    label, kind = level(alone, "Makes sense on its own", "Mostly makes sense on its own", "Needs what came before")
+    parts.append(WhyPart(key="ai_alone", label=label, points=2.0 * alone, max_points=20.0, kind=kind))
+    weak = _clean(p.weak_point)[:80].strip(" .")
+    if weak:
+        parts.append(WhyPart(key="ai_weak", label=weak[0].upper() + weak[1:], points=0.0, kind="weak"))
+    total = float(sum(x.points for x in parts))
+    return total, Why(total=total, source="ai", parts=parts)
+
+
+def _quote(text: str, limit: int = 90) -> str:
+    text = " ".join(text.split())
+    if len(text) > limit:
+        text = text[:limit].rsplit(" ", 1)[0].rstrip(",;:") + "…"
+    return f"“{text}”"
 
 
 def build_request(lines: list[str], *, lo: float, hi: float, n: int, duration: float,
@@ -252,11 +298,14 @@ def picks_to_candidates(picks: list[Pick], transcript: Transcript, allowed: set[
             log.info("ignoring a pick that includes a sponsor read: %s-%s", first, last)
             continue
         a, b = by_id[first], by_id[last]
+        total, why = explain_pick(p, transcript, first, last)
         out.append(Candidate(
             start=a.start, end=b.end, first_sentence=first, last_sentence=last,
             title=_clean(p.title)[:80], reason=_clean(p.reason)[:300],
             category=p.category if p.category in CATEGORIES else "highlight",
-            scores={"ai": float(max(0, min(100, p.score)))}, score=float(max(0, min(100, p.score))), source="ai",
+            scores={"ai": total, "ai_overall": float(max(0, min(100, p.score))),
+                    "hook": _part(p.hook) / 10, "payoff": _part(p.payoff) / 10, "alone": _part(p.stands_alone) / 10},
+            score=total, source="ai", why=why,
         ))
     return out
 

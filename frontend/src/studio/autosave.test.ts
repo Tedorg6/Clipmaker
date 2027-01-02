@@ -23,6 +23,7 @@ const doc = (): Doc => ({
   voice: { clean: 0 },
   markers: [],
     jumpZoom: false,
+    clean: null,
 });
 
 beforeEach(() => {

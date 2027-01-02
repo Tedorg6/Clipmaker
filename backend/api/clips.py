@@ -11,14 +11,14 @@ from fastapi import APIRouter
 from fastapi.responses import FileResponse
 
 from backend import config, db
-from backend.api.common import clip_out, fail, get_clip_row, get_project_row
+from backend.api.common import clip_with_speakers, fail, get_clip_row, get_project_row
 from pydantic import Field
 
 from backend.models import (
-    ActionResult, CaptionLayout, CaptionLayoutRequest, ClipEdit, ClipOut, CropPlan, FramingPreviewRequest, Out,
+    ActionResult, CaptionLayout, CaptionLayoutRequest, ClipEdit, ClipOut, CropPlan, FramingPreviewRequest, Out, Why, WhyPart,
 )
 from backend.pipeline import exports, runner
-from backend.services import storage
+from backend.services import learning, storage
 from backend.timeline import compiler, store
 
 router = APIRouter(prefix="/api/clips", tags=["clips"])
@@ -30,7 +30,31 @@ MAX_CLIP = 180.0
 @router.get("/{clip_id}", response_model=ClipOut)
 def get_clip(clip_id: int) -> ClipOut:
     with db.db() as conn:
-        return clip_out(get_clip_row(conn, clip_id))
+        return clip_with_speakers(conn, get_clip_row(conn, clip_id))
+
+
+@router.get("/{clip_id}/why", response_model=Why)
+def get_why(clip_id: int) -> Why:
+    """What the clip's score is made of. A clip made before ClipMaker explained its picks gets its parts measured
+    now, once; its score stays what it was."""
+    with db.db() as conn:
+        clip = get_clip_row(conn, clip_id)
+        project = get_project_row(conn, clip["project_id"])
+    if clip.get("why"):
+        return Why(**db.loads(clip["why"]))
+    pdir = storage.project_dir(project)
+    t = runner.load_transcript(pdir)
+    scores = db.loads(clip["scores"], {}) or {}
+    source = "ai" if "ai" in scores else "visual" if "visual" in scores else "free"
+    why = runner.explain_clip(project["id"], t, clip["orig_start"], clip["orig_end"], clip["score"], source) if t else None
+    if why is None:
+        visual = source == "visual" or (t is not None and t.no_speech)
+        label = "Picked for movement and sound" if visual else "Nothing to measure"
+        why = Why(total=clip["score"], source=source, measured=True, parts=[WhyPart(
+            key="visual" if visual else "none", label=label, detail=clip["reason"] or "", points=0.0, kind="info")])
+    with db.db() as conn:
+        conn.execute("UPDATE clips SET why=? WHERE id=?", (why.model_dump_json(), clip_id))
+    return why
 
 
 @router.patch("/{clip_id}", response_model=ClipOut)
@@ -85,7 +109,7 @@ def edit_clip(clip_id: int, body: ClipEdit) -> ClipOut:
                 conn.execute("ROLLBACK")
                 raise
     with db.db() as conn:
-        return clip_out(get_clip_row(conn, clip_id))
+        return clip_with_speakers(conn, get_clip_row(conn, clip_id))
 
 
 @router.post("/{clip_id}/render", response_model=ClipOut)
@@ -114,7 +138,7 @@ def render_clip(clip_id: int) -> ClipOut:
                      " error=NULL WHERE id=?", (clip_id,))
     runner.enqueue(clip["project_id"], "render", clip_id=clip_id)
     with db.db() as conn:
-        return clip_out(get_clip_row(conn, clip_id))
+        return clip_with_speakers(conn, get_clip_row(conn, clip_id))
 
 
 @router.get("/{clip_id}/original", response_model=ClipEdit)
@@ -136,6 +160,8 @@ def delete_clip(clip_id: int) -> ActionResult:
     with db.db() as conn:
         clip = get_clip_row(conn, clip_id)
         project = get_project_row(conn, clip["project_id"])
+    learning.record_safely(clip_id, "deleted")  # before the row goes: the record keeps what the clip was like
+    with db.db() as conn:
         conn.execute("DELETE FROM clips WHERE id=?", (clip_id,))
     for key in ("output_path", "srt_path"):
         if clip.get(key):
@@ -158,6 +184,8 @@ def download_clip(clip_id: int, kind: str = "mp4") -> FileResponse:
     if not storage.is_inside(path, storage.project_dir(project)):
         raise fail("unexpected", status=403, message="That file isn't part of this project.")
     media = "application/x-subrip" if kind == "srt" else "video/mp4"
+    if kind != "srt":
+        learning.record_safely(clip_id, "downloaded")
     return FileResponse(path, media_type=media, headers={
         "Content-Disposition": f"attachment; filename=\"clip{path.suffix}\"; filename*=UTF-8''{quote(path.name)}",
     })
@@ -187,8 +215,8 @@ def framing_preview(clip_id: int, body: FramingPreviewRequest) -> CropPlan:
         clip = get_clip_row(conn, clip_id)
         project = get_project_row(conn, clip["project_id"])
     pdir = storage.project_dir(project)
-    if body.end - body.start < 0.5:
-        raise fail("unexpected", message="The clip is too short to frame.")
+    if body.end - body.start < 0.02:  # a piece left by cutting fillers or pauses can be very short, but not empty
+        raise fail("unexpected", status=422, message="There's nothing to frame between those times.")
     w, h = config.SHAPES[body.shape]
     if body.asset_id is not None:
         from backend.pipeline import probe
@@ -204,10 +232,15 @@ def framing_preview(clip_id: int, body: FramingPreviewRequest) -> CropPlan:
     if media is None:
         raise fail("unexpected", status=404, message="This video isn't ready yet.")
     sig = runner.load_signals(pdir)
+    from backend.api.common import cached_transcript
+    from backend.pipeline import speakers
+
+    tr = cached_transcript(pdir)
     return framing.plan_crop(
         storage.source_file(pdir) or pdir / "preview" / "preview.mp4", media, body.start, body.end, w, h,
         mode=body.framing_mode, manual=body.manual_crop, preview=pdir / "preview" / "preview.mp4",
         scene_cuts=sig.scene_cuts if sig else None, pad=20.0,
+        turns=speakers.turns_between(tr, body.start, body.end) if tr else None,
     )
 
 
@@ -327,3 +360,20 @@ def emphasis(clip_id: int, body: EmphasisRequest) -> EmphasisOut:
     audio = {r: em.pcm(preview, r[0], r[1]) for r in ranges}
     em.word_levels(spans, audio)
     return EmphasisOut(spots=[EmphasisSpot(**vars(s)) for s in em.loudest(spots, doc.duration)], source="loudness", note=note)
+
+
+class RatingIn(Out):
+    rating: int = Field(ge=-1, le=1)  # 1 thumbs up, -1 thumbs down, 0 neither
+
+
+@router.put("/{clip_id}/rating", response_model=ActionResult)
+def rate_clip(clip_id: int, body: RatingIn) -> ActionResult:
+    """A thumbs up or down (brief section 6.4). It only teaches the ranking; nothing else changes."""
+    with db.db() as conn:
+        get_clip_row(conn, clip_id)
+        conn.execute("UPDATE clips SET rating=? WHERE id=?", (body.rating, clip_id))
+        conn.execute("DELETE FROM feedback WHERE clip_id=? AND kind IN ('thumbs_up','thumbs_down')", (clip_id,))
+    if body.rating:
+        learning.record_safely(clip_id, "thumbs_up" if body.rating > 0 else "thumbs_down")
+    learning.forget_cache()
+    return ActionResult(ok=True)

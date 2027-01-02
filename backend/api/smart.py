@@ -333,3 +333,31 @@ def hook_titles(clip_id: int, body: TitlesRequest) -> TitlesOut:
     except select_ai.AIError as exc:
         raise fail("unexpected", status=502, message=_ai_failed(exc) + ". Try again in a moment.")
     return TitlesOut(titles=titles, cost_usd=round(cost, 4), source="ai")
+
+
+# --- teaser opening ------------------------------------------------------------------------------------------
+
+
+class TeaserOut(Out):
+    found: bool
+    words: list[int] = Field(default_factory=list)  # word numbers in the transcript
+    source_start: float = 0.0
+    source_end: float = 0.0
+    t: float = 0.0  # where it is now, on the clip's timeline
+    text: str = ""
+    reasons: list[str] = Field(default_factory=list)
+
+
+@router.post("/{clip_id}/teaser", response_model=TeaserOut)
+def suggest_teaser(clip_id: int, body: DocRequest) -> TeaserOut:
+    """The best two or three seconds of the payoff, to show first (brief section 6.2). Only a suggestion: the
+    editor plays it and adds it when asked."""
+    from backend.pipeline import teaser
+
+    got = Loaded(clip_id, body)
+    heard = [(w.i, w.t, w.end) for w in got.words]
+    found = teaser.suggest(got.transcript, runner.load_signals(got.pdir), heard, got.doc.duration)
+    if found is None:
+        return TeaserOut(found=False)
+    return TeaserOut(found=True, words=found.words, source_start=found.source_start, source_end=found.source_end,
+                     t=found.t, text=found.text, reasons=found.reasons)

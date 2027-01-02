@@ -3,8 +3,8 @@
 // until you apply it, and one Undo takes it back.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Wand2 } from "lucide-react";
-import { api, toFriendly, type FillerOut, type FitOut, type PauseOut, type WindowWord } from "../api/client";
-import { Button, Slider, Toggle, toast } from "../ui";
+import { api, toFriendly, type FillerOut, type FitOut, type PauseOut, type SwearOut, type WindowWord } from "../api/client";
+import { Button, Segmented, Slider, Toggle, toast } from "../ui";
 import LengthWheel from "../wheel/LengthWheel";
 import { TARGET_VALUES, type WheelValue } from "../wheel/physics";
 import { dollars, useAi, type Ai } from "./ai";
@@ -17,8 +17,9 @@ import { Section } from "./panel-parts";
 import type { PreviewEngine } from "./preview/engine";
 import { useEditor, type EditorStore } from "./store";
 import { selectAdded } from "./keys";
+import { addTeaser, removeTeaser, teaserLength, teaserPiece } from "./teaser";
 
-type Props = { store: EditorStore; engine: PreviewEngine | null; clipId: number; words: WindowWord[]; hasSpeech: boolean };
+type Props = { store: EditorStore; engine: PreviewEngine | null; clipId: number; words: WindowWord[]; hasSpeech: boolean; swears?: SwearOut | null };
 
 /** Something found for a doc: when the clip changes, the list no longer fits it and goes. */
 function useFound<T>(doc: Doc): [T | null, (v: T | null) => void] {
@@ -37,7 +38,7 @@ const friendly = (e: unknown) => {
   return f.message ? `${f.title} ${f.message}` : f.title;
 };
 
-export default function SmartDrawer({ store, engine, clipId, words, hasSpeech }: Props) {
+export default function SmartDrawer({ store, engine, clipId, words, hasSpeech, swears = null }: Props) {
   const doc = useEditor(store, (s) => s.doc);
   const ai = useAi();
   if (!hasSpeech) {
@@ -54,9 +55,167 @@ export default function SmartDrawer({ store, engine, clipId, words, hasSpeech }:
       <Pauses store={store} engine={engine} clipId={clipId} doc={doc} />
       <FitToLength store={store} clipId={clipId} words={words} doc={doc} ai={ai} />
       <Section title="Jump-cut zoom"><JumpZoom store={store} doc={doc} /></Section>
+      <Teaser store={store} engine={engine} clipId={clipId} doc={doc} />
+      <Swears store={store} engine={engine} swears={swears} />
       <HookTitles store={store} engine={engine} clipId={clipId} words={words} doc={doc} ai={ai} />
       <AiHelpers store={store} clipId={clipId} words={words} doc={doc} ai={ai} />
     </div>
+  );
+}
+
+// --- swear words (brief section 6.5) -------------------------------------------------------------------------
+
+const SWEAR_SOUND: { value: "leave" | "mute" | "bleep"; label: string }[] = [
+  { value: "leave", label: "Leave" },
+  { value: "mute", label: "Mute" },
+  { value: "bleep", label: "Bleep" },
+];
+
+function Swears({ store, engine, swears }: { store: EditorStore; engine: PreviewEngine | null; swears: SwearOut | null }) {
+  // The clip's own choice is read from the edit itself (the server's answer comes a moment later).
+  const own = useEditor(store, (s) => s.doc.clean);
+  if (!swears) return null;
+  const found = swears.words;
+  const now = own ?? { audio: swears.audio, stars: swears.stars };
+  const choose = (audio: "leave" | "mute" | "bleep", stars: boolean) => {
+    const label = audio === "leave" ? (stars ? "Starred swear words in the captions" : "Left swear words as they are")
+      : `${audio === "mute" ? "Muted" : "Bleeped"} swear words${stars ? " and starred them" : ""}`;
+    store.getState().edit(label, (d) => void (d.clean = { audio, stars }));
+  };
+  const follow = () => store.getState().edit("Swear words follow the settings", (d) => void (d.clean = null));
+  return (
+    <Section title="Swear words">
+      {found.length === 0 ? (
+        <p className="text-sm text-muted">No word from your swear word list is said in this clip. Change the list in Settings.</p>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm">
+            {found.length === 1 ? "1 swear word" : `${found.length} swear words`} in this clip:{" "}
+            {found.map(([t, , word], n) => (
+              <span key={n}>
+                {n > 0 && ", "}
+                <button type="button" className="tabular font-semibold underline-offset-4 hover:underline" onClick={() => engine?.seek(Math.max(0, t - 0.6))}>
+                  “{word.replace(/^[^\p{L}\p{N}*]+|[^\p{L}\p{N}*]+$/gu, "")}” at {formatClock(t)}
+                </button>
+              </span>
+            ))}
+          </p>
+          <Segmented
+            label="In the sound"
+            value={now.audio}
+            options={SWEAR_SOUND}
+            onChange={(v) => choose(v as "leave" | "mute" | "bleep", now.stars)}
+          />
+          <Toggle label="Star them in the captions" hint="“f***” in the captions and the subtitles file." checked={now.stars} onChange={(v) => choose(now.audio, v)} />
+          <p className="text-sm text-muted">
+            {own ? (
+              <>
+                This clip's own choice.{" "}
+                <button type="button" className="font-semibold text-paper underline underline-offset-4" onClick={follow}>Use the settings instead</button>
+              </>
+            ) : (
+              "From your settings for downloads. A change here is for this clip only."
+            )}
+          </p>
+        </div>
+      )}
+    </Section>
+  );
+}
+
+// --- teaser opening (brief section 6.2) ---------------------------------------------------------------------
+
+type TeaserFound = { text: string; t: number; s0: number; s1: number; reasons: string[] } | false;
+
+function Teaser({ store, engine, clipId, doc }: { store: EditorStore; engine: PreviewEngine | null; clipId: number; doc: Doc }) {
+  const [found, setFound] = useFound<TeaserFound>(doc);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const stopAt = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopAt.current?.(), []);
+  const piece = teaserPiece(doc);
+
+  const find = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.teaser(clipId, store.getState().doc);
+      setFound(r.found ? { text: r.text, t: r.t, s0: r.source_start, s1: r.source_end, reasons: r.reasons } : false);
+    } catch (e) {
+      setError(friendly(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  /** Play a stretch of the timeline, then stop. */
+  const listen = (from: number, length: number) => {
+    if (!engine) return;
+    stopAt.current?.();
+    engine.seek(from);
+    engine.play();
+    let started = false;
+    const off = engine.subscribe((t, playing) => {
+      if (playing) started = true;
+      if ((started && !playing) || t >= from + length) {
+        if (playing) engine.pause();
+        off();
+        stopAt.current = null;
+      }
+    });
+    stopAt.current = off;
+  };
+  const add = () => {
+    if (!found) return;
+    let ok = false;
+    store.getState().edit("Added a teaser opening", (d) => void (ok = addTeaser(d, found.s0, found.s1)));
+    if (!ok) setError("That moment isn't in the clip as it is now. Find a teaser again.");
+    else {
+      toast("The clip now opens with the teaser. Undo takes it out.");
+      listen(0, teaserLength(store.getState().doc) + 1.5);
+    }
+  };
+  const remove = () => {
+    store.getState().edit("Removed the teaser opening", (d) => void removeTeaser(d));
+  };
+
+  return (
+    <Section title="Teaser opening">
+      {piece ? (
+        <div className="space-y-3">
+          <p className="text-sm">The clip opens with a teaser from later on, then starts from the beginning.</p>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" onClick={() => listen(0, teaserLength(doc) + 1.5)} disabled={!engine}>Play the opening</Button>
+            <Button size="sm" variant="quiet" onClick={remove}>Remove teaser</Button>
+          </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-sm text-muted">Show the best two or three seconds of the payoff first, as a taste of what's coming, then play the clip from the start. You choose whether to use it.</p>
+          {found === null && <Button size="sm" onClick={find} busy={busy} icon={Wand2}>Suggest a teaser</Button>}
+          {found === false && (
+            <p className="text-sm text-muted">
+              No short, complete line in the second half of this clip would work as a teaser.{" "}
+              <button type="button" className="font-semibold text-paper underline underline-offset-4" onClick={find}>Look again</button>
+            </p>
+          )}
+          {found && (
+            <div className="rounded-md bg-raised p-3">
+              <p className="text-base font-semibold">“{found.text}”</p>
+              <p className="tabular mt-1 text-sm text-muted">
+                At {formatClock(found.t)}, {seconds(found.s1 - found.s0)}
+                {found.reasons.length > 0 && ` · ${found.reasons.join(", ")}`}
+              </p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Button size="sm" onClick={() => listen(found.t, found.s1 - found.s0 + 0.2)} disabled={!engine}>Listen</Button>
+                <Button size="sm" variant="primary" onClick={add}>Open with this</Button>
+                <Button size="sm" variant="quiet" onClick={() => setFound(null)}>Not this</Button>
+              </div>
+            </div>
+          )}
+          <Problem text={error} />
+        </div>
+      )}
+    </Section>
   );
 }
 

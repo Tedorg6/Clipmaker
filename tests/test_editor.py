@@ -163,8 +163,13 @@ def test_framing_preview(client, finished):
                          json={"start": 10.0, "end": 25.0, "shape": "9:16", "framing_mode": "manual", "manual_crop": {"x": 0.9, "y": 0.5}}).json()
     key = manual["segments"][0]["keys"][0]
     assert key["x"] == manual["src_w"] - manual["crop_w"] / 2  # pushed in so the box stays inside the picture
+    # A very short piece (left between two cut fillers) is framed like any other; an empty one is refused.
+    short = client.post(f"/api/clips/{clip['id']}/framing-preview",
+                        json={"start": 10.0, "end": 10.2, "shape": "9:16", "framing_mode": "auto"})
+    assert short.status_code == 200, short.text
+    assert short.json()["clip_start"] == 10.0 and short.json()["segments"][-1]["end"] == pytest.approx(0.2)
     assert client.post(f"/api/clips/{clip['id']}/framing-preview",
-                       json={"start": 10.0, "end": 10.2, "shape": "9:16", "framing_mode": "auto"}).status_code == 400
+                       json={"start": 10.0, "end": 10.0, "shape": "9:16", "framing_mode": "auto"}).status_code == 422
 
 
 def test_face_search_reuse_matches_a_fresh_search(tmp_path):

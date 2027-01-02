@@ -22,7 +22,7 @@ from backend.api.common import (
 from backend.errors import ClipMakerError
 from backend.models import (
     ActionResult, ClipOptions, CreateProjectRequest, InspectRequest, InspectResult, LengthEstimate, LengthRequest, MoreRequest, RefindRequest,
-    ProjectDetail, ProjectSummary, RenameRequest, Transcript, TranscriptWindow, VideoInfo, WindowWord,
+    ProjectDetail, ProjectSummary, RenameRequest, Transcript, TranscriptWindow, VideoInfo, WindowWord, Speaker, SpeakerRename,
 )
 from backend.pipeline import fetch, intake, runner
 from backend.services import storage
@@ -166,7 +166,7 @@ def resume_project(project_id: int) -> ProjectDetail:
     with db.db() as conn:
         row = get_project_row(conn, project_id)
         busy = conn.execute(
-            "SELECT COUNT(*) FROM jobs WHERE project_id=? AND kind IN ('process','more','refind') AND status IN ('queued','running')",
+            "SELECT COUNT(*) FROM jobs WHERE project_id=? AND kind IN ('process','more','refind','speakers') AND status IN ('queued','running')",
             (project_id,),
         ).fetchone()[0]
     if not busy:
@@ -179,7 +179,7 @@ def resume_project(project_id: int) -> ProjectDetail:
 
 def _busy(conn, project_id: int) -> bool:
     return conn.execute(
-        "SELECT COUNT(*) FROM jobs WHERE project_id=? AND kind IN ('process','more','refind') AND status IN ('queued','running')",
+        "SELECT COUNT(*) FROM jobs WHERE project_id=? AND kind IN ('process','more','refind','speakers') AND status IN ('queued','running')",
         (project_id,),
     ).fetchone()[0] > 0
 
@@ -248,11 +248,52 @@ def get_words(project_id: int, start: float = Query(0.0, ge=0), end: float = Que
     if t is None:
         raise fail("unexpected", status=404, message="There's no transcript for this video yet.")
     end = min(end, start + 1200)
-    words = [WindowWord(i=i, text=w.text, start=w.start, end=w.end)
+    many = len(t.speakers) > 1
+    words = [WindowWord(i=i, text=w.text, start=w.start, end=w.end, speaker=w.speaker if many else None)
              for i, w in enumerate(t.words) if w.end > start and w.start < end]
     inside = [s for s in t.sentences if s.end > start and s.start < end]
     return TranscriptWindow(language=t.language, words=words, sentence_starts=[s.start for s in inside],
-                            sentence_ends=[s.end for s in inside])
+                            sentence_ends=[s.end for s in inside], speakers=t.speakers if many else [])
+
+
+_rename_lock = threading.Lock()
+
+
+@router.put("/projects/{project_id}/speakers/{speaker_id}", response_model=list[Speaker])
+def rename_speaker(project_id: int, speaker_id: int, body: SpeakerRename) -> list[Speaker]:
+    """Name a voice ("Alex" instead of "Speaker 1"). An empty name goes back to "Speaker N"."""
+    with db.db() as conn:
+        row = get_project_row(conn, project_id)
+    pdir = storage.project_dir(row)
+    name = " ".join(body.name.split())[:40]
+    with _rename_lock:
+        t = runner.load_transcript(pdir)
+        if t is None or not any(sp.id == speaker_id for sp in t.speakers):
+            raise fail("unexpected", status=404, message="That speaker isn't in this video.")
+        t = t.model_copy(update={"speakers": [sp.model_copy(update={"name": name}) if sp.id == speaker_id else sp
+                                             for sp in t.speakers]})
+        runner.save_transcript(pdir, t)
+    with db.db() as conn:
+        conn.execute("UPDATE projects SET updated_at=? WHERE id=?", (db.now(), project_id))
+    return t.speakers
+
+
+@router.post("/projects/{project_id}/speakers/find", response_model=ProjectDetail)
+def find_speakers(project_id: int) -> ProjectDetail:
+    """Tell the voices apart (again), for a video listened to before ClipMaker did that."""
+    with db.db() as conn:
+        row = get_project_row(conn, project_id)
+        busy = _busy(conn, project_id)
+    pdir = storage.project_dir(row)
+    if not (pdir / "transcript.json").exists():
+        raise fail("unexpected", message="This video hasn't been listened to yet.")
+    if storage.source_file(pdir) is None:
+        raise fail("source_missing")
+    if busy:
+        raise fail("unexpected", status=409, message="ClipMaker is still working on this video. Wait until it's done, then try again.")
+    runner.enqueue(project_id, "speakers")
+    with db.db() as conn:
+        return project_detail(conn, get_project_row(conn, project_id))
 
 
 @router.get("/projects/{project_id}/transcript", response_model=Transcript)
@@ -343,6 +384,11 @@ def download_zip(project_id: int, ids: str = "") -> StreamingResponse:
                 files.append(Path(c[key]))
     if not files:
         raise fail("unexpected", status=404, message="There are no finished clips to download yet.")
+    from backend.services import learning
+
+    for c in clips:
+        if wanted is None or c["id"] in wanted:
+            learning.record_safely(c["id"], "downloaded")
 
     def generate() -> Iterator[bytes]:
         sink = _ZipStream()

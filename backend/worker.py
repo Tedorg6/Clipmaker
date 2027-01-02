@@ -57,7 +57,7 @@ def main() -> None:
     if os.environ.get("CLIPMAKER_WORKER_WATCH_STDIN", "1") == "1":
         threading.Thread(target=_watch_parent, args=(proc.take_stdin(),), name="parent-watch", daemon=True).start()
     lanes = [
-        threading.Thread(target=_lane, args=(("process", "more", "refind"),), name="projects", daemon=True),
+        threading.Thread(target=_lane, args=(("process", "more", "refind", "speakers"),), name="projects", daemon=True),
         threading.Thread(target=_lane, args=(("render",),), name="single-clips", daemon=True),
         # Exports from the editor, one at a time; quick previews and covers beside them, so they never wait.
         threading.Thread(target=exports.lane, args=(exports.EXPORT_KINDS, stop), name="exports", daemon=True),

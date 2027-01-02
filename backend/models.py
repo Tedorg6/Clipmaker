@@ -26,6 +26,7 @@ class Word(Out):
     start: float
     end: float
     prob: float = 1.0
+    speaker: Optional[int] = None  # Speaker.id, once ClipMaker has told the voices apart
 
 
 class Sentence(Out):
@@ -35,6 +36,20 @@ class Sentence(Out):
     text: str
     first_word: int
     last_word: int  # inclusive
+    speaker: Optional[int] = None  # who says most of it
+
+
+class Speaker(Out):
+    """A voice in the video: "Speaker 1", "Speaker 2"... until the person names it."""
+
+    id: int  # 0, 1, 2... in the order they first speak
+    name: str = ""  # empty: "Speaker {id + 1}"
+    color: str = "#F59E0B"
+    seconds: float = 0.0  # how long they talk in the whole video
+
+    @property
+    def label(self) -> str:
+        return self.name or f"Speaker {self.id + 1}"
 
 
 class Transcript(Out):
@@ -44,6 +59,10 @@ class Transcript(Out):
     words: list[Word] = Field(default_factory=list)
     sentences: list[Sentence] = Field(default_factory=list)
     no_speech: bool = False
+    # Who is speaking (brief section 6.1). `speakers_checked`: the voices were told apart (there may be only one).
+    speakers: list[Speaker] = Field(default_factory=list)
+    turns: list[tuple[float, float, int]] = Field(default_factory=list)  # (start, end, speaker id), source seconds
+    speakers_checked: bool = False
 
 
 # --- source information ------------------------------------------------------
@@ -116,6 +135,7 @@ class CaptionStyle(BaseModel):
     background_opacity: float = Field(0.75, ge=0, le=1)
     y: Optional[float] = Field(None, ge=0.05, le=1.0)
     words_per_group: Optional[int] = Field(None, ge=1, le=12)
+    speaker_names: bool = False  # the speaker's name above their captions (when the voices were told apart)
 
 
 def _on_wheel(v: int) -> int:
@@ -203,6 +223,7 @@ class Candidate(Out):
     scores: dict[str, float] = Field(default_factory=dict)
     score: float = 0.0
     source: Literal["free", "ai", "visual"] = "free"
+    why: Optional["Why"] = None
 
     @property
     def duration(self) -> float:
@@ -304,6 +325,35 @@ class JobOut(Out):
     clip_id: Optional[int] = None
 
 
+class ClipSpeaker(Out):
+    id: int  # Speaker.id
+    share: float  # of the clip's words
+
+
+class WhyPart(Out):
+    """One part of a clip's score, in plain words (brief section 6.3). The parts' points add up to the score."""
+
+    key: str  # opening, energy, reaction, heatmap, completeness, exchange, punchline, learned, ai_hook... or a weak point
+    label: str  # "Strong opening question", "Ends a little abruptly"
+    detail: str = ""  # the words, or "at 0:18"
+    points: float  # what it adds to the score (negative for a weak point)
+    max_points: float = 0.0  # what it could add at most (0: a bonus or a weak point)
+    kind: Literal["good", "weak", "info"] = "good"
+    spans: list[tuple[float, float]] = Field(default_factory=list)  # source seconds of the words it is about
+
+
+class Why(Out):
+    total: float
+    source: Literal["free", "ai", "visual"] = "free"
+    parts: list[WhyPart] = Field(default_factory=list)
+    capped: bool = False  # the parts add up to more than 100 or less than 0
+    measured: bool = False  # the parts were measured afterwards; the total is the score the clip was given then
+    learned: str = ""  # "Picked for you: you usually keep short funny stories."
+
+
+Candidate.model_rebuild()
+
+
 class ClipOut(Out):
     id: int
     project_id: int
@@ -332,6 +382,9 @@ class ClipOut(Out):
     poster_url: Optional[str] = None
     file_name: Optional[str] = None
     draft: Optional[dict] = None
+    speakers: list[ClipSpeaker] = Field(default_factory=list)  # who talks in it, most first
+    why: Optional[Why] = None
+    rating: int = 0  # thumbs: 1 up, -1 down, 0 none
 
 
 class ProjectSummary(Out):
@@ -373,6 +426,8 @@ class ProjectDetail(ProjectSummary):
     has_transcript: bool = False
     no_speech: bool = False
     media: Optional[MediaInfo] = None
+    speakers: list[Speaker] = Field(default_factory=list)
+    speakers_checked: bool = False
 
 
 class ClipEdit(BaseModel):
@@ -404,6 +459,7 @@ class WindowWord(Out):
     text: str
     start: float
     end: float
+    speaker: Optional[int] = None
 
 
 class TranscriptWindow(Out):
@@ -411,6 +467,11 @@ class TranscriptWindow(Out):
     words: list[WindowWord]
     sentence_starts: list[float]
     sentence_ends: list[float]
+    speakers: list[Speaker] = Field(default_factory=list)  # empty: not told apart, or only one voice
+
+
+class SpeakerRename(BaseModel):
+    name: str = Field("", max_length=40)
 
 
 class CaptionLayoutRequest(BaseModel):
@@ -425,12 +486,24 @@ class CaptionLine(Out):
     words: list[int]  # word indexes into the transcript
 
 
+class CaptionLabel(Out):
+    """The speaker's name above a caption (brief section 6.1)."""
+
+    text: str
+    color: str  # the voice's colour
+    x: float  # centre, canvas pixels
+    y: float  # bottom of the name, canvas pixels
+    size: int  # ASS font size
+
+
 class CaptionGroup(Out):
     start: float  # clip-relative seconds
     end: float
     lines: list[CaptionLine]
     word_times: list[tuple[int, float, float]]  # (word index, start, end) clip-relative
     font_size: int
+    speaker: Optional[int] = None
+    label: Optional[CaptionLabel] = None
 
 
 class CaptionEmoji(Out):
@@ -526,6 +599,8 @@ class SettingsOut(Out):
     default_options: ClipOptions
     notify_when_done: bool
     hook_new_clips: bool
+    find_speakers: bool
+    learn_from_me: bool
     data_dir: str
     logs_dir: str
 
@@ -544,6 +619,8 @@ class SettingsUpdate(BaseModel):
     default_options: Optional[ClipOptions] = None
     notify_when_done: Optional[bool] = None
     hook_new_clips: Optional[bool] = None
+    find_speakers: Optional[bool] = None
+    learn_from_me: Optional[bool] = None
 
 
 class ApiKeyRequest(BaseModel):

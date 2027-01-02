@@ -427,6 +427,9 @@ def _run(row: dict, cancel: proc.CancelToken) -> None:
             conn.execute(
                 "UPDATE clips SET status='done', error=NULL, output_path=?, srt_path=?, crop_path=?, version=version+1,"
                 " updated_at=? WHERE id=?", (str(final), str(srt), plan.model_dump_json(), db.now(), clip["id"]))
+        from backend.services import learning
+
+        learning.record_safely(clip["id"], "exported")
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

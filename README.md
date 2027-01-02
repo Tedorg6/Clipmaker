@@ -97,6 +97,32 @@ Press **Edit** on a clip to change anything about it. The editor is described ne
 
 ![Use it from your phone, in Settings: a QR code, the address, the PIN and the phones signed in](docs/screenshots/wish-list/phone-access-settings.webp)
 
+### How clips are picked
+
+- **Why this clip.** Every clip has a **Why this clip** link. It lists what the score is made of in plain words
+  ("Strong opening question", "Big laugh at 0:18", "Complete story"), with points that add up to the score and its
+  weak points ("Ends a little abruptly"). Press a part to see its words in the transcript.
+- **Who is speaking.** ClipMaker tells the voices in a video apart, offline, after a 31 MB download the first time.
+  The picture follows whoever is talking, clips keep a question together with its whole answer, and the chips
+  above the clips show only the clips where one person speaks. Press the pencil to give a voice a name. **Speaker
+  names** in the editor's Captions tool puts the name above each person's words. Turn it off with **Tell the
+  speakers apart** in Settings.
+- **Learning what you keep.** Downloads, edits, deletes and the thumbs up and down on each clip teach ClipMaker
+  what you like. After about 30 choices it starts to rank new clips a little toward that, and says so: "Picked
+  for you: you usually keep short funny stories." Settings shows what it learned and has **Reset what ClipMaker
+  learned** and an off switch. None of it leaves your computer.
+- **Teaser opening.** **Suggest a teaser** in the editor's Smart tools finds the best two or three seconds of the
+  payoff. Listen to it, then **Open with this** shows it first and plays the clip from the start.
+- **Clean language.** Swear words from a list you can edit can stay, be muted or be bleeped, and be starred out in
+  captions ("f***"). Choose that in Settings for downloads and for each platform, or for one clip in Smart tools.
+  Nothing is cut, and only the video's own sound changes, never your music.
+
+![Why this clip: the parts of the score in plain words, adding up to it, with the words each part is about](docs/screenshots/picking/why-this-clip.webp)
+
+![The clips with who is talking: a chip for each voice, one renamed to Alex, and thumbs on each clip](docs/screenshots/picking/results-speakers.webp)
+
+![The editor's Smart tools: a teaser opening added before the clip, and swear words set to bleep and starred](docs/screenshots/picking/editor-teaser-added.webp)
+
 ## The editor
 
 ![The editor: tools on the left, the preview in the middle, settings on the right, and the timeline below](docs/screenshots/after/editor-text-desktop-dark.webp)

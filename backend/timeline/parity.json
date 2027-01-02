@@ -1,6 +1,6 @@
 {
   "about": "Written by frontend/e2e/parity.spec.ts: for each entry, the lowest SSIM (of the brightness) and the largest colour difference (CIELAB chroma, 99th percentile; tests/parity_compare.py) between the editor's preview and the export.",
-  "measured_on": "2027-01-01",
+  "measured_on": "2027-01-02",
   "entries": {
     "animation:fade": {
       "ssim": 0.9421,
@@ -313,38 +313,38 @@
       "checks": 3
     },
     "caption:bold": {
-      "ssim": 0.981,
-      "colour": 5.27,
+      "ssim": 0.9848,
+      "colour": 5.45,
       "checks": 5
     },
     "caption:clean": {
-      "ssim": 0.97,
-      "colour": 5.44,
+      "ssim": 0.9704,
+      "colour": 5.94,
       "checks": 5
     },
     "caption:box": {
-      "ssim": 0.9579,
-      "colour": 3.62,
+      "ssim": 0.9517,
+      "colour": 2.94,
       "checks": 5
     },
     "caption:pop": {
-      "ssim": 0.9908,
-      "colour": 4.05,
+      "ssim": 0.9851,
+      "colour": 5.64,
       "checks": 5
     },
     "caption:karaoke": {
-      "ssim": 0.9836,
-      "colour": 5.16,
+      "ssim": 0.9765,
+      "colour": 5.05,
       "checks": 5
     },
     "caption:typewriter": {
-      "ssim": 0.9776,
-      "colour": 6.02,
+      "ssim": 0.9673,
+      "colour": 5.18,
       "checks": 5
     },
     "caption:minimal": {
-      "ssim": 0.9769,
-      "colour": 5.5,
+      "ssim": 0.9843,
+      "colour": 5.22,
       "checks": 5
     }
   },
@@ -375,38 +375,38 @@
       "off_by": "the next piece"
     },
     "caption-bold": {
-      "ssim": 0.7044,
-      "colour": 22.22,
+      "ssim": 0.6922,
+      "colour": 22.53,
       "off_by": "3 px"
     },
     "caption-clean": {
-      "ssim": 0.7491,
-      "colour": 16.31,
+      "ssim": 0.7402,
+      "colour": 16.26,
       "off_by": "3 px"
     },
     "caption-box": {
-      "ssim": 0.7847,
-      "colour": 15.17,
+      "ssim": 0.7659,
+      "colour": 15.07,
       "off_by": "3 px"
     },
     "caption-pop": {
-      "ssim": 0.7344,
-      "colour": 22.55,
+      "ssim": 0.7262,
+      "colour": 22.13,
       "off_by": "3 px"
     },
     "caption-karaoke": {
-      "ssim": 0.7754,
-      "colour": 18.46,
+      "ssim": 0.6895,
+      "colour": 22.33,
       "off_by": "3 px"
     },
     "caption-typewriter": {
-      "ssim": 0.6279,
-      "colour": 24.56,
+      "ssim": 0.5878,
+      "colour": 23.39,
       "off_by": "3 px"
     },
     "caption-minimal": {
-      "ssim": 0.7115,
-      "colour": 13.93,
+      "ssim": 0.768,
+      "colour": 13.11,
       "off_by": "3 px"
     }
   }

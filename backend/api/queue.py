@@ -63,7 +63,7 @@ def queue_items() -> list[QueueItem]:
             " p.media_dir AS p_media_dir, (w.path IS NOT NULL) AS p_watched"
             " FROM jobs j JOIN projects p ON p.id = j.project_id"
             " LEFT JOIN watched_files w ON w.project_id = p.id"
-            " WHERE j.kind IN ('process','more','refind') AND j.status IN ('running','queued','held')"
+            " WHERE j.kind IN ('process','more','refind','speakers') AND j.status IN ('running','queued','held')"
             " ORDER BY j.status != 'running', j.position, j.id"
         ).fetchall()
         out = []

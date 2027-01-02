@@ -47,6 +47,8 @@ def _settings_out() -> SettingsOut:
         default_options=ClipOptions(**(s.get("default_options") or {})),
         notify_when_done=notify.wanted(),
         hook_new_clips=bool(s.get("hook_new_clips")),
+        find_speakers=bool(s.get("find_speakers", True)),
+        learn_from_me=bool(s.get("learn_from_me", True)),
         data_dir=str(config.DATA_DIR),
         logs_dir=str(config.LOGS_DIR),
     )

@@ -25,7 +25,7 @@ from backend.api import assets as assets_api, clips, media, projects, settings, 
 from backend.api import desktop as desktop_api
 from backend.api import exports as exports_api
 from backend.api import post_text as post_text_api
-from backend.api import watermark as watermark_api, translate as translate_api, budget as budget_api, phone as phone_api
+from backend.api import watermark as watermark_api, translate as translate_api, budget as budget_api, phone as phone_api, learning as learning_api, clean as clean_api
 from backend.api import queue as queue_api
 from backend.api import smart as smart_api
 from backend.api import templates as templates_api
@@ -87,6 +87,8 @@ def create_app(port: Optional[int] = None, extra_hosts: tuple[str, ...] = ()) ->
     app.include_router(translate_api.router)
     app.include_router(budget_api.router)
     app.include_router(phone_api.router)
+    app.include_router(learning_api.router)
+    app.include_router(clean_api.router)
 
     if config.FONTS_DIR.exists():
         app.mount("/fonts", StaticFiles(directory=config.FONTS_DIR), name="fonts")

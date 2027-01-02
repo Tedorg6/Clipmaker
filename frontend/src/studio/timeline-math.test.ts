@@ -21,6 +21,7 @@ function laidDoc(...items: VideoItem[]): Doc {
     voice: { clean: 0 },
     markers: [],
     jumpZoom: false,
+    clean: null,
   };
   relayout(d);
   return d;

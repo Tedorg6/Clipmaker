@@ -13,7 +13,7 @@ import { frameValues, jumpEffects } from "../effects";
 import { blurSigma, changesColour, GRAIN_FRAMES, grainAmp, grainNoise, grainSize, lut, LUT_SIZE, sharpenWeight, vignetteAngle } from "../grade";
 import { activeAt, sourceTimeAt } from "../ops";
 import { Compositor, type Rect, type Target } from "./gl";
-import { SoundMixer } from "./sound";
+import { SoundMixer, type SwearMode } from "./sound";
 import { dbToGain, fadeGain, type Segment } from "../audio";
 import { VIDEO_BLACK } from "../../content/colors";
 
@@ -55,6 +55,7 @@ export class PreviewEngine {
   private audio: AudioContext | null = null;
   private sound: SoundMixer | null = null;
   private speech: Segment[] = [];
+  private swears: { spans: [number, number][]; mode: SwearMode } = { spans: [], mode: "leave" };
   private raf = 0;
   private last = 0;
   private dirty = true;
@@ -393,6 +394,12 @@ export class PreviewEngine {
     if (this.sound) this.sound.speech = segments;
   }
 
+  /** Swear words on the timeline and what happens to them (from the server, as the export finds them). */
+  setSwears(spans: [number, number][], mode: SwearMode): void {
+    this.swears = { spans, mode };
+    if (this.sound) this.sound.swears = this.swears;
+  }
+
   /** The sound's level now (RMS and peak, 0 to 1), for the meter; null before anything has played. */
   level(): { rms: number; peak: number } | null {
     return this.sound && this.playing ? this.sound.level() : null;
@@ -407,6 +414,7 @@ export class PreviewEngine {
       this.audio = new AudioContext();
       this.sound = new SoundMixer(this.audio, this.previewUrl);
       this.sound.speech = this.speech;
+      this.sound.swears = this.swears;
       for (const s of this.slots) this.connect(s, true);
       for (const s of this.insets.values()) this.connect(s, false);
     } catch {
@@ -421,7 +429,7 @@ export class PreviewEngine {
     const src = this.audio.createMediaElementSource(s.video);
     s.gain = this.audio.createGain();
     s.gain.gain.value = 0;
-    src.connect(s.gain).connect(main ? this.sound.voice : this.sound.master);
+    src.connect(s.gain).connect(main ? this.sound.gate : this.sound.master);
     s.video.muted = false;
   }
 

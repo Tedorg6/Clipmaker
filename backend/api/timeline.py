@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import Literal, Optional
 
 from fastapi import APIRouter
 from fastapi.responses import Response
@@ -64,9 +64,10 @@ def save_timeline(clip_id: int, body: TimelineSave) -> TimelineOut:
     except (upgrade.Unreadable, ValidationError) as exc:
         raise fail("timeline_invalid", status=422, message=_reason(exc))
     with db.db() as conn:
-        get_clip_row(conn, clip_id)
+        clip = get_clip_row(conn, clip_id)
         conn.execute("BEGIN IMMEDIATE")
         try:
+            old = store.load(conn, clip_id)[0]
             store.save(conn, clip_id, doc, body.version)
             conn.execute("COMMIT")
         except store.Conflict as exc:
@@ -75,7 +76,12 @@ def save_timeline(clip_id: int, body: TimelineSave) -> TimelineOut:
         except Exception:
             conn.execute("ROLLBACK")
             raise
-        return _out(conn, clip_id)
+        out = _out(conn, clip_id)
+    if upgrade.dump(old) != upgrade.dump(doc):
+        from backend.services import learning
+
+        learning.record_safely(clip_id, "edited", learning.edit_amount(doc, clip["orig_start"], clip["orig_end"]))
+    return out
 
 
 def _reason(exc: Exception) -> str:
@@ -142,6 +148,11 @@ def timeline_captions(clip_id: int, body: CaptionsRequest) -> Optional[CaptionLa
         raise fail("unexpected", status=404, message="There's no transcript for this video yet.")
     with db.db() as conn:
         found = assets.resolve(conn, doc, project["id"])
+    from backend.pipeline import clean
+
+    extra = runner.clean_context(doc)
+    if extra.get("clean") is not None and extra["clean"].stars:  # the stars show in the preview as in the export
+        doc = clean.starred(doc, transcript, clean.found(doc, transcript, list(extra["clean_words"])))
     lay, _ = compiler.caption_layout(doc, transcript, "src", found.fonts)
     return lay  # None when the captions are off
 
@@ -324,3 +335,30 @@ def get_registry() -> list[registry.RegistryEntry]:
     """Everything the editor can offer: transitions, text animations, caption styles, fonts and stickers (later
     looks and effects too). Entries whose preview doesn't match the export closely enough come marked hidden."""
     return registry.public()
+
+
+class SwearOut(Out):
+    """The swear words heard in an unsaved edit (brief section 6.5), and what happens to them in this clip."""
+
+    words: list[tuple[float, float, str]]  # start, end on the timeline, the word as said
+    spans: list[tuple[float, float]]  # where the sound is muted or bleeped
+    audio: Literal["leave", "mute", "bleep"]
+    stars: bool
+    own: bool  # the clip's own choice (False: the setting for downloads)
+
+
+@router.post("/clips/{clip_id}/timeline-swears", response_model=SwearOut)
+def timeline_swears(clip_id: int, body: CaptionsRequest) -> SwearOut:
+    from backend.pipeline import clean, runner
+    from backend.services import storage
+
+    doc = _doc_of(body)
+    with db.db() as conn:
+        clip = get_clip_row(conn, clip_id)
+        project = get_project_row(conn, clip["project_id"])
+    transcript = runner.load_transcript(storage.project_dir(project))
+    s = clean.settings()
+    choice = clean.choice_for(doc, None, s)
+    hits = clean.found(doc, transcript, s.words) if transcript is not None else []
+    return SwearOut(words=[(a, b, t) for _i, a, b, t in hits], spans=clean.spans(hits, doc.duration),
+                    audio=choice.audio, stars=choice.stars, own=doc.clean is not None)

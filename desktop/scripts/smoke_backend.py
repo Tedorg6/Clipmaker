@@ -5,7 +5,8 @@
 1. Starts it in desktop mode with an empty data folder (plus the small speech model) and waits for its
    CLIPMAKER-READY line.
 2. Checks the health report: the bundled ffmpeg, ffprobe and Deno, and the downloader, all work.
-3. Uploads a short speech video and waits for the clips, then checks each clip file plays (ffprobe).
+3. Uploads a short speech video and waits for the clips, then checks each clip file plays (ffprobe) and that the
+   recording's several readers were told apart (the voice models are downloaded on the way).
 4. Closes its input pipe, as the desktop app does when it quits, and checks that it and everything it started
    (the worker, ffmpeg) have stopped within 20 seconds.
 
@@ -129,6 +130,12 @@ def main() -> None:
             raise SystemExit(f"Making clips {project['status']}: {json.dumps(project.get('error'))}")
         clips = [c for c in project["clips"] if c.get("download_url")]
         step(f"made {len(clips)} clips in {time.monotonic() - t:.0f} s")
+        # Telling voices apart runs as the app's own "speakers" part with sherpa-onnx's libraries. If it fails the
+        # clips are still made (with a notice), so check it found the recording's several readers.
+        voices = project.get("speakers") or []
+        step(f"told {len(voices)} voices apart")
+        if len(voices) < 2:
+            raise SystemExit("Telling the voices apart didn't work: " + json.dumps(project.get("notices")))
         if not clips:
             raise SystemExit("No clips were made.")
         ffprobe = exe.parent / "_internal" / "bin" / f"ffprobe{EXE}"

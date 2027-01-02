@@ -2,8 +2,9 @@
 // drag to the last one) and press Delete to cut them out of the video; cut words stay in the list, struck
 // through, so they can be brought back. Selected words can also be marked as key words (shown in the key word
 // colour in the captions).
-import { useMemo, useRef, useState, type KeyboardEvent } from "react";
-import type { WindowWord } from "../api/client";
+import { Fragment, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import type { Speaker, WindowWord } from "../api/client";
+import { RenameDialog, Swatch, speakerLabel } from "../components/Speakers";
 import { Button, toast } from "../ui";
 import { clipWords, cutSource, isKept, restoreSource, spanOf } from "./caption-ops";
 import { captionsTrack, mainTrack, speaks } from "./doc";
@@ -14,8 +15,14 @@ import { addText, TEXT_PRESETS } from "./overlay-ops";
 import { DrawerEmpty } from "./DrawerEmpty";
 import { selectAdded } from "./keys";
 
-export default function TranscriptDrawer({ store, engine, words, hasSpeech }: { store: EditorStore; engine: PreviewEngine | null; words: WindowWord[]; hasSpeech: boolean }) {
+export default function TranscriptDrawer({ store, engine, words, hasSpeech, projectId, speakers: initialSpeakers = [] }: {
+  store: EditorStore; engine: PreviewEngine | null; words: WindowWord[]; hasSpeech: boolean; projectId?: number; speakers?: Speaker[];
+}) {
   const doc = useEditor(store, (s) => s.doc);
+  // Who is speaking (brief section 6.1): a chip where each voice starts, which renames that voice.
+  const [speakers, setSpeakers] = useState<Speaker[]>(initialSpeakers);
+  const [renaming, setRenaming] = useState<Speaker | null>(null);
+  const voices = new Map((speakers.length > 1 ? speakers : []).map((sp) => [sp.id, sp]));
   const list = useMemo(() => clipWords(doc, words), [doc, words]);
   const kept = useMemo(() => list.map((w) => isKept(doc, w)), [doc, list]);
   const [sel, setSel] = useState<[number, number] | null>(null);
@@ -139,9 +146,25 @@ export default function TranscriptDrawer({ store, engine, words, hasSpeech }: { 
         onPointerLeave={() => (dragging.current = false)}
         className="max-h-[calc(100dvh-16rem)] overflow-y-auto rounded-md px-1 leading-8 outline-none focus-visible:ring-2 focus-visible:ring-amber"
       >
-        {list.map((w, k) => (
+        {list.map((w, k) => {
+          const voice = w.speaker != null ? voices.get(w.speaker) : undefined;
+          const turn = voice && (k === 0 || list[k - 1].speaker !== w.speaker);
+          return (
+          <Fragment key={w.i}>
+          {turn && (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => projectId !== undefined && setRenaming(voice!)}
+              className={`mr-1.5 inline-flex translate-y-[-1px] items-center gap-1.5 rounded-full bg-raised px-2.5 py-0.5 align-middle text-xs font-semibold leading-5 hover:bg-line ${k > 0 ? "ml-0.5" : ""}`}
+              title={`Rename ${speakerLabel(voice!)}`}
+              aria-label={`${speakerLabel(voice!)} speaks. Rename`}
+            >
+              <Swatch color={voice!.color} size={8} />
+              {speakerLabel(voice!)}
+            </button>
+          )}
           <span
-            key={w.i}
             role="option"
             aria-selected={inSel(k)}
             aria-label={kept[k] ? `${w.text.trim()}${keySet.has(w.i) ? ", key word" : ""}` : `${w.text.trim()}, cut`}
@@ -161,8 +184,13 @@ export default function TranscriptDrawer({ store, engine, words, hasSpeech }: { 
           >
             {w.text.trim()}
           </span>
-        ))}
+          </Fragment>
+          );
+        })}
       </div>
+      {renaming && projectId !== undefined && (
+        <RenameDialog projectId={projectId} speaker={renaming} onClose={() => setRenaming(null)} onSaved={setSpeakers} />
+      )}
       {range && (
         // Kept in view at the foot of the drawer, however long the words are.
         <div className="sticky bottom-0 -mx-4 mt-3 flex flex-wrap gap-2 border-t border-line bg-panel px-4 py-3">

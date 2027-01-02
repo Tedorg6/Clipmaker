@@ -86,10 +86,10 @@ test("several links and files go into a queue you can reorder, pause and clear; 
     await page.goto("/settings#watch-folder");
     await expect(page.getByRole("heading", { name: "Watch folder" })).toBeInViewport();
     await page.getByLabel("Folder to watch").fill(join(MEDIA, "..")); // inside ClipMaker's own data: refused
-    await page.getByRole("button", { name: "Save" }).first().click();
+    await page.getByRole("button", { name: "Save", exact: true }).first().click();
     await expect(page.getByText(/ClipMaker's own/)).toBeVisible();
     await page.getByLabel("Folder to watch").fill(watched);
-    await page.getByRole("button", { name: "Save" }).first().click();
+    await page.getByRole("button", { name: "Save", exact: true }).first().click();
     await expect(page.getByText("Watching the folder. Videos already in it are left alone.")).toBeVisible();
     await expect(page.getByText(/^Watching\. A video you put in this folder/)).toBeVisible();
     copyFileSync(join(MEDIA, "talk.mp4"), join(watched, "From my camera.mp4"));
@@ -106,7 +106,7 @@ test("several links and files go into a queue you can reorder, pause and clear; 
     await page.getByRole("button", { name: "Stop watching" }).click();
     await expect(page.getByText("Stopped watching the folder.")).toBeVisible();
     // The one refused folder above is the only request that may fail.
-    expect(errors).toEqual(["Failed to load resource: the server responded with a status of 400 (Bad Request)"]);
+    expect(errors).toEqual([expect.stringMatching(/^Failed to load resource: the server responded with a status of 400 \(Bad Request\) \(http:\/\/[^)]+\/api\/watch-folder\)$/)]);
   } finally {
     await clearQueue(page);
     await site.close();

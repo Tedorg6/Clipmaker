@@ -13,6 +13,7 @@ function doc(): Doc {
     voice: { clean: 0 },
     markers: [],
     jumpZoom: false,
+    clean: null,
   } as Doc;
   relayout(d);
   return d;

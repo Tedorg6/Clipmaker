@@ -8,7 +8,7 @@
 import os
 from pathlib import Path
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules, copy_metadata
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules, copy_metadata
 
 ROOT = Path(SPECPATH).parent  # the project folder
 TOOLS = Path(os.environ["CLIPMAKER_TOOLS_DIR"])
@@ -56,10 +56,13 @@ for dist in runtime_distributions():
     datas += copy_metadata(dist)
 
 binaries = [(str(p), "bin") for p in sorted(TOOLS.iterdir()) if p.is_file()]
+# Telling speakers apart (backend/pipeline/speakers.py): sherpa-onnx loads its own libraries from its lib folder.
+binaries += collect_dynamic_libs("sherpa_onnx")
 
 hiddenimports = collect_submodules("backend") + collect_submodules("uvicorn") + collect_submodules("keyring.backends")
 # Offline translation imports these only when a model is used (backend/pipeline/argos.py).
 hiddenimports += ["sentencepiece", "sacremoses", "subword_nmt.apply_bpe", "segno"]
+hiddenimports += collect_submodules("sherpa_onnx")
 
 a = Analysis(
     [str(ROOT / "backend" / "launch.py")],

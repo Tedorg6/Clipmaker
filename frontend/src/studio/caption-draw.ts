@@ -87,6 +87,24 @@ function layoutLines(c: CanvasRenderingContext2D, lay: CaptionLayout, group: num
   return lines;
 }
 
+/** The speaker's name above a caption (captions.build_ass writes it with the "Name" style: bold, anchored at the
+ * middle of its bottom edge, outlined like the captions). */
+function drawName(ctx: CanvasRenderingContext2D, lay: CaptionLayout, label: NonNullable<CaptionLayout["groups"][number]["label"]>, face: string): void {
+  const lk = lay.look;
+  ctx.font = `bold ${label.size * lay.em_scale}px "${face}"`;
+  ctx.textAlign = "center";
+  ctx.direction = lay.rtl ? "rtl" : "ltr";
+  // ASS anchors the bottom of the line box: the baseline sits the font's descent above it.
+  const y = label.y - label.size * (1 - (lay.ascent ?? 0.8));
+  const outline = lk.box ? 3 : Math.max(2, lk.outline * 0.6);
+  ctx.lineJoin = "round";
+  ctx.strokeStyle = lk.box ? VIDEO_BLACK : lk.outline_color || VIDEO_BLACK;
+  ctx.lineWidth = outline * 2;
+  ctx.strokeText(label.text, label.x, y);
+  ctx.fillStyle = label.color;
+  ctx.fillText(label.text, label.x, y);
+}
+
 /** Draw caption `group` with word `active` spoken, at `t` seconds on the layout's clock. `k`: canvas pixels per
  * layout pixel. `face`: the loaded font's name. */
 export function drawCaptions(ctx: CanvasRenderingContext2D, lay: CaptionLayout, style: CaptionStyle, group: number, active: number,
@@ -110,6 +128,8 @@ export function drawCaptions(ctx: CanvasRenderingContext2D, lay: CaptionLayout, 
     c.lineJoin = "round";
   };
   const at = (r: Run) => (lay.rtl ? r.x + r.width : r.x);
+  setup(ctx);
+  if (g.label) drawName(ctx, lay, g.label, face);
   setup(ctx);
 
   // The box: its own layer under the words, from the plain words (all of them, at their own size).

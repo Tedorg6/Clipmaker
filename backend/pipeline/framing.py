@@ -35,6 +35,8 @@ CUT_DISTANCE = 0.45  # of the crop width: a bigger change of subject is a cut, n
 SWITCH_HOLD = 1.0  # seconds another person must be clearly more active before switching to them
 HOLD_LOST = 1.5  # seconds a face may disappear and still be the same person
 TALKING = 0.035  # how much more the mouth changes than the rest of the face (0..1) to count as talking; a still photo measures about 0.01-0.02
+VOICE_LIFT = 0.01  # a face's lips must move this much more while a voice talks than otherwise to be that voice
+VOICE_MARGIN = 1.5  # ...and this many times more than any other face's lips do
 
 
 # --- sizes --------------------------------------------------------------------------------------
@@ -289,9 +291,56 @@ def _activity_near(t: Track, i: int, span: int) -> float:
     return float(np.mean(vals)) if vals else 0.0
 
 
-def focus_points(samples: Samples, tracks: list[Track], cw: int, src_h: int) -> list[Optional[tuple[float, float, int]]]:
-    """For each sample: where to centre (x, y) and on whom (-1 for a group), or None if nobody is there."""
+Turns = list[tuple[float, float, int]]  # (start, end, speaker) in seconds from the clip start
+
+
+def speaking_at(turns: Optional[Turns], times: list[float]) -> list[Optional[int]]:
+    """Who is talking at each sample time (None: nobody, or not known)."""
+    if not turns:
+        return [None] * len(times)
+    ordered = sorted(turns)
+    out: list[Optional[int]] = []
+    for t in times:
+        who = None
+        for a, b, k in ordered:
+            if a > t:
+                break
+            if t < b:
+                who = k
+        out.append(who)
+    return out
+
+
+def match_voices(people: list[Track], speaking: list[Optional[int]]) -> dict[int, int]:
+    """Which face is which voice: the face whose lips move more while that voice talks than while it doesn't, by
+    clearly more than any other face's do. Speaker id -> track id; a voice without a clear face (off screen, or
+    everyone moving their lips) stays unmatched, and lips decide there."""
+    lifts: dict[int, dict[int, float]] = {}
+    for v in sorted({k for k in speaking if k is not None}):
+        for t in people:
+            on = [a for i, a in t.activity.items() if speaking[i] == v]
+            off = [a for i, a in t.activity.items() if speaking[i] != v]
+            if len(on) < 3 or len(off) < 3:  # under about half a second each way: can't tell
+                continue
+            lifts.setdefault(v, {})[t.id] = float(np.mean(on)) - float(np.mean(off))
+    pairs = sorted(((lift, v, tid) for v, row in lifts.items() for tid, lift in row.items()), reverse=True)
+    out: dict[int, int] = {}
+    for lift, v, tid in pairs:
+        if v in out or tid in out.values() or lift < VOICE_LIFT:
+            continue
+        others = [x for other, x in lifts[v].items() if other != tid]
+        if lift >= VOICE_MARGIN * max(others, default=0.0):
+            out[v] = tid
+    return out
+
+
+def focus_points(samples: Samples, tracks: list[Track], cw: int, src_h: int,
+                 turns: Optional[Turns] = None) -> list[Optional[tuple[float, float, int]]]:
+    """For each sample: where to centre (x, y) and on whom (-1 for a group), or None if nobody is there. With
+    `turns` (who speaks when), the person whose voice is heard is followed; otherwise whoever's lips move."""
     main = {t.id: t for t in main_tracks(tracks, src_h)}
+    speaking = speaking_at(turns, samples.times)
+    face_of = match_voices(list(main.values()), speaking) if turns else {}
     out: list[Optional[tuple[float, float, int]]] = []
     current: Optional[int] = None
     challenger: Optional[int] = None
@@ -313,19 +362,26 @@ def focus_points(samples: Samples, tracks: list[Track], cw: int, src_h: int) -> 
             if single >= 0:
                 current = single
             continue
-        # Several people who don't fit together: follow whoever is clearly talking (lips moving), else the
-        # biggest face, without flicking between them.
+        # Several people who don't fit together: follow the one whose voice is heard, else whoever is clearly
+        # talking (lips moving), else the biggest face, without flicking between them.
         scores = {t.id: _activity_near(t, i, span) for t in here}
         biggest_id = max(here, key=lambda t: t.points[i].h).id
+        voice = face_of.get(speaking[i]) if speaking[i] is not None else None
+        if voice not in scores:
+            voice = None
         if current not in scores:
-            talker = max(scores, key=lambda k: scores[k])
-            others = [v for k, v in scores.items() if k != talker]
-            clear = scores[talker] >= TALKING and scores[talker] > 2 * max(others, default=0)
-            current = talker if clear else biggest_id
+            if voice is not None:
+                current = voice
+            else:
+                talker = max(scores, key=lambda k: scores[k])
+                others = [v for k, v in scores.items() if k != talker]
+                clear = scores[talker] >= TALKING and scores[talker] > 2 * max(others, default=0)
+                current = talker if clear else biggest_id
             challenger = None
         else:
-            best = max(scores, key=lambda k: scores[k])
-            if best != current and scores[best] >= TALKING and scores[best] > max(scores[current] * 1.5, scores[current] + 0.01):
+            best = voice if voice is not None else max(scores, key=lambda k: scores[k])
+            clearly = voice is not None or (scores[best] >= TALKING and scores[best] > max(scores[current] * 1.5, scores[current] + 0.01))
+            if best != current and clearly:
                 if challenger != best:
                     challenger, challenger_since = best, i
                 elif (i - challenger_since) / SAMPLE_FPS >= SWITCH_HOLD:
@@ -395,8 +451,8 @@ def split_pair(tracks: list[Track], n_samples: int, cw: int, src_w: int, src_h: 
 
 
 def plan_from_faces(samples: Optional[Samples], src_w: int, src_h: int, out_w: int, out_h: int, duration: float,
-                    scene_cuts: list[float], mode: str = "auto") -> CropPlan:
-    """Turn face positions into a crop plan. `scene_cuts` are seconds from the clip start."""
+                    scene_cuts: list[float], mode: str = "auto", turns: Optional[Turns] = None) -> CropPlan:
+    """Turn face positions into a crop plan. `scene_cuts` and `turns` are in seconds from the clip start."""
     cw, ch = crop_size(src_w, src_h, out_w, out_h)
     plan = CropPlan(src_w=src_w, src_h=src_h, crop_w=cw, crop_h=ch)
     center = [CropKey(t=0, x=round(src_w / 2, 1), y=round(src_h / 2, 1))]
@@ -420,7 +476,7 @@ def plan_from_faces(samples: Optional[Samples], src_w: int, src_h: int, out_w: i
         # Hardly anyone on screen (slides, gameplay, scenery): show the whole picture.
         plan.segments = [CropSegment(start=0, end=duration, layout="fit")]
         return plan
-    points = focus_points(samples, tracks, cw, src_h)
+    points = focus_points(samples, tracks, cw, src_h, turns)
     segs: list[CropSegment] = []
     previous = center
     for a, b in shots(scene_cuts, duration):
@@ -464,8 +520,10 @@ def _merge_still(segs: list[CropSegment]) -> list[CropSegment]:
 
 def plan_crop(src, media: MediaInfo, start: float, end: float, out_w: int, out_h: int,
               mode: str = "auto", manual: Optional[dict] = None, cancel: proc.CancelToken = proc.NEVER,
-              preview: Optional[Path] = None, scene_cuts: Optional[list[float]] = None, pad: float = 0.0) -> CropPlan:
-    """The framing for start..end. `pad` > 0 searches a little beyond the clip and remembers it (editor)."""
+              preview: Optional[Path] = None, scene_cuts: Optional[list[float]] = None, pad: float = 0.0,
+              turns: Optional[Turns] = None) -> CropPlan:
+    """The framing for start..end. `pad` > 0 searches a little beyond the clip and remembers it (editor). `turns`:
+    who speaks when, in seconds from `start` (speakers.turns_between)."""
     w, h = media.width, media.height
     cw, ch = crop_size(w, h, out_w, out_h)
     duration = max(0.1, end - start)
@@ -484,6 +542,6 @@ def plan_crop(src, media: MediaInfo, start: float, end: float, out_w: int, out_h
             raise
         except Exception as exc:  # framing must never stop a clip: use the centre instead
             log.warning("finding faces failed, using the centre: %s", exc)
-    plan = plan_from_faces(samples, w, h, out_w, out_h, duration, cuts, mode=mode)
+    plan = plan_from_faces(samples, w, h, out_w, out_h, duration, cuts, mode=mode, turns=turns)
     plan.clip_start = round(start, 3)
     return plan

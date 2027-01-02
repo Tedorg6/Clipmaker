@@ -1038,12 +1038,33 @@
       "title": "Font Size",
       "type": "integer"
      },
+     "label": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CaptionLabel"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "lines": {
       "items": {
        "$ref": "#/components/schemas/CaptionLine"
       },
       "title": "Lines",
       "type": "array"
+     },
+     "speaker": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Speaker"
      },
      "start": {
       "title": "Start",
@@ -1075,9 +1096,45 @@
      "end",
      "lines",
      "word_times",
-     "font_size"
+     "font_size",
+     "speaker",
+     "label"
     ],
     "title": "CaptionGroup",
+    "type": "object"
+   },
+   "CaptionLabel": {
+    "description": "The speaker's name above a caption (brief section 6.1).",
+    "properties": {
+     "color": {
+      "title": "Color",
+      "type": "string"
+     },
+     "size": {
+      "title": "Size",
+      "type": "integer"
+     },
+     "text": {
+      "title": "Text",
+      "type": "string"
+     },
+     "x": {
+      "title": "X",
+      "type": "number"
+     },
+     "y": {
+      "title": "Y",
+      "type": "number"
+     }
+    },
+    "required": [
+     "text",
+     "color",
+     "x",
+     "y",
+     "size"
+    ],
+    "title": "CaptionLabel",
     "type": "object"
    },
    "CaptionLayout": {
@@ -1460,6 +1517,11 @@
       "title": "Size",
       "type": "number"
      },
+     "speaker_names": {
+      "default": false,
+      "title": "Speaker Names",
+      "type": "boolean"
+     },
      "text_color": {
       "default": "#FFFFFF",
       "title": "Text Color",
@@ -1595,6 +1657,11 @@
       "minimum": 0.6,
       "title": "Size",
       "type": "number"
+     },
+     "speakerNames": {
+      "default": false,
+      "title": "Speakernames",
+      "type": "boolean"
      },
      "textColor": {
       "default": "#FFFFFF",
@@ -1839,6 +1906,49 @@
      "title"
     ],
     "title": "Chapter",
+    "type": "object"
+   },
+   "CleanChoice": {
+    "additionalProperties": false,
+    "description": "Swear words in a clip (brief section 6.5): left, muted or bleeped in the sound, and starred in the captions.",
+    "properties": {
+     "audio": {
+      "default": "leave",
+      "enum": [
+       "leave",
+       "mute",
+       "bleep"
+      ],
+      "title": "Audio",
+      "type": "string"
+     },
+     "stars": {
+      "default": false,
+      "title": "Stars",
+      "type": "boolean"
+     }
+    },
+    "title": "CleanChoice",
+    "type": "object"
+   },
+   "CleanSettings": {
+    "properties": {
+     "downloads": {
+      "$ref": "#/components/schemas/CleanChoice"
+     },
+     "platforms": {
+      "$ref": "#/components/schemas/Platforms"
+     },
+     "words": {
+      "items": {
+       "type": "string"
+      },
+      "maxItems": 400,
+      "title": "Words",
+      "type": "array"
+     }
+    },
+    "title": "CleanSettings",
     "type": "object"
    },
    "CleanupRequest": {
@@ -2245,6 +2355,11 @@
       "title": "Rank",
       "type": "integer"
      },
+     "rating": {
+      "default": 0,
+      "title": "Rating",
+      "type": "integer"
+     },
      "reason": {
       "title": "Reason",
       "type": "string"
@@ -2269,6 +2384,13 @@
       ],
       "title": "Shape",
       "type": "string"
+     },
+     "speakers": {
+      "items": {
+       "$ref": "#/components/schemas/ClipSpeaker"
+      },
+      "title": "Speakers",
+      "type": "array"
      },
      "srt_url": {
       "anyOf": [
@@ -2307,6 +2429,16 @@
        }
       ],
       "title": "Video Url"
+     },
+     "why": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/Why"
+       },
+       {
+        "type": "null"
+       }
+      ]
      }
     },
     "required": [
@@ -2336,9 +2468,30 @@
      "srt_url",
      "poster_url",
      "file_name",
-     "draft"
+     "draft",
+     "speakers",
+     "why",
+     "rating"
     ],
     "title": "ClipOut",
+    "type": "object"
+   },
+   "ClipSpeaker": {
+    "properties": {
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "share": {
+      "title": "Share",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "share"
+    ],
+    "title": "ClipSpeaker",
     "type": "object"
    },
    "CoverRequest": {
@@ -4265,6 +4418,42 @@
     "title": "Layout",
     "type": "object"
    },
+   "LearningOut": {
+    "properties": {
+     "decisions": {
+      "title": "Decisions",
+      "type": "integer"
+     },
+     "enabled": {
+      "title": "Enabled",
+      "type": "boolean"
+     },
+     "needed": {
+      "title": "Needed",
+      "type": "integer"
+     },
+     "summary": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Summary",
+      "type": "array"
+     },
+     "weight": {
+      "title": "Weight",
+      "type": "number"
+     }
+    },
+    "required": [
+     "enabled",
+     "decisions",
+     "needed",
+     "weight",
+     "summary"
+    ],
+    "title": "LearningOut",
+    "type": "object"
+   },
    "LengthEstimate": {
     "properties": {
      "found": {
@@ -5229,6 +5418,24 @@
     "title": "PlatformSwitches",
     "type": "object"
    },
+   "Platforms": {
+    "properties": {
+     "facebook": {
+      "$ref": "#/components/schemas/CleanChoice"
+     },
+     "instagram": {
+      "$ref": "#/components/schemas/CleanChoice"
+     },
+     "tiktok": {
+      "$ref": "#/components/schemas/CleanChoice"
+     },
+     "youtube": {
+      "$ref": "#/components/schemas/CleanChoice"
+     }
+    },
+    "title": "Platforms",
+    "type": "object"
+   },
    "PlatformsOut": {
     "properties": {
      "about": {
@@ -5770,6 +5977,18 @@
       ],
       "title": "Source Url"
      },
+     "speakers": {
+      "items": {
+       "$ref": "#/components/schemas/Speaker"
+      },
+      "title": "Speakers",
+      "type": "array"
+     },
+     "speakers_checked": {
+      "default": false,
+      "title": "Speakers Checked",
+      "type": "boolean"
+     },
      "stage": {
       "title": "Stage",
       "type": "string"
@@ -5858,7 +6077,9 @@
      "has_source",
      "has_transcript",
      "no_speech",
-     "media"
+     "media",
+     "speakers",
+     "speakers_checked"
     ],
     "title": "ProjectDetail",
     "type": "object"
@@ -6059,6 +6280,21 @@
      "max"
     ],
     "title": "RangeLength",
+    "type": "object"
+   },
+   "RatingIn": {
+    "properties": {
+     "rating": {
+      "maximum": 1.0,
+      "minimum": -1.0,
+      "title": "Rating",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "rating"
+    ],
+    "title": "RatingIn",
     "type": "object"
    },
    "RefindRequest": {
@@ -6281,6 +6517,19 @@
     "title": "RenameRequest",
     "type": "object"
    },
+   "ResetOut": {
+    "properties": {
+     "removed": {
+      "title": "Removed",
+      "type": "integer"
+     }
+    },
+    "required": [
+     "removed"
+    ],
+    "title": "ResetOut",
+    "type": "object"
+   },
    "ReversedOut": {
     "properties": {
      "url": {
@@ -6342,6 +6591,17 @@
       "title": "Last Word",
       "type": "integer"
      },
+     "speaker": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Speaker"
+     },
      "start": {
       "title": "Start",
       "type": "number"
@@ -6357,7 +6617,8 @@
      "end",
      "text",
      "first_word",
-     "last_word"
+     "last_word",
+     "speaker"
     ],
     "title": "Sentence",
     "type": "object"
@@ -6535,6 +6796,10 @@
      "default_options": {
       "$ref": "#/components/schemas/ClipOptions"
      },
+     "find_speakers": {
+      "title": "Find Speakers",
+      "type": "boolean"
+     },
      "hardware_encoder": {
       "title": "Hardware Encoder",
       "type": "boolean"
@@ -6558,6 +6823,10 @@
      "language": {
       "title": "Language",
       "type": "string"
+     },
+     "learn_from_me": {
+      "title": "Learn From Me",
+      "type": "boolean"
      },
      "logs_dir": {
       "title": "Logs Dir",
@@ -6619,6 +6888,8 @@
      "default_options",
      "notify_when_done",
      "hook_new_clips",
+     "find_speakers",
+     "learn_from_me",
      "data_dir",
      "logs_dir"
     ],
@@ -6672,6 +6943,17 @@
        }
       ]
      },
+     "find_speakers": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Find Speakers"
+     },
      "hardware_encoder": {
       "anyOf": [
        {
@@ -6717,6 +6999,17 @@
        }
       ],
       "title": "Language"
+     },
+     "learn_from_me": {
+      "anyOf": [
+       {
+        "type": "boolean"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Learn From Me"
      },
      "notify_when_done": {
       "anyOf": [
@@ -7066,6 +7359,50 @@
     "title": "SoundOut",
     "type": "object"
    },
+   "Speaker": {
+    "description": "A voice in the video: \"Speaker 1\", \"Speaker 2\"... until the person names it.",
+    "properties": {
+     "color": {
+      "default": "#F59E0B",
+      "title": "Color",
+      "type": "string"
+     },
+     "id": {
+      "title": "Id",
+      "type": "integer"
+     },
+     "name": {
+      "default": "",
+      "title": "Name",
+      "type": "string"
+     },
+     "seconds": {
+      "default": 0.0,
+      "title": "Seconds",
+      "type": "number"
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "color",
+     "seconds"
+    ],
+    "title": "Speaker",
+    "type": "object"
+   },
+   "SpeakerRename": {
+    "properties": {
+     "name": {
+      "default": "",
+      "maxLength": 40,
+      "title": "Name",
+      "type": "string"
+     }
+    },
+    "title": "SpeakerRename",
+    "type": "object"
+   },
    "SpeechOut": {
     "description": "When people talk on an unsaved edit's timeline (music marked to get quieter under speech follows this, in\nthe preview as in the export).",
     "properties": {
@@ -7294,6 +7631,74 @@
     "title": "SuggestOut",
     "type": "object"
    },
+   "SwearOut": {
+    "description": "The swear words heard in an unsaved edit (brief section 6.5), and what happens to them in this clip.",
+    "properties": {
+     "audio": {
+      "enum": [
+       "leave",
+       "mute",
+       "bleep"
+      ],
+      "title": "Audio",
+      "type": "string"
+     },
+     "own": {
+      "title": "Own",
+      "type": "boolean"
+     },
+     "spans": {
+      "items": {
+       "maxItems": 2,
+       "minItems": 2,
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array"
+      },
+      "title": "Spans",
+      "type": "array"
+     },
+     "stars": {
+      "title": "Stars",
+      "type": "boolean"
+     },
+     "words": {
+      "items": {
+       "maxItems": 3,
+       "minItems": 3,
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ],
+       "type": "array"
+      },
+      "title": "Words",
+      "type": "array"
+     }
+    },
+    "required": [
+     "words",
+     "spans",
+     "audio",
+     "stars",
+     "own"
+    ],
+    "title": "SwearOut",
+    "type": "object"
+   },
    "TargetLength": {
     "description": "Clips of about this many seconds (80 to 120 % of it).",
     "properties": {
@@ -7371,6 +7776,59 @@
      "error"
     ],
     "title": "TaskOut",
+    "type": "object"
+   },
+   "TeaserOut": {
+    "properties": {
+     "found": {
+      "title": "Found",
+      "type": "boolean"
+     },
+     "reasons": {
+      "items": {
+       "type": "string"
+      },
+      "title": "Reasons",
+      "type": "array"
+     },
+     "source_end": {
+      "default": 0.0,
+      "title": "Source End",
+      "type": "number"
+     },
+     "source_start": {
+      "default": 0.0,
+      "title": "Source Start",
+      "type": "number"
+     },
+     "t": {
+      "default": 0.0,
+      "title": "T",
+      "type": "number"
+     },
+     "text": {
+      "default": "",
+      "title": "Text",
+      "type": "string"
+     },
+     "words": {
+      "items": {
+       "type": "integer"
+      },
+      "title": "Words",
+      "type": "array"
+     }
+    },
+    "required": [
+     "found",
+     "words",
+     "source_start",
+     "source_end",
+     "t",
+     "text",
+     "reasons"
+    ],
+    "title": "TeaserOut",
     "type": "object"
    },
    "TemplateCreate": {
@@ -7725,6 +8183,16 @@
      "canvas": {
       "$ref": "#/components/schemas/Canvas"
      },
+     "clean": {
+      "anyOf": [
+       {
+        "$ref": "#/components/schemas/CleanChoice"
+       },
+       {
+        "type": "null"
+       }
+      ]
+     },
      "duration": {
       "default": 0.0,
       "title": "Duration",
@@ -7914,6 +8382,38 @@
       "title": "Sentences",
       "type": "array"
      },
+     "speakers": {
+      "items": {
+       "$ref": "#/components/schemas/Speaker"
+      },
+      "title": "Speakers",
+      "type": "array"
+     },
+     "speakers_checked": {
+      "default": false,
+      "title": "Speakers Checked",
+      "type": "boolean"
+     },
+     "turns": {
+      "items": {
+       "maxItems": 3,
+       "minItems": 3,
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "integer"
+        }
+       ],
+       "type": "array"
+      },
+      "title": "Turns",
+      "type": "array"
+     },
      "words": {
       "items": {
        "$ref": "#/components/schemas/Word"
@@ -7928,7 +8428,10 @@
      "duration",
      "words",
      "sentences",
-     "no_speech"
+     "no_speech",
+     "speakers",
+     "turns",
+     "speakers_checked"
     ],
     "title": "Transcript",
     "type": "object"
@@ -7953,6 +8456,13 @@
       "title": "Sentence Starts",
       "type": "array"
      },
+     "speakers": {
+      "items": {
+       "$ref": "#/components/schemas/Speaker"
+      },
+      "title": "Speakers",
+      "type": "array"
+     },
      "words": {
       "items": {
        "$ref": "#/components/schemas/WindowWord"
@@ -7965,7 +8475,8 @@
      "language",
      "words",
      "sentence_starts",
-     "sentence_ends"
+     "sentence_ends",
+     "speakers"
     ],
     "title": "TranscriptWindow",
     "type": "object"
@@ -8820,6 +9331,121 @@
     "title": "WatermarkOut",
     "type": "object"
    },
+   "Why": {
+    "properties": {
+     "capped": {
+      "default": false,
+      "title": "Capped",
+      "type": "boolean"
+     },
+     "learned": {
+      "default": "",
+      "title": "Learned",
+      "type": "string"
+     },
+     "measured": {
+      "default": false,
+      "title": "Measured",
+      "type": "boolean"
+     },
+     "parts": {
+      "items": {
+       "$ref": "#/components/schemas/WhyPart"
+      },
+      "title": "Parts",
+      "type": "array"
+     },
+     "source": {
+      "default": "free",
+      "enum": [
+       "free",
+       "ai",
+       "visual"
+      ],
+      "title": "Source",
+      "type": "string"
+     },
+     "total": {
+      "title": "Total",
+      "type": "number"
+     }
+    },
+    "required": [
+     "total",
+     "source",
+     "parts",
+     "capped",
+     "measured",
+     "learned"
+    ],
+    "title": "Why",
+    "type": "object"
+   },
+   "WhyPart": {
+    "description": "One part of a clip's score, in plain words (brief section 6.3). The parts' points add up to the score.",
+    "properties": {
+     "detail": {
+      "default": "",
+      "title": "Detail",
+      "type": "string"
+     },
+     "key": {
+      "title": "Key",
+      "type": "string"
+     },
+     "kind": {
+      "default": "good",
+      "enum": [
+       "good",
+       "weak",
+       "info"
+      ],
+      "title": "Kind",
+      "type": "string"
+     },
+     "label": {
+      "title": "Label",
+      "type": "string"
+     },
+     "max_points": {
+      "default": 0.0,
+      "title": "Max Points",
+      "type": "number"
+     },
+     "points": {
+      "title": "Points",
+      "type": "number"
+     },
+     "spans": {
+      "items": {
+       "maxItems": 2,
+       "minItems": 2,
+       "prefixItems": [
+        {
+         "type": "number"
+        },
+        {
+         "type": "number"
+        }
+       ],
+       "type": "array"
+      },
+      "title": "Spans",
+      "type": "array"
+     }
+    },
+    "required": [
+     "key",
+     "label",
+     "detail",
+     "points",
+     "max_points",
+     "kind",
+     "spans"
+    ],
+    "title": "WhyPart",
+    "type": "object"
+   },
    "WindowWord": {
     "properties": {
      "end": {
@@ -8829,6 +9455,17 @@
      "i": {
       "title": "I",
       "type": "integer"
+     },
+     "speaker": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Speaker"
      },
      "start": {
       "title": "Start",
@@ -8843,7 +9480,8 @@
      "i",
      "text",
      "start",
-     "end"
+     "end",
+     "speaker"
     ],
     "title": "WindowWord",
     "type": "object"
@@ -8859,6 +9497,17 @@
       "title": "Prob",
       "type": "number"
      },
+     "speaker": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Speaker"
+     },
      "start": {
       "title": "Start",
       "type": "number"
@@ -8872,7 +9521,8 @@
      "text",
      "start",
      "end",
-     "prob"
+     "prob",
+     "speaker"
     ],
     "title": "Word",
     "type": "object"
@@ -9726,6 +10376,88 @@
     "summary": "Delete Caption Look",
     "tags": [
      "timeline"
+    ]
+   }
+  },
+  "/api/clean-language": {
+   "get": {
+    "operationId": "get_clean_api_clean_language_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CleanSettings"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Clean",
+    "tags": [
+     "clean"
+    ]
+   },
+   "put": {
+    "operationId": "put_clean_api_clean_language_put",
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CleanSettings"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CleanSettings"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Put Clean",
+    "tags": [
+     "clean"
+    ]
+   }
+  },
+  "/api/clean-language/reset-words": {
+   "post": {
+    "description": "Put the starting word list back (the choices stay).",
+    "operationId": "reset_words_api_clean_language_reset_words_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/CleanSettings"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Reset Words",
+    "tags": [
+     "clean"
     ]
    }
   },
@@ -10928,6 +11660,59 @@
     ]
    }
   },
+  "/api/clips/{clip_id}/rating": {
+   "put": {
+    "description": "A thumbs up or down (brief section 6.4). It only teaches the ranking; nothing else changes.",
+    "operationId": "rate_clip_api_clips__clip_id__rating_put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/RatingIn"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ActionResult"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rate Clip",
+    "tags": [
+     "clips"
+    ]
+   }
+  },
   "/api/clips/{clip_id}/render": {
    "post": {
     "operationId": "render_clip_api_clips__clip_id__render_post",
@@ -11118,6 +11903,59 @@
     "summary": "Restore Snapshot",
     "tags": [
      "timeline"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/teaser": {
+   "post": {
+    "description": "The best two or three seconds of the payoff, to show first (brief section 6.2). Only a suggestion: the\neditor plays it and adds it when asked.",
+    "operationId": "suggest_teaser_api_clips__clip_id__teaser_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/DocRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/TeaserOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Suggest Teaser",
+    "tags": [
+     "smart"
     ]
    }
   },
@@ -11322,6 +12160,58 @@
      }
     },
     "summary": "Timeline Speech",
+    "tags": [
+     "timeline"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/timeline-swears": {
+   "post": {
+    "operationId": "timeline_swears_api_clips__clip_id__timeline_swears_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/CaptionsRequest"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/SwearOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Timeline Swears",
     "tags": [
      "timeline"
     ]
@@ -11563,6 +12453,49 @@
     "summary": "Voice Sample",
     "tags": [
      "timeline"
+    ]
+   }
+  },
+  "/api/clips/{clip_id}/why": {
+   "get": {
+    "description": "What the clip's score is made of. A clip made before ClipMaker explained its picks gets its parts measured\nnow, once; its score stays what it was.",
+    "operationId": "get_why_api_clips__clip_id__why_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "clip_id",
+      "required": true,
+      "schema": {
+       "title": "Clip Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Why"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Why",
+    "tags": [
+     "clips"
     ]
    }
   },
@@ -12459,6 +13392,49 @@
     "summary": "Inspect Link",
     "tags": [
      "projects"
+    ]
+   }
+  },
+  "/api/learning": {
+   "get": {
+    "operationId": "get_learning_api_learning_get",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/LearningOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Get Learning",
+    "tags": [
+     "learning"
+    ]
+   }
+  },
+  "/api/learning/reset": {
+   "post": {
+    "description": "Forget every kept, edited, deleted and thumbs record. The clips stay; their thumbs marks go too, as they no longer count.",
+    "operationId": "reset_learning_api_learning_reset_post",
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ResetOut"
+        }
+       }
+      },
+      "description": "Successful Response"
+     }
+    },
+    "summary": "Reset Learning",
+    "tags": [
+     "learning"
     ]
    }
   },
@@ -13428,6 +14404,115 @@
      }
     },
     "summary": "Resume Project",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
+  "/api/projects/{project_id}/speakers/find": {
+   "post": {
+    "description": "Tell the voices apart (again), for a video listened to before ClipMaker did that.",
+    "operationId": "find_speakers_api_projects__project_id__speakers_find_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/ProjectDetail"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Find Speakers",
+    "tags": [
+     "projects"
+    ]
+   }
+  },
+  "/api/projects/{project_id}/speakers/{speaker_id}": {
+   "put": {
+    "description": "Name a voice (\"Alex\" instead of \"Speaker 1\"). An empty name goes back to \"Speaker N\".",
+    "operationId": "rename_speaker_api_projects__project_id__speakers__speaker_id__put",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "project_id",
+      "required": true,
+      "schema": {
+       "title": "Project Id",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "path",
+      "name": "speaker_id",
+      "required": true,
+      "schema": {
+       "title": "Speaker Id",
+       "type": "integer"
+      }
+     }
+    ],
+    "requestBody": {
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/SpeakerRename"
+       }
+      }
+     },
+     "required": true
+    },
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "items": {
+          "$ref": "#/components/schemas/Speaker"
+         },
+         "title": "Response Rename Speaker Api Projects  Project Id  Speakers  Speaker Id  Put",
+         "type": "array"
+        }
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Rename Speaker",
     "tags": [
      "projects"
     ]

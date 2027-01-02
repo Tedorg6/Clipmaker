@@ -68,8 +68,10 @@ def snap(c: Candidate, transcript: Transcript, lo: float, hi: float, start: floa
     new_end = max(new_end, s_last.end)
     if new_end - new_start < 3.0:
         return None
+    moved = (first, last) != (c.first_sentence, c.last_sentence)
     return c.model_copy(update={
         "start": round(new_start, 3), "end": round(new_end, 3), "first_sentence": first, "last_sentence": last,
+        **({"why": None} if moved else {}),  # it explained other sentences; it is worked out again when saved
     })
 
 

@@ -35,22 +35,50 @@ def client():
 @pytest.fixture(autouse=True)
 def no_leftover_jobs():
     """Tests share one database; jobs an earlier test queued but never ran must not be picked up by the next, and
-    settings a test changed (AI mode, say) go back to how they were, and AI spending starts at nothing."""
+    settings a test changed (AI mode, say) go back to how they were, AI spending starts at nothing, and nothing
+    has been learned yet (30 downloads across the run would otherwise start moving other tests' rankings)."""
     from backend import db
+    from backend.services import learning
 
     before = None
     try:
         with db.db() as conn:
             conn.execute("UPDATE jobs SET status='cancelled' WHERE status IN ('queued','running','held')")
             before = [tuple(r) for r in conn.execute("SELECT key, value FROM settings")]
+            conn.execute("DELETE FROM feedback")
     except Exception:
         pass  # no database yet
+    learning.forget_cache()
     yield
     if before is not None:
         with db.db() as conn:
             conn.execute("DELETE FROM settings")
             conn.executemany("INSERT INTO settings(key, value) VALUES(?, ?)", before)
             conn.execute("DELETE FROM budget_usage")  # each test starts the month with nothing spent
+
+
+@pytest.fixture(autouse=True)
+def one_voice(request):
+    """Telling voices apart needs a 31 MB download and a few seconds a video. Tests hear one voice unless they ask
+    for more; the ones marked `model` in test_speakers.py run the real thing. Its own patch context, so a test's
+    `monkeypatch` is still undone before that test's own fixtures clean up."""
+    from backend.pipeline import speakers
+
+    if request.node.get_closest_marker("model"):
+        yield
+        return
+
+    def fake(wav, temp, cancel=None, on_progress=None):
+        import wave
+
+        with wave.open(str(wav), "rb") as f:
+            seconds = f.getnframes() / float(f.getframerate())
+        return [(0.0, round(seconds, 3), 0)]
+
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(speakers, "models_ready", lambda: True)
+        mp.setattr(speakers, "find_turns", fake)
+        yield
 
 
 def pytest_sessionfinish(session, exitstatus):

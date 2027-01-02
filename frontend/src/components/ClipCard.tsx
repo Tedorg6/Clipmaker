@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Captions, Check, Copy, Download, MessageSquareText, MoreHorizontal, Pencil, Play, Trash2 } from "lucide-react";
-import { api, toFriendly, type ClipOut, type ExportOut } from "../api/client";
+import { Captions, Check, Copy, Download, MessageSquareText, MoreHorizontal, Pencil, Play, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import { api, toFriendly, type ClipOut, type ExportOut, type Speaker } from "../api/client";
 import { useExportChanges } from "../hooks/useExports";
 import { CATEGORY_LABELS, formatDuration } from "../format";
 import { AnchorButton, Button, ErrorPanel, IconButton, LinkButton, Menu, Spinner, toast, type MenuItem } from "../ui";
 import { PostTextDialog } from "./PostText";
+import { SpeakerDots } from "./Speakers";
+import { WhyDialog } from "./WhyClip";
 
 const PLAY_EVENT = "cm-play";
 
@@ -44,8 +46,11 @@ export default function ClipCard({
   onDelete,
   feature = false,
   waitingLabel,
+  speakers = [],
 }: {
   clip: ClipOut;
+  /** The project's voices, when more than one was told apart. */
+  speakers?: Speaker[];
   selected: boolean;
   onSelect: (on: boolean) => void;
   onDelete?: () => void;
@@ -69,6 +74,7 @@ export default function ClipCard({
   const [withSound, setWithSound] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [postText, setPostText] = useState(false);
+  const [why, setWhy] = useState(false);
 
   useEffect(() => {
     const onOther = (e: Event) => {
@@ -230,6 +236,20 @@ export default function ClipCard({
     </Button>
   ) : null;
 
+  const whyButton = clip.status !== "failed" && (
+    <div className={`flex items-center gap-1 ${feature ? "mt-3" : "mt-1.5"}`}>
+      <button
+        type="button"
+        onClick={() => setWhy(true)}
+        className={`mr-auto font-semibold text-amber-text underline-offset-4 hover:underline ${feature ? "text-base" : "text-sm pointer-coarse:py-2"}`}
+        aria-label={`Why this clip: ${title}`}
+      >
+        Why this clip
+      </button>
+      <Thumbs clipId={clip.id} rating={clip.rating ?? 0} title={title} />
+    </div>
+  );
+
   const failure = clip.status === "failed" && clip.error && (
     <div className="mt-3">
       <ErrorPanel compact error={clip.error} onAction={() => void retry()} />
@@ -249,12 +269,15 @@ export default function ClipCard({
             <ScoreMeter score={clip.score} large />
             <span className="tabular">{formatDuration(length)}</span>
             {clip.category && <span>{CATEGORY_LABELS[clip.category] ?? clip.category}</span>}
+            <SpeakerDots shares={clip.speakers ?? []} speakers={speakers} />
           </div>
           {clip.reason && <p className="mt-4 max-w-prose text-lg">{clip.reason}</p>}
+          {whyButton}
           {failure}
           <div className="mt-6">{actions}</div>
         </div>
         {postText && <PostTextDialog clipId={clip.id} open onClose={() => setPostText(false)} />}
+        {why && <WhyDialog clip={clip} open onClose={() => setWhy(false)} />}
       </article>
     );
   }
@@ -270,11 +293,39 @@ export default function ClipCard({
           <ScoreMeter score={clip.score} />
           {clip.category && <span>{CATEGORY_LABELS[clip.category] ?? clip.category}</span>}
         </div>
+        {(clip.speakers ?? []).length > 0 && speakers.length > 1 && (
+          <div className="mt-1 flex min-w-0 text-sm text-muted">
+            <SpeakerDots shares={clip.speakers ?? []} speakers={speakers} />
+          </div>
+        )}
         {clip.reason && <p className="mt-2 line-clamp-3 text-sm text-muted">{clip.reason}</p>}
+        {whyButton}
         {failure}
         <div className="mt-auto pt-3">{actions}</div>
       </div>
       {postText && <PostTextDialog clipId={clip.id} open onClose={() => setPostText(false)} />}
+      {why && <WhyDialog clip={clip} open onClose={() => setWhy(false)} />}
     </article>
+  );
+}
+
+/** Thumbs up or down: only teaches the ranking what this person likes (brief section 6.4). */
+function Thumbs({ clipId, rating, title }: { clipId: number; rating: number; title: string }) {
+  const [value, setValue] = useState(rating);
+  useEffect(() => setValue(rating), [rating]);
+  const set = (v: number) => {
+    const next = value === v ? 0 : v;
+    const before = value;
+    setValue(next);
+    api.rateClip(clipId, next).catch((e) => {
+      setValue(before);
+      toast(toFriendly(e).title);
+    });
+  };
+  return (
+    <>
+      <IconButton size="sm" icon={ThumbsUp} label={`More like this: ${title}`} pressed={value === 1} onClick={() => set(1)} />
+      <IconButton size="sm" icon={ThumbsDown} label={`Fewer like this: ${title}`} pressed={value === -1} onClick={() => set(-1)} />
+    </>
   );
 }

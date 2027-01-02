@@ -316,6 +316,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clean-language": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Clean */
+        get: operations["get_clean_api_clean_language_get"];
+        /** Put Clean */
+        put: operations["put_clean_api_clean_language_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clean-language/reset-words": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Words
+         * @description Put the starting word list back (the choices stay).
+         */
+        post: operations["reset_words_api_clean_language_reset_words_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clips/{clip_id}": {
         parameters: {
             query?: never;
@@ -727,6 +765,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clips/{clip_id}/rating": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rate Clip
+         * @description A thumbs up or down (brief section 6.4). It only teaches the ranking; nothing else changes.
+         */
+        put: operations["rate_clip_api_clips__clip_id__rating_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clips/{clip_id}/render": {
         parameters: {
             query?: never;
@@ -801,6 +859,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/clips/{clip_id}/teaser": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest Teaser
+         * @description The best two or three seconds of the payoff, to show first (brief section 6.2). Only a suggestion: the
+         *     editor plays it and adds it when asked.
+         */
+        post: operations["suggest_teaser_api_clips__clip_id__teaser_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/clips/{clip_id}/timeline": {
         parameters: {
             query?: never;
@@ -853,6 +932,23 @@ export interface paths {
         put?: never;
         /** Timeline Speech */
         post: operations["timeline_speech_api_clips__clip_id__timeline_speech_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/timeline-swears": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Timeline Swears */
+        post: operations["timeline_swears_api_clips__clip_id__timeline_swears_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -932,6 +1028,27 @@ export interface paths {
          *     through the export's exact steps. Both are brought to the same loudness, so only the cleaning differs.
          */
         post: operations["voice_sample_api_clips__clip_id__voice_sample_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/clips/{clip_id}/why": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Why
+         * @description What the clip's score is made of. A clip made before ClipMaker explained its picks gets its parts measured
+         *     now, once; its score stays what it was.
+         */
+        get: operations["get_why_api_clips__clip_id__why_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1336,6 +1453,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/learning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Learning */
+        get: operations["get_learning_api_learning_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/learning/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reset Learning
+         * @description Forget every kept, edited, deleted and thumbs record. The clips stay; their thumbs marks go too, as they no longer count.
+         */
+        post: operations["reset_learning_api_learning_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/media/{project_id}/{rel_path}": {
         parameters: {
             query?: never;
@@ -1713,6 +1867,46 @@ export interface paths {
         put?: never;
         /** Resume Project */
         post: operations["resume_project_api_projects__project_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/speakers/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find Speakers
+         * @description Tell the voices apart (again), for a video listened to before ClipMaker did that.
+         */
+        post: operations["find_speakers_api_projects__project_id__speakers_find_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/{project_id}/speakers/{speaker_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rename Speaker
+         * @description Name a voice ("Alex" instead of "Speaker 1"). An empty name goes back to "Speaker N".
+         */
+        put: operations["rename_speaker_api_projects__project_id__speakers__speaker_id__put"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2707,8 +2901,11 @@ export interface components {
             end: number;
             /** Font Size */
             font_size: number;
+            label: components["schemas"]["CaptionLabel"] | null;
             /** Lines */
             lines: components["schemas"]["CaptionLine"][];
+            /** Speaker */
+            speaker: number | null;
             /** Start */
             start: number;
             /** Word Times */
@@ -2717,6 +2914,22 @@ export interface components {
                 number,
                 number
             ][];
+        };
+        /**
+         * CaptionLabel
+         * @description The speaker's name above a caption (brief section 6.1).
+         */
+        CaptionLabel: {
+            /** Color */
+            color: string;
+            /** Size */
+            size: number;
+            /** Text */
+            text: string;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
         };
         /** CaptionLayout */
         CaptionLayout: {
@@ -2907,6 +3120,11 @@ export interface components {
              */
             size?: number;
             /**
+             * Speaker Names
+             * @default false
+             */
+            speaker_names?: boolean;
+            /**
              * Text Color
              * @default #FFFFFF
              */
@@ -2966,6 +3184,11 @@ export interface components {
              * @default 1
              */
             size?: number;
+            /**
+             * Speakernames
+             * @default false
+             */
+            speakerNames?: boolean;
             /**
              * Textcolor
              * @default #FFFFFF
@@ -3081,6 +3304,30 @@ export interface components {
              * @default
              */
             title: string;
+        };
+        /**
+         * CleanChoice
+         * @description Swear words in a clip (brief section 6.5): left, muted or bleeped in the sound, and starred in the captions.
+         */
+        CleanChoice: {
+            /**
+             * Audio
+             * @default leave
+             * @enum {string}
+             */
+            audio?: "leave" | "mute" | "bleep";
+            /**
+             * Stars
+             * @default false
+             */
+            stars?: boolean;
+        };
+        /** CleanSettings */
+        CleanSettings: {
+            downloads?: components["schemas"]["CleanChoice"];
+            platforms?: components["schemas"]["Platforms"];
+            /** Words */
+            words?: string[];
         };
         /** CleanupRequest */
         CleanupRequest: {
@@ -3213,6 +3460,11 @@ export interface components {
             project_id: number;
             /** Rank */
             rank: number;
+            /**
+             * Rating
+             * @default 0
+             */
+            rating: number;
             /** Reason */
             reason: string;
             /** Score */
@@ -3226,6 +3478,8 @@ export interface components {
              * @enum {string}
              */
             shape: "9:16" | "1:1" | "4:5" | "16:9";
+            /** Speakers */
+            speakers: components["schemas"]["ClipSpeaker"][];
             /** Srt Url */
             srt_url: string | null;
             /** Start */
@@ -3238,6 +3492,14 @@ export interface components {
             version: number;
             /** Video Url */
             video_url: string | null;
+            why: components["schemas"]["Why"] | null;
+        };
+        /** ClipSpeaker */
+        ClipSpeaker: {
+            /** Id */
+            id: number;
+            /** Share */
+            share: number;
         };
         /** CoverRequest */
         CoverRequest: {
@@ -4030,6 +4292,19 @@ export interface components {
              */
             split?: number;
         };
+        /** LearningOut */
+        LearningOut: {
+            /** Decisions */
+            decisions: number;
+            /** Enabled */
+            enabled: boolean;
+            /** Needed */
+            needed: number;
+            /** Summary */
+            summary: string[];
+            /** Weight */
+            weight: number;
+        };
         /** LengthEstimate */
         LengthEstimate: {
             /** Found */
@@ -4476,6 +4751,13 @@ export interface components {
              */
             youtube?: boolean;
         };
+        /** Platforms */
+        Platforms: {
+            facebook?: components["schemas"]["CleanChoice"];
+            instagram?: components["schemas"]["CleanChoice"];
+            tiktok?: components["schemas"]["CleanChoice"];
+            youtube?: components["schemas"]["CleanChoice"];
+        };
         /** PlatformsOut */
         PlatformsOut: {
             /** About */
@@ -4681,6 +4963,13 @@ export interface components {
             source_type: string;
             /** Source Url */
             source_url: string | null;
+            /** Speakers */
+            speakers: components["schemas"]["Speaker"][];
+            /**
+             * Speakers Checked
+             * @default false
+             */
+            speakers_checked: boolean;
             /** Stage */
             stage: string;
             /** Status */
@@ -4770,6 +5059,11 @@ export interface components {
              */
             mode: "range";
         };
+        /** RatingIn */
+        RatingIn: {
+            /** Rating */
+            rating: number;
+        };
         /** RefindRequest */
         RefindRequest: {
             /**
@@ -4837,6 +5131,11 @@ export interface components {
             /** Title */
             title: string;
         };
+        /** ResetOut */
+        ResetOut: {
+            /** Removed */
+            removed: number;
+        };
         /** ReversedOut */
         ReversedOut: {
             /** Url */
@@ -4861,6 +5160,8 @@ export interface components {
             id: number;
             /** Last Word */
             last_word: number;
+            /** Speaker */
+            speaker: number | null;
             /** Start */
             start: number;
             /** Text */
@@ -4927,6 +5228,8 @@ export interface components {
             /** Data Dir */
             data_dir: string;
             default_options: components["schemas"]["ClipOptions"];
+            /** Find Speakers */
+            find_speakers: boolean;
             /** Hardware Encoder */
             hardware_encoder: boolean;
             /** Has Api Key */
@@ -4939,6 +5242,8 @@ export interface components {
             key_storage: string;
             /** Language */
             language: string;
+            /** Learn From Me */
+            learn_from_me: boolean;
             /** Logs Dir */
             logs_dir: string;
             /** Notify When Done */
@@ -4971,6 +5276,8 @@ export interface components {
             /** Ai Model */
             ai_model?: string | null;
             default_options?: components["schemas"]["ClipOptions"] | null;
+            /** Find Speakers */
+            find_speakers?: boolean | null;
             /** Hardware Encoder */
             hardware_encoder?: boolean | null;
             /** Hook New Clips */
@@ -4979,6 +5286,8 @@ export interface components {
             keep_originals_days?: number | null;
             /** Language */
             language?: string | null;
+            /** Learn From Me */
+            learn_from_me?: boolean | null;
             /** Notify When Done */
             notify_when_done?: boolean | null;
             /** Picking Mode */
@@ -5128,6 +5437,37 @@ export interface components {
             step: number;
         };
         /**
+         * Speaker
+         * @description A voice in the video: "Speaker 1", "Speaker 2"... until the person names it.
+         */
+        Speaker: {
+            /**
+             * Color
+             * @default #F59E0B
+             */
+            color: string;
+            /** Id */
+            id: number;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * Seconds
+             * @default 0
+             */
+            seconds: number;
+        };
+        /** SpeakerRename */
+        SpeakerRename: {
+            /**
+             * Name
+             * @default
+             */
+            name?: string;
+        };
+        /**
          * SpeechOut
          * @description When people talk on an unsaved edit's timeline (music marked to get quieter under speech follows this, in
          *     the preview as in the export).
@@ -5235,6 +5575,32 @@ export interface components {
             text: components["schemas"]["PostTextOut"];
         };
         /**
+         * SwearOut
+         * @description The swear words heard in an unsaved edit (brief section 6.5), and what happens to them in this clip.
+         */
+        SwearOut: {
+            /**
+             * Audio
+             * @enum {string}
+             */
+            audio: "leave" | "mute" | "bleep";
+            /** Own */
+            own: boolean;
+            /** Spans */
+            spans: [
+                number,
+                number
+            ][];
+            /** Stars */
+            stars: boolean;
+            /** Words */
+            words: [
+                number,
+                number,
+                string
+            ][];
+        };
+        /**
          * TargetLength
          * @description Clips of about this many seconds (80 to 120 % of it).
          */
@@ -5269,6 +5635,35 @@ export interface components {
             target: string;
             /** Total Bytes */
             total_bytes: number;
+        };
+        /** TeaserOut */
+        TeaserOut: {
+            /** Found */
+            found: boolean;
+            /** Reasons */
+            reasons: string[];
+            /**
+             * Source End
+             * @default 0
+             */
+            source_end: number;
+            /**
+             * Source Start
+             * @default 0
+             */
+            source_start: number;
+            /**
+             * T
+             * @default 0
+             */
+            t: number;
+            /**
+             * Text
+             * @default
+             */
+            text: string;
+            /** Words */
+            words: number[];
         };
         /** TemplateCreate */
         TemplateCreate: {
@@ -5419,6 +5814,7 @@ export interface components {
                 [key: string]: components["schemas"]["AssetRef"];
             };
             canvas: components["schemas"]["Canvas"];
+            clean?: components["schemas"]["CleanChoice"] | null;
             /**
              * Duration
              * @default 0
@@ -5509,6 +5905,19 @@ export interface components {
             no_speech: boolean;
             /** Sentences */
             sentences: components["schemas"]["Sentence"][];
+            /** Speakers */
+            speakers: components["schemas"]["Speaker"][];
+            /**
+             * Speakers Checked
+             * @default false
+             */
+            speakers_checked: boolean;
+            /** Turns */
+            turns: [
+                number,
+                number,
+                number
+            ][];
             /** Words */
             words: components["schemas"]["Word"][];
         };
@@ -5520,6 +5929,8 @@ export interface components {
             sentence_ends: number[];
             /** Sentence Starts */
             sentence_starts: number[];
+            /** Speakers */
+            speakers: components["schemas"]["Speaker"][];
             /** Words */
             words: components["schemas"]["WindowWord"][];
         };
@@ -5956,12 +6367,75 @@ export interface components {
              */
             tiktok_source: string;
         };
+        /** Why */
+        Why: {
+            /**
+             * Capped
+             * @default false
+             */
+            capped: boolean;
+            /**
+             * Learned
+             * @default
+             */
+            learned: string;
+            /**
+             * Measured
+             * @default false
+             */
+            measured: boolean;
+            /** Parts */
+            parts: components["schemas"]["WhyPart"][];
+            /**
+             * Source
+             * @default free
+             * @enum {string}
+             */
+            source: "free" | "ai" | "visual";
+            /** Total */
+            total: number;
+        };
+        /**
+         * WhyPart
+         * @description One part of a clip's score, in plain words (brief section 6.3). The parts' points add up to the score.
+         */
+        WhyPart: {
+            /**
+             * Detail
+             * @default
+             */
+            detail: string;
+            /** Key */
+            key: string;
+            /**
+             * Kind
+             * @default good
+             * @enum {string}
+             */
+            kind: "good" | "weak" | "info";
+            /** Label */
+            label: string;
+            /**
+             * Max Points
+             * @default 0
+             */
+            max_points: number;
+            /** Points */
+            points: number;
+            /** Spans */
+            spans: [
+                number,
+                number
+            ][];
+        };
         /** WindowWord */
         WindowWord: {
             /** End */
             end: number;
             /** I */
             i: number;
+            /** Speaker */
+            speaker: number | null;
             /** Start */
             start: number;
             /** Text */
@@ -5976,6 +6450,8 @@ export interface components {
              * @default 1
              */
             prob: number;
+            /** Speaker */
+            speaker: number | null;
             /** Start */
             start: number;
             /** Text */
@@ -6567,6 +7043,79 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_clean_api_clean_language_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanSettings"];
+                };
+            };
+        };
+    };
+    put_clean_api_clean_language_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CleanSettings"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanSettings"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_words_api_clean_language_reset_words_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CleanSettings"];
                 };
             };
         };
@@ -7353,6 +7902,41 @@ export interface operations {
             };
         };
     };
+    rate_clip_api_clips__clip_id__rating_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RatingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionResult"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     render_clip_api_clips__clip_id__render_post: {
         parameters: {
             query?: never;
@@ -7469,6 +8053,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TimelineOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    suggest_teaser_api_clips__clip_id__teaser_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TeaserOut"];
                 };
             };
             /** @description Validation Error */
@@ -7605,6 +8224,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpeechOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    timeline_swears_api_clips__clip_id__timeline_swears_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaptionsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SwearOut"];
                 };
             };
             /** @description Validation Error */
@@ -7774,6 +8428,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_why_api_clips__clip_id__why_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clip_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Why"];
                 };
             };
             /** @description Validation Error */
@@ -8475,6 +9160,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_learning_api_learning_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LearningOut"];
+                };
+            };
+        };
+    };
+    reset_learning_api_learning_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResetOut"];
                 };
             };
         };
@@ -9194,6 +9919,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProjectDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    find_speakers_api_projects__project_id__speakers_find_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    rename_speaker_api_projects__project_id__speakers__speaker_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: number;
+                speaker_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpeakerRename"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Speaker"][];
                 };
             };
             /** @description Validation Error */

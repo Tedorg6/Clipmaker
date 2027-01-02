@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, toFriendly, type ClipOut, type FriendlyError, type ProjectDetail } from "../api/client";
 import ClipCard from "../components/ClipCard";
+import { SpeakerBar, speakerLabel, speaksIn } from "../components/Speakers";
 import ProgressStrip from "../components/ProgressStrip";
 import { Check, Circle, Download, Film, Plus } from "lucide-react";
 import ExportAllDialog from "../components/ExportAllDialog";
@@ -87,7 +88,7 @@ export default function ProjectScreen({ id }: { id: number }) {
   };
 
   return showResults ? (
-    <Results project={project} onAction={act} actionError={actionError} />
+    <Results project={project} onAction={act} actionError={actionError} onChanged={() => void refresh()} />
   ) : (
     <Progress project={project} onAction={act} actionError={actionError} />
   );
@@ -219,7 +220,7 @@ function Progress({ project, onAction, actionError }: { project: ProjectDetail; 
   );
 }
 
-function Results({ project, onAction, actionError }: { project: ProjectDetail; onAction: (a: string) => void; actionError: FriendlyError | null }) {
+function Results({ project, onAction, actionError, onChanged }: { project: ProjectDetail; onAction: (a: string) => void; actionError: FriendlyError | null; onChanged: () => void }) {
   const [sort, setSort] = useState<"best" | "time">("best");
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [toDelete, setToDelete] = useState<number[] | null>(null);
@@ -230,11 +231,15 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
   const working = isWorking(project);
   const job = project.job;
 
+  // "Only clips where Alex speaks" (brief section 6.1).
+  const [speaker, setSpeaker] = useState<number | null>(null);
+  const voices = (project.speakers ?? []).length > 1 ? project.speakers ?? [] : [];
+  const filtering = speaker !== null && voices.some((v) => v.id === speaker);
   const clips = useMemo(() => {
-    const list = [...project.clips];
+    const list = filtering ? project.clips.filter((c) => speaksIn(c, speaker!)) : [...project.clips];
     list.sort((a, b) => (sort === "best" ? a.rank - b.rank : a.start - b.start));
     return list;
-  }, [project.clips, sort]);
+  }, [project.clips, sort, filtering, speaker]);
 
   const done = project.clips.filter((c) => c.status === "done");
   const select = (c: ClipOut, on: boolean) =>
@@ -363,9 +368,19 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
         </div>
       )}
 
+      <SpeakerBar project={project} filter={filtering ? speaker : null} onFilter={setSpeaker} working={working} onRenamed={onChanged} />
+      {filtering && clips.length === 0 && (
+        <p className="mt-6 text-base text-muted">
+          No clip has much of {speakerLabel(voices.find((v) => v.id === speaker)!)} talking.{" "}
+          <button type="button" className="font-semibold text-paper underline underline-offset-4" onClick={() => setSpeaker(null)}>
+            Show every clip
+          </button>
+        </p>
+      )}
+
       {best && (
         <section aria-label="Best clip" className="mt-8 rounded-lg bg-panel p-4 sm:p-6">
-          <ClipCard feature clip={best} selected={selected.has(best.id)} onSelect={(on) => select(best, on)} onDelete={phone ? undefined : () => askDelete(best)} />
+          <ClipCard feature clip={best} speakers={voices} selected={selected.has(best.id)} onSelect={(on) => select(best, on)} onDelete={phone ? undefined : () => askDelete(best)} />
         </section>
       )}
 
@@ -406,7 +421,7 @@ function Results({ project, onAction, actionError }: { project: ProjectDetail; o
           </div>
           <div className="mt-5 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
             {rest.map((c) => (
-              <ClipCard key={c.id} clip={c} selected={selected.has(c.id)} onSelect={(on) => select(c, on)} onDelete={phone ? undefined : () => askDelete(c)} />
+              <ClipCard key={c.id} clip={c} speakers={voices} selected={selected.has(c.id)} onSelect={(on) => select(c, on)} onDelete={phone ? undefined : () => askDelete(c)} />
             ))}
           </div>
         </section>

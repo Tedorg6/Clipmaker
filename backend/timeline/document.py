@@ -343,6 +343,7 @@ class CaptionStyleDoc(Doc):
     background_opacity: float = Field(0.75, ge=0, le=1)
     y: Optional[float] = Field(None, ge=0.05, le=1.0)  # dragged on the preview: the captions' bottom edge, share of the height
     words_per_group: Optional[int] = Field(None, ge=1, le=12)  # empty: the preset's
+    speaker_names: bool = False  # the speaker's name above their captions (when the voices were told apart)
 
 
 class Duck(Doc):
@@ -489,6 +490,12 @@ class Voice(Doc):
     clean: float = Field(0.0, ge=0, le=1)
 
 
+class CleanChoice(Doc):
+    """Swear words in a clip (brief section 6.5): left, muted or bleeped in the sound, and starred in the captions."""
+    audio: Literal["leave", "mute", "bleep"] = "leave"
+    stars: bool = False
+
+
 class TimelineDoc(Doc):
     schema_version: Literal[2] = SCHEMA_VERSION
     canvas: Canvas
@@ -498,6 +505,7 @@ class TimelineDoc(Doc):
     markers: list[Marker] = Field(default_factory=list)
     voice: Voice = Field(default_factory=Voice)
     jump_zoom: bool = False  # every other piece of the main track 8% bigger, so each cut changes the size
+    clean: Optional[CleanChoice] = None  # this clip's own choice for swear words; None: the settings decide
 
     @model_validator(mode="after")
     def _check(self) -> "TimelineDoc":

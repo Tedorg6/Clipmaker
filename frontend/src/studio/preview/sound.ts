@@ -24,8 +24,16 @@ export function soundUrl(doc: Doc, assetId: string, previewUrl: string): string 
   return null;
 }
 
+export type SwearMode = "leave" | "mute" | "bleep";
+const BLEEP_HZ = 1000; // as the export (backend/pipeline/clean.py)
+const BLEEP_LEVEL = 0.22;
+
 export class SoundMixer {
   readonly voice: GainNode;
+  /** The main track's sound comes in here: swear words are muted on it before the voice bus (brief section 6.5). */
+  readonly gate: GainNode;
+  private bleep: GainNode;
+  swears: { spans: [number, number][]; mode: SwearMode } = { spans: [], mode: "leave" };
   /** Everything is mixed here; sound that isn't voice (an inset video's) joins directly. */
   readonly master: GainNode;
   private analyser: AnalyserNode;
@@ -53,6 +61,25 @@ export class SoundMixer {
     this.compressor = ctx.createDynamicsCompressor();
     this.highpass.connect(this.compressor).connect(this.master);
     this.voice.connect(this.master);
+    this.gate = ctx.createGain();
+    this.gate.connect(this.voice);
+    this.bleep = ctx.createGain();
+    this.bleep.gain.value = 0;
+    this.bleep.connect(this.master);
+    const tone = ctx.createOscillator();
+    tone.frequency.value = BLEEP_HZ;
+    tone.connect(this.bleep);
+    tone.start();
+  }
+
+  /** Swear words: the main track's sound off (and the bleep on) while one is said, a moment ahead. */
+  private updateSwears(time: number, playing: boolean): void {
+    const at = time + 0.02;
+    const { spans, mode } = this.swears;
+    const inside = mode !== "leave" && spans.some(([a, b]) => at >= a && at < b);
+    const now = this.ctx.currentTime;
+    this.gate.gain.setTargetAtTime(inside ? 0 : 1, now, 0.004);
+    this.bleep.gain.setTargetAtTime(inside && playing && mode === "bleep" ? BLEEP_LEVEL : 0, now, 0.004);
   }
 
   /** Keep the voice bus's clean-up in step with the document. */
@@ -92,6 +119,7 @@ export class SoundMixer {
   /** Called every frame by the engine with the timeline time. */
   update(doc: Doc, time: number, playing: boolean, hard: boolean): void {
     this.setClean(doc.voice.clean);
+    this.updateSwears(time, playing);
     const now = this.ctx.currentTime;
     const live = new Set<string>();
     for (const track of audioTracks(doc)) {

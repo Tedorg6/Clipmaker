@@ -117,6 +117,10 @@ export default function CaptionsPanel({ store, doc, words, registry, projectId, 
             <Slider label="Size" value={Math.round(style.size * 100)} min={60} max={160} step={5} defaultValue={100} unit="%"
               onChange={(v) => setStyle("Changed the caption size", { size: v / 100 }, "caption-size")} onCommit={end} />
             <Toggle label="Capital letters" checked={style.uppercase} onChange={(v) => setStyle(v ? "Captions in capitals" : "Captions in normal letters", { uppercase: v })} />
+            {words.some((w) => w.speaker != null) && (
+              <Toggle label="Speaker names" hint="The name of whoever is talking, above their words. Rename speakers in Words."
+                checked={!!style.speakerNames} onChange={(v) => setStyle(v ? "Showed speaker names" : "Hid speaker names", { speakerNames: v })} />
+            )}
             <div>
               <label htmlFor="caption-words" className="mb-1.5 block text-sm font-semibold">Words at once</label>
               <Select id="caption-words" value={style.wordsPerGroup ?? ""} onChange={(e) => setStyle("Changed how many words show at once", { wordsPerGroup: e.target.value ? Number(e.target.value) : null })}>

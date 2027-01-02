@@ -33,7 +33,7 @@ from backend.models import CaptionLayout, CaptionStyle, CropKey, CropPlan, CropS
 from backend.services import fonts as fontlib
 from backend.timeline import audio, effects, grade, layouts, overlay_export, registry
 from backend.timeline import motion_export as mx
-from backend.timeline.document import AudioItem, AudioTrack, CaptionsTrack, TimelineDoc, VideoItem, VideoTrack
+from backend.timeline.document import AudioItem, AudioTrack, CaptionsTrack, CleanChoice, TimelineDoc, VideoItem, VideoTrack
 from backend.timeline.migrate import caption_style
 
 CUT_FADE = 0.01  # seconds of fade out and in at a plain cut, so the sound doesn't click
@@ -75,6 +75,9 @@ class Context:
     fonts: dict[str, fontlib.FontChoice] = field(default_factory=dict)  # font asset id -> the imported font
     image_sizes: dict[str, tuple[int, int]] = field(default_factory=dict)  # image asset id -> width, height
     noise_floor: float = audio.NOISE_FLOOR  # dB: how loud the background of the project's video is (Clean up voice)
+    # Swear words (brief section 6.5): what to do with them, and the word list that finds them.
+    clean: Optional[CleanChoice] = None
+    clean_words: tuple[str, ...] = ()
 
 
 @dataclass
@@ -350,8 +353,8 @@ def timeline_words(doc: TimelineDoc, transcript: Transcript, asset: str) -> tupl
     origin: dict[int, int] = {}
     for _item, i, w, s, e in word_spans(doc, transcript, asset):
         origin[len(words)] = i
-        words.append(Word(text=w.text, start=s, end=e, prob=w.prob))
-    return Transcript(language=transcript.language, words=words), origin
+        words.append(Word(text=w.text, start=s, end=e, prob=w.prob, speaker=w.speaker))
+    return Transcript(language=transcript.language, words=words, speakers=transcript.speakers), origin
 
 
 def caption_font(doc: TimelineDoc, ctx: Context, lay: CaptionLayout) -> fontlib.FontChoice:
@@ -400,6 +403,10 @@ def caption_layout(doc: TimelineDoc, transcript: Transcript, asset: str = "src",
     if font_asset and lay.font_file == font.file:
         lay.font_asset = font_asset
     lay.emoji = caption_emoji(lay, {n: track.emoji[str(i)] for n, i in origin.items() if track.emoji.get(str(i))})
+    for g in lay.groups:  # a name over a caption with an emoji goes above the emoji
+        if g.label is not None and any(e.start < g.end and e.end > g.start and abs(e.x - g.label.x) < 1 for e in lay.emoji):
+            size = EMOJI_SIZE * g.font_size
+            g.label = g.label.model_copy(update={"y": round(g.label.y - size * 1.15, 2)})
     lay.sources = {str(n): i for n, i in origin.items()}
     keys = set(track.keywords)
     lay.keywords = sorted(n for n, i in origin.items() if i in keys)
@@ -498,6 +505,12 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
     missing = unsupported(doc)
     if missing:
         raise CompileError("this version can't export " + ", ".join(missing) + " yet")
+    from backend.pipeline import clean as clean_words
+
+    swears = clean_words.found(doc, ctx.transcript, list(ctx.clean_words), ctx.caption_asset) \
+        if ctx.clean is not None and ctx.clean_words and ctx.transcript is not None else []
+    if swears and ctx.clean.stars:
+        doc = clean_words.starred(doc, ctx.transcript, swears)
     items = doc.main().items
     duration = doc.duration
     dropped = 0  # frames left out at the start of pieces (an export of only part of the video)
@@ -680,6 +693,8 @@ def compile_export(doc: TimelineDoc, ctx: Context, encoder: Encoder, output: str
         return cur
 
     voice = join(audio_labels, "a")
+    if swears:
+        voice = clean_words.filters(clean_words.spans(swears, duration), ctx.clean.audio, duration, voice, chains)
     clean = audio.clean_steps(doc.voice.clean, ctx.noise_floor)
     if clean:
         chains.append(f"{voice}{','.join(clean)}[aclean]")

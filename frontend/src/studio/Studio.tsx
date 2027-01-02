@@ -3,7 +3,7 @@
 // its own a moment later. Export renders the saved document into the clip's video file.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Captions, CircleHelp, Clapperboard, Copy, Crop, Download as DownloadIcon, FileText, History as HistoryIcon, Music, Palette, Redo2, Scissors, SlidersHorizontal, Smile, Sparkles, Stamp, Trash2, Type, Undo2, Wand2, X, ZoomIn, ZoomOut, Maximize2, type LucideIcon } from "lucide-react";
-import { api, ApiError, toFriendly, type BuiltinSound, type CaptionLayout, type ClipOut, type FriendlyError, type ProjectDetail, type RegistryEntry, type TimelineOut } from "../api/client";
+import { api, ApiError, toFriendly, type BuiltinSound, type CaptionLayout, type ClipOut, type FriendlyError, type ProjectDetail, type RegistryEntry, type SwearOut, type TimelineOut } from "../api/client";
 import { useMedia } from "../hooks/useMedia";
 import { useProject } from "../hooks/useProject";
 import { changedAt, Link } from "../router";
@@ -287,6 +287,25 @@ function StudioBody({ clip, timeline, project, openedAt }: { clip: ClipOut; time
     };
   }, [speechKey, needsSpeech, clip.id, store]);
   useEffect(() => engine?.setSpeech(speech), [engine, speech]);
+  // Swear words heard in the edit, and what this clip does with them (brief section 6.5), for the preview's sound
+  // and the Smart tools list.
+  const [swears, setSwears] = useState<SwearOut | null>(null);
+  const swearKey = useMemo(() => JSON.stringify([
+    mainTrack(shown).items.map((i) => [i.start, i.sourceIn, i.sourceOut, i.speed, speaks(i)]), shown.clean,
+    shown.tracks.find((t) => t.kind === "captions"),
+  ]), [shown]);
+  useEffect(() => {
+    if (!hasSpeech) return;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => {
+      api.timelineSwears(clip.id, asApi(shownDoc(store.getState())), ctl.signal).then(setSwears).catch(() => undefined);
+    }, 200);
+    return () => {
+      clearTimeout(timer);
+      ctl.abort();
+    };
+  }, [swearKey, hasSpeech, clip.id, store]);
+  useEffect(() => engine?.setSwears((swears?.spans ?? []) as [number, number][], swears?.audio ?? "leave"), [engine, swears]);
 
   // --- keyboard ------------------------------------------------------------------------------------------------------
   const cantSplit = useCallback(() => toast(CANT_SPLIT), []);
@@ -446,11 +465,11 @@ function StudioBody({ clip, timeline, project, openedAt }: { clip: ClipOut; time
   const drawer = (t: Tool) =>
     t === "history" ? <History store={store} onFirstCut={() => void firstCut()} />
     : t === "text" ? <TextDrawer store={store} engine={engine} fonts={env.fonts} projectId={project.id} />
-    : t === "words" ? <TranscriptDrawer store={store} engine={engine} words={words?.words ?? []} hasSpeech={hasSpeech} />
+    : t === "words" ? <TranscriptDrawer store={store} engine={engine} words={words?.words ?? []} hasSpeech={hasSpeech} projectId={project.id} speakers={project.speakers ?? []} />
     : t === "look" ? <LookDrawer store={store} engine={engine} registry={registry} />
     : t === "effects" ? <EffectsDrawer store={store} engine={engine} registry={registry} advanced={advanced && wide} />
     : t === "audio" ? <AudioDrawer store={store} engine={engine} projectId={project.id} hasSpeech={hasSpeech} />
-    : t === "smart" ? <SmartDrawer store={store} engine={engine} clipId={clip.id} words={words?.words ?? []} hasSpeech={hasSpeech} />
+    : t === "smart" ? <SmartDrawer store={store} engine={engine} clipId={clip.id} words={words?.words ?? []} hasSpeech={hasSpeech} swears={swears} />
     : t === "templates" ? <TemplatesDrawer store={store} clipId={clip.id} projectId={project.id} clipCount={project.clips.filter((c) => c.status !== "failed").length} saveFirst={saveFirst} reload={reloadNewer} />
     : t === "media" ? <MediaDrawer store={store} engine={engine} projectId={project.id} clipId={clip.id} clips={project.clips} sourceDuration={media.duration} />
     : <StickersDrawer store={store} engine={engine} stickers={stickers} projectId={project.id} />;
