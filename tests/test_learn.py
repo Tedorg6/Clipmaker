@@ -188,9 +188,13 @@ def test_the_suggested_next_clip_follows_length_and_opening(client, many):  # no
             (pid, 50 + k, t, 500.0, 500.0 + d, 500.0, 500.0 + d, s, now, now)).lastrowid)
             for k, (t, d, s) in enumerate((("Long one", 70, 95), ("Short one", 15, 40))))
     ready = client.get("/api/plan/ready?platform=youtube").json()
-    assert ready["next_id"] == short_id and ready["clips"][0]["id"] == short_id
+    # Other tests may have left clips in the library too: the suggestion is a short one, never the long one with the
+    # higher score, and it comes first.
+    suggested = ready["clips"][0]
+    assert ready["next_id"] == suggested["id"] != long_id and suggested["duration"] < 20
+    assert ready["next_id"] == short_id or suggested["project_id"] != pid
     assert ready["next_kind"] == "best" and "Under 20 s has done best" in ready["next_why"]
-    assert any(c["id"] == long_id for c in ready["clips"])
+    assert any(c["id"] == long_id for c in ready["clips"]) and any(c["id"] == short_id for c in ready["clips"])
 
 
 def test_new_clips_are_ranked_by_how_posted_clips_like_them_did(many):  # noqa: F811
